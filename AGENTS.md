@@ -2,7 +2,7 @@
 
 ## Scope and priorities
 
-Read README.md, ARCHITECTURE.md and the assigned issue before changing anything. Inspect only relevant source and PRs. GitHub is the authoritative shared state; do not assume past chat context is current.
+Read README.md, ARCHITECTURE.md and the assigned issue before changing anything. When adding a game, read [Building a PartyHub game](GAME_DEVELOPMENT.md). Inspect only relevant source and PRs. GitHub is the authoritative shared state; do not assume past chat context is current.
 
 Optimize for playable functionality, responsive controls, reliability and low development/AI usage. Prefer the simplest working solution. Avoid speculative abstractions, unrelated refactors, excessive documentation and validation infrastructure.
 
