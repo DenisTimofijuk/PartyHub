@@ -133,3 +133,35 @@ test('controls reject invalid shape; stale input expires; disconnect releases th
   resumed.step(3050);
   assert.notDeepEqual(point(carAt(resumed, 3050)), point(carAt(started(), 3000)));
 });
+
+test('two laps must cross every gate twice and record a best lap', () => {
+  const race = new MicroRace();
+  for (const bad of [0, 6, 2.5, '2']) assert.equal(race.setLaps(bad), false);
+  assert.equal(race.setLaps(2), true);
+  assert.equal(race.start([turbo], 0), true);
+  assert.equal(race.setLaps(1), false);
+  race.step(3000);
+  assert.equal(race.seconds(3000), 180);
+  let sawFirstLap = false;
+  let now = 3000;
+  while (race.currentPhase === 'racing' && now < 32000) {
+    now += STEP_MS;
+    const car = carAt(race, now);
+    race.drive(turbo.id, 'tab', { ...roundOne, steer: guide(car, 1, 0.99) }, now);
+    race.step(now);
+    const updated = carAt(race, now);
+    if (updated.lapsCompleted === 1) {
+      sawFirstLap = true;
+      assert.equal(updated.place, null);
+      assert.ok(updated.bestLapMs > 0);
+    }
+  }
+  assert.ok(sawFirstLap);
+  assert.equal(race.currentPhase, 'results');
+  const result = carAt(race, now);
+  assert.equal(result.lapsCompleted, 2);
+  assert.equal(result.place, 1);
+  assert.ok(result.bestLapMs < result.finishMs);
+  assert.equal(race.returnToLobby(), true);
+  assert.equal(race.snapshot(now, live).laps, 2);
+});

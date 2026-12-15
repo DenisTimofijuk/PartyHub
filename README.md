@@ -24,7 +24,7 @@ These are product priorities, not yet finalized game specifications. Start with 
 
 ## Run on your LAN
 
-Micro Racing is a one-lap race for 1–8 drivers. Phones are the controllers; the shared screen shows the track and standings.
+Micro Racing is a 1–5 lap race for 1–8 drivers. Phones are the controllers; the shared screen shows the track and standings.
 
 From the checked-out source, with Node.js/npm and Docker installed, build and run the container:
 
@@ -39,9 +39,9 @@ Open `http://<server-lan-ip>:3000` on the shared display, choose **Micro Racing*
 
 ### Start a race
 
-On the shared screen, choose **Micro Racing**. When at least one driver joins, press **Start Race** above the QR code. There is no host key or account. The shared dashboard is available to anyone on the trusted LAN; do not expose it to the internet.
+On the shared screen, choose **Micro Racing** and set **Laps**. There is no Start button: the 3–2–1 countdown begins when all connected drivers tap **Ready** on their phones. Drivers can cancel readiness until that point. The lap count is locked once the countdown starts.
 
-After the 3–2–1 countdown, hold **Go** and use the left/right buttons on the phone. **Brake** takes priority over **Go**. A race ends when everyone finishes or after 90 seconds. Guests who join after the countdown starts wait for the next race. At results press **Return to Lobby** and start again without rejoining. Reconnecting drivers keep their cars during a race.
+After the 3–2–1 countdown, hold **Go** and use the left/right buttons on the phone. **Brake** takes priority over **Go**. A race ends when everyone finishes or the time limit of 90 seconds per selected lap expires. Guests who join after the countdown starts wait for the next race. The shared screen automatically uses the full browser window during the countdown and race, then returns to finishing times and best laps. To hide the browser chrome too, click **Enter fullscreen** on that screen where supported; PartyHub exits that mode at results. Press **Return to Lobby** to ready up for another race without rejoining. Reconnecting drivers keep their car in an active race, but must ready up again if their last connection dropped in the lobby.
 
 By default, the QR uses the address shown in the shared display browser. Do not open the display via localhost if you need a scannable LAN link. If the browser address is not usable by phones, set `PARTYHUB_JOIN_ORIGIN` to an HTTP(S) origin they can reach (scheme, hostname or IP, optional port, no path). For example:
 

@@ -7,6 +7,31 @@ type Action = 'left' | 'right' | 'throttle' | 'brake';
 export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
   const pad = document.querySelector<HTMLElement>('#drive-controls')!;
   const hint = document.querySelector<HTMLElement>('#drive-hint')!;
+  const ready = document.querySelector<HTMLButtonElement>('#driver-ready')!;
+  const feedback = document.querySelector<HTMLElement>('#ready-feedback')!;
+  let pending = false;
+  function showError(text: string) {
+    feedback.textContent = text;
+    feedback.hidden = !text;
+  }
+  ready.addEventListener('click', async () => {
+    if (!socket.connected || pending || state?.phase !== 'lobby') return;
+    const id = socket.id;
+    pending = true;
+    showError('');
+    render();
+    try {
+      const result = await socket.timeout(4000).emitWithAck('race:ready', !state.isReady);
+      if (id === socket.id && !result.ok) showError(result.message);
+    } catch {
+      if (id === socket.id) showError('Could not update readiness. Try again.');
+    } finally {
+      if (id === socket.id) {
+        pending = false;
+        render();
+      }
+    }
+  });
   const buttons = [...pad.querySelectorAll<HTMLButtonElement>('button[data-drive]')];
   const held = new Map<number, Action>();
   let state: DriverState | undefined;
@@ -73,12 +98,16 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
     const s = state;
     const onTrack = online && (s?.status === 'ready' || s?.status === 'driving');
     pad.hidden = !onTrack;
+    ready.hidden = !online || s?.phase !== 'lobby';
+    ready.disabled = pending;
+    ready.textContent = s?.isReady ? 'Not ready' : 'Ready';
+    if (ready.hidden) showError('');
     for (const button of buttons) button.disabled = !active();
     hint.textContent = !online || !s ? '' : s.status === 'ready' ? `Get ready · ${s.seconds}s`
       : s.status === 'driving' ? 'Hold Go and steer. Watch the shared screen.'
       : s.status === 'finished' ? `Finished · Place ${s.place}`
       : s.status === 'dnf' ? 'Race ended · Did not finish'
-      : s.phase === 'lobby' ? 'Waiting in the lobby'
+      : s.phase === 'lobby' ? (s.isReady ? 'Ready · Waiting for the other drivers' : 'Tap Ready when you’re set')
       : 'You’re in for the next race.';
     document.body.classList.toggle('phone-driving', onTrack);
   }
@@ -90,6 +119,6 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
   });
   return {
     joined() { online = true; render(); },
-    offline() { releaseAll(); online = false; state = undefined; render(); },
+    offline() { releaseAll(); online = false; state = undefined; pending = false; render(); },
   };
 }

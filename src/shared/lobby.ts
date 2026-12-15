@@ -21,7 +21,8 @@ export interface ServerEvents {
 
 export interface ClientEvents {
   'race:drive': (intent: DriveInput) => void;
-  'race:start': (reply: (result: RaceReply) => void) => void;
+  'race:ready': (ready: boolean, reply: (result: RaceReply) => void) => void;
+  'race:laps': (laps: number, reply: (result: RaceReply) => void) => void;
   'race:lobby': (reply: (result: RaceReply) => void) => void;
   'lobby:watch': () => void;
   'player:join': (payload: { nickname: string }, reply: (result: JoinReply) => void) => void;
