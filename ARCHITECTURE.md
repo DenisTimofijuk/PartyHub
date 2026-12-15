@@ -4,7 +4,7 @@ Status: owner-approved technology baseline; other design details may evolve thro
 
 ## Deployment and runtime
 
-One Node.js server serves a built browser application and Socket.IO connections over the local network. The projector PC and phones need only a browser. Use one process and in-memory active session state initially; no database, external auth, Redis, cloud service or internet dependency during gameplay. Deploy the initial lobby as a single Docker container for LAN acceptance before building gameplay. Restarting the process may end the active session; phone reconnects during the running session must be supported.
+One Node.js server serves a built browser application and Socket.IO connections over the local network. The projector PC and phones need only a browser. Use one process and in-memory active session state initially; no database, external auth, Redis or cloud service. Micro Racing does not require internet; the optional Music Timeline experiment uses a server-side YouTube Data API key for discovery and the official online YouTube embed for playback. Deploy the initial lobby as a single Docker container for LAN acceptance before building gameplay. Restarting the process may end the active session; phone reconnects during the running session must be supported.
 
 ## Approved technology baseline (frozen)
 

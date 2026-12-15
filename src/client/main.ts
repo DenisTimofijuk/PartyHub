@@ -5,6 +5,8 @@ import { MAX_LAPS } from '../shared/racing.js';
 import { connectRoom, mountRoomDirectory, readPlayerToken, savePlayerToken } from './rooms.js';
 import { mountRaceDisplay } from './race-display.js';
 import { mountPhoneDrive } from './phone-drive.js';
+import { MUSIC_PATH } from '../shared/music-timeline.js';
+import { mountMusicTimeline } from './music-timeline.js';
 import './style.css';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -14,6 +16,7 @@ const room = readRoomPath(path);
 if (room?.phone) showPlayer(room.id);
 else if (room) showLobby(room.id);
 else if (path === RACING_PATH || path === JOIN_PATH) mountRoomDirectory(app);
+else if (path === MUSIC_PATH) mountMusicTimeline(app);
 else showHome();
 
 function showHome() {
@@ -25,6 +28,12 @@ function showHome() {
       <span class="race-mark" aria-hidden="true"></span>
       <span><span class="eyebrow">Browse rooms</span><strong>Micro Racing</strong>
         <span class="muted">Get your drivers connected.</span></span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="game-card music-card" href="${MUSIC_PATH}">
+      <span class="music-mark" aria-hidden="true">♫</span>
+      <span><span class="eyebrow">YouTube experiment</span><strong>Music Timeline</strong>
+        <span class="muted">Discover tracks and test playback.</span></span>
       <span class="arrow" aria-hidden="true">→</span>
     </a>`;
 }

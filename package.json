@@ -12,7 +12,7 @@
     "start": "node dist/server/server/index.js",
     "test": "npm run build && node --test",
     "docker:build": "docker build --platform \"${DOCKER_DEFAULT_PLATFORM:-linux/amd64}\" --label \"org.opencontainers.image.revision=$(git rev-parse HEAD)\" -t \"$npm_package_config_IMAGE_NAME:$npm_package_version\" .",
-    "docker:run": "docker run --rm -d --name \"$npm_package_config_CONTAINER_NAME\" -p \"${PARTYHUB_HOST_PORT:-3000}:3000\" -e PARTYHUB_JOIN_ORIGIN \"$npm_package_config_IMAGE_NAME:$npm_package_version\"",
+    "docker:run": "docker run --rm -d --name \"$npm_package_config_CONTAINER_NAME\" -p \"${PARTYHUB_HOST_PORT:-3000}:3000\" -e PARTYHUB_JOIN_ORIGIN -e PARTYHUB_YOUTUBE_API_KEY \"$npm_package_config_IMAGE_NAME:$npm_package_version\"",
     "docker:stop": "docker stop \"$npm_package_config_CONTAINER_NAME\"",
     "docker:smoke": "sh scripts/docker-smoke.sh \"$npm_package_config_IMAGE_NAME:$npm_package_version\"",
     "docker:push": "docker push \"$npm_package_config_IMAGE_NAME:$npm_package_version\"",

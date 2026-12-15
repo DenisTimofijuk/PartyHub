@@ -125,3 +125,24 @@ body.tv-racing { overflow: hidden; }
 .phone-driving .player-page { position: relative; }
 .phone-driving .phone-room-back { position: absolute; top: .8rem; right: 1.15rem; margin: 0; font-size: .82rem; }
 .phone-driving #driver { padding-right: 6rem; }
+
+.music-card { margin-top: 1rem; }
+.music-mark { display: grid; place-items: center; flex: 0 0 clamp(2.25rem, 10vw, 3.75rem); aspect-ratio: 1; border-radius: .45rem; color: var(--accent); background: #30304a; font-size: 1.65rem; }
+.music-search, .music-result { max-width: 56rem; }
+.music-result { margin-top: 1rem; }
+.music-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.music-actions button { width: auto; margin: 0; }
+.music-actions select { min-height: 3rem; padding: 0 .75rem; border-radius: .6rem; border: 1px solid var(--line); background: #111622; color: inherit; font: inherit; }
+.music-actions select:focus-visible, .music-result summary:focus-visible, .music-search summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.music-actions .music-secondary { color: var(--muted); background: transparent; border: 1px solid var(--line); }
+.music-result iframe { display: block; width: 100%; max-width: 48rem; min-height: 200px; aspect-ratio: 16 / 9; margin-top: 1rem; border: 0; background: #111622; }
+.music-metadata { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: .5rem 1rem; }
+.music-metadata dt { font-weight: 700; }
+.music-metadata dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+.music-result details, .music-search details { margin-top: 1rem; }
+.music-result summary, .music-search summary { cursor: pointer; }
+.music-result pre, .music-search pre { padding: .8rem; border-radius: .6rem; background: #111622; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 36rem) {
+  .music-metadata { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+  .music-metadata dd { margin-bottom: .6rem; }
+}

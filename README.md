@@ -60,6 +60,27 @@ Use a hostname that resolves on your network, or substitute the server’s LAN I
 
 Stop it with `npm run docker:stop`. To also remove the local image for the current package version, use `npm run docker:clean`. This removes the PartyHub test container and image only, preserving shared build cache and other projects.
 
+## Music Timeline experiment
+
+On the home page choose **Music Timeline**, pick a theme and click **Fetch next song** repeatedly. The dashboard shows one unseen video at a time, the effective search filters and expandable video metadata. Search is ranked by relevance for Lithuania, not random or genre-verified. YouTube publication date is not the song's original release year; that year is not verified by this experiment. Select **Load YouTube player** to show the official player, then use its controls. In Brave, try it with your normal Shields settings; if the embed fails, use **Watch on YouTube** and note the error. A video marked embeddable may still fail to play.
+
+1. In a Google Cloud project, enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com). Under **APIs & Services → Credentials**, create an API key and restrict it to **YouTube Data API v3**. If the PartyHub server has a stable public outgoing IP, restrict the key to that IP as well. Do not use a website/referrer restriction for a server-side key. Public search needs neither OAuth nor YouTube Premium.
+2. In the checked-out project, with Node.js 24 and a Bash shell, run:
+
+   ```sh
+   npm ci
+   npm run build
+   read -rs -p 'YouTube API key: ' PARTYHUB_YOUTUBE_API_KEY; printf '\n'
+   export PARTYHUB_YOUTUBE_API_KEY
+   npm start
+   ```
+
+3. Open `http://localhost:3000/music-timeline` in Brave. Try several themes and compare the title/artist, publication date, and actual playback for a few recognizable results. After stopping the server, run `unset PARTYHUB_YOUTUBE_API_KEY`.
+
+For Docker, set/export the key using the same prompt, then use `npm run docker:build` and `npm run docker:run` instead of the local build/start. The run command forwards the value at container startup, not build time. For a manually managed container, set the runtime environment variable `PARTYHUB_YOUTUBE_API_KEY` in the container settings. Keep the key out of chat, Git, build arguments and screenshots; users with Docker administrative access can inspect runtime environment variables.
+
+Search needs internet on the server; playback needs internet in Brave. Without a key, discovery is disabled and Micro Racing still works offline. Run on a trusted LAN only: the prototype has no user accounts and LAN visitors can spend the shared search quota. It fetches up to 25 candidates per page, with at most five pages per theme selection.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):

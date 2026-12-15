@@ -3,12 +3,15 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
 import { createRooms } from './rooms.js';
+import { createMusicDiscovery } from './music-timeline.js';
+import { MUSIC_API, MUSIC_PATH } from '../shared/music-timeline.js';
 import { JOIN_PATH, RACING_PATH, ROOMS_API, readRoomPath, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
 
-export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbsentMs?: number) {
+export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbsentMs?: number,
+  discoverMusic = createMusicDiscovery()) {
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
   }
@@ -24,6 +27,17 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       });
       res.end(req.method === 'HEAD' ? undefined : body);
     };
+    if (path === MUSIC_API) {
+      res.setHeader('Cache-Control', 'no-store');
+      const json = (status: number, body: object) => send(status, 'application/json', JSON.stringify(body));
+      if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
+      if (req.headers['sec-fetch-site'] === 'cross-site' || !allowedOrigin(req.headers.origin, req.headers.host)) {
+        return json(403, { error: 'Music discovery is only available from PartyHub.' });
+      }
+      const params = new URLSearchParams(req.url?.split('?', 2)[1]);
+      const result = await discoverMusic(params.get('theme'), params.get('pageToken'));
+      return json(result.status, result.body);
+    }
     if (path === ROOMS_API) {
       res.setHeader('Cache-Control', 'no-store');
       if (req.method === 'GET') return send(200, 'application/json', JSON.stringify(rooms.list()));
@@ -39,7 +53,7 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       res.setHeader('Cache-Control', 'no-store');
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
     }
-    const page = path === '/' || path === RACING_PATH || path === JOIN_PATH || Boolean(path && readRoomPath(path));
+    const page = path === '/' || path === MUSIC_PATH || path === RACING_PATH || path === JOIN_PATH || Boolean(path && readRoomPath(path));
     const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
