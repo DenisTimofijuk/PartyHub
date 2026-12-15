@@ -14,50 +14,68 @@ export function mountRaceDisplay(socket: LobbySocket) {
   const draw = trackRenderer(canvas);
   const actions = document.querySelector<HTMLElement>('.race-actions')!;
   const countdown = document.querySelector<HTMLElement>('#race-countdown')!;
-  const start = document.querySelector<HTMLButtonElement>('#race-start')!;
+  const laps = document.querySelector<HTMLSelectElement>('#race-laps')!;
+  const readiness = document.querySelector<HTMLElement>('#race-readiness')!;
+  const fullscreen = document.querySelector<HTMLButtonElement>('#tv-fullscreen')!;
   const back = document.querySelector<HTMLButtonElement>('#race-lobby')!;
   const feedback = document.querySelector<HTMLElement>('#race-feedback')!;
-  const limit = document.querySelector<HTMLElement>('#race-limit')!;
   let state: RaceSnapshot | undefined;
   let count = 0;
   let busy = false;
 
-  function buttons() {
-    start.hidden = state !== undefined && state.phase !== 'lobby';
-    start.disabled = !socket.connected || !state || count < 1 || count > MAX_DRIVERS || busy;
-    limit.hidden = !socket.connected || !state || start.hidden || (count >= 1 && count <= MAX_DRIVERS);
-    limit.textContent = count < 1 ? 'Connect a driver to start.' : `This race supports up to ${MAX_DRIVERS} drivers.`;
+  function controls() {
+    laps.disabled = !socket.connected || state?.phase !== 'lobby' || busy;
     back.hidden = state?.phase !== 'results';
     back.disabled = !socket.connected || busy;
-    actions.hidden = start.hidden && back.hidden && !feedback.textContent;
+    actions.hidden = back.hidden && !feedback.textContent;
+    const message = count > MAX_DRIVERS ? `Up to ${MAX_DRIVERS} drivers can race.`
+      : count > 0 ? `${state?.readyCount ?? 0} / ${count} ready` : 'Waiting for drivers';
+    if (readiness.textContent !== message) readiness.textContent = message;
   }
 
-  async function raceAction(event: 'race:start' | 'race:lobby') {
+  async function raceAction(update?: number) {
     if (!socket.connected || busy) return;
     const connection = socket.id;
     busy = true;
     feedback.textContent = '';
-    buttons();
+    controls();
     try {
-      const result = await socket.timeout(4000).emitWithAck(event);
+      const sender = socket.timeout(4000);
+      const result = update === undefined ? await sender.emitWithAck('race:lobby')
+        : await sender.emitWithAck('race:laps', update);
       if (connection === socket.id && !result.ok) feedback.textContent = result.message;
     } catch {
       if (connection === socket.id) feedback.textContent = 'No response. Try again.';
     } finally {
       if (connection === socket.id) {
+        laps.value = String(state?.laps ?? 1);
         busy = false;
-        buttons();
+        controls();
       }
     }
   }
 
-  start.addEventListener('click', () => void raceAction('race:start'));
-  back.addEventListener('click', () => void raceAction('race:lobby'));
+  laps.addEventListener('change', () => void raceAction(Number(laps.value)));
+  back.addEventListener('click', () => void raceAction());
+  fullscreen.addEventListener('click', async () => {
+    try {
+      await panel.requestFullscreen();
+      if (!panel.classList.contains('race-presentation') && document.fullscreenElement === panel) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      fullscreen.hidden = true; // The automatic viewport presentation still works.
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.hidden = !document.fullscreenEnabled || Boolean(document.fullscreenElement) ||
+      !panel.classList.contains('race-presentation');
+  });
 
   const offline = () => {
     busy = false;
     feedback.textContent = 'Disconnected. Reconnecting…';
-    buttons();
+    controls();
   };
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
@@ -65,21 +83,32 @@ export function mountRaceDisplay(socket: LobbySocket) {
     state = undefined;
     count = 0;
     feedback.textContent = '';
-    buttons();
+    controls();
   });
-  socket.on('lobby:state', lobby => { count = lobby.count; buttons(); });
+  socket.on('lobby:state', lobby => { count = lobby.count; controls(); });
   socket.on('race:state', snapshot => {
     state = snapshot;
+    const presenting = snapshot.phase === 'countdown' || snapshot.phase === 'racing';
+    const wasPresenting = panel.classList.contains('race-presentation');
+    panel.classList.toggle('race-presentation', presenting);
+    document.body.classList.toggle('tv-racing', presenting);
+    panel.dataset.phase = snapshot.phase;
+    if (presenting !== wasPresenting) {
+      fullscreen.hidden = !presenting || !document.fullscreenEnabled || Boolean(document.fullscreenElement);
+      if (!presenting && document.fullscreenElement === panel) void document.exitFullscreen().catch(() => {});
+    }
+    laps.value = String(snapshot.laps);
     const active = snapshot.phase !== 'lobby';
     intro.hidden = active;
     panel.hidden = !active;
     countdown.hidden = snapshot.phase !== 'countdown';
-    if (!countdown.hidden) countdown.textContent = String(Math.max(1, snapshot.seconds));
+    if (!countdown.hidden) countdown.textContent = String(snapshot.seconds);
     if (active) {
       title.textContent = snapshot.phase === 'results' ? 'Race results' : 'Micro Racing';
-      timer.textContent = snapshot.phase === 'countdown' ? `Starts in ${Math.max(1, snapshot.seconds)}…`
-        : snapshot.phase === 'racing' ? `1 lap · ${snapshot.seconds}s left` : '1 lap · Finished';
-      draw(snapshot);
+      const distance = `${snapshot.laps} lap${snapshot.laps === 1 ? '' : 's'}`;
+      timer.textContent = snapshot.phase === 'countdown' ? `Starts in ${snapshot.seconds}…`
+        : snapshot.phase === 'racing' ? `${distance} · ${snapshot.seconds}s left` : `${distance} · Finished`;
+      if (presenting) draw(snapshot);
       const standings = [...snapshot.cars].sort((a, b) => (a.place ?? MAX_DRIVERS + 1) - (b.place ?? MAX_DRIVERS + 1)
         || b.progress - a.progress);
       results.replaceChildren(...standings.map(car => {
@@ -92,17 +121,23 @@ export function mountRaceDisplay(socket: LobbySocket) {
         const detail = document.createElement('span');
         detail.className = 'muted';
         if (car.place !== null && car.finishMs !== null) {
-          detail.textContent = `#${car.place} · ${(car.finishMs / 1000).toFixed(2)}s`;
+          detail.textContent = `#${car.place} · ${(car.finishMs / 1000).toFixed(2)}s total`;
         } else if (snapshot.phase === 'results') {
-          detail.textContent = 'Did not finish';
+          detail.textContent = `DNF · ${car.lapsCompleted}/${snapshot.laps} laps`;
         } else {
-          detail.textContent = `Lap 1 · ${Math.min(99, Math.floor(car.progress * 100))}%${car.connected ? '' : ' · offline'}`;
+          detail.textContent = `Lap ${car.lapsCompleted + 1}/${snapshot.laps} · ${Math.min(99, Math.floor(car.progress * 100))}% race${car.connected ? '' : ' · offline'}`;
         }
         row.append(dot, name, detail);
+        if (snapshot.phase === 'results' && snapshot.laps > 1 && car.bestLapMs !== null) {
+          const best = document.createElement('span');
+          best.className = 'muted';
+          best.textContent = `Best lap ${(car.bestLapMs / 1000).toFixed(2)}s`;
+          row.append(best);
+        }
         return row;
       }));
     }
-    buttons();
+    controls();
   });
 }
 
@@ -146,7 +181,7 @@ function trackRenderer(canvas: HTMLCanvasElement) {
   map.fillStyle = '#f1f5ee';
   map.fillText('MICRO RACING', cx, cy);
   map.font = '18px system-ui, sans-serif';
-  map.fillText('1 LAP · CLOCKWISE', cx, cy + 30);
+  map.fillText('CLOCKWISE', cx, cy + 30);
   map.fillText('→', cx + 65, cy - ry - 9);
 
   let round = -1;
@@ -157,7 +192,7 @@ function trackRenderer(canvas: HTMLCanvasElement) {
 
   function paint(now: number) {
     frame = 0;
-    if (canvas.closest<HTMLElement>('#race-panel')?.hidden) {
+    if (!canvas.closest('.race-presentation')) {
       last = 0;
       return;
     }

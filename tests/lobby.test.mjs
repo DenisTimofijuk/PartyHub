@@ -141,7 +141,7 @@ function until(socket, event, predicate, timeout = 2500) {
   });
 }
 
-test('a shared display starts a race without a key; driving and reconnect remain scoped', async t => {
+test('all connected phones ready up before the countdown; laps, driving and reconnect stay scoped', async t => {
   const { client } = await fixture(t, '');
   const display = await client();
   const observer = await client();
@@ -150,22 +150,34 @@ test('a shared display starts a race without a key; driving and reconnect remain
   const ack = socket => socket.timeout(1000);
   assert.deepEqual(await watch(display), { count: 0, players: [] });
   assert.deepEqual(await watch(observer), { count: 0, players: [] });
-  assert.match((await ack(display).emitWithAck('race:start')).message, /Connect 1–8 drivers/);
-  assert.match((await ack(first).emitWithAck('race:start')).message, /Use the shared display/);
+  assert.equal((await ack(display).emitWithAck('race:ready', true)).ok, false);
+  assert.equal((await ack(display).emitWithAck('race:laps', 6)).ok, false);
+  assert.equal((await ack(display).emitWithAck('race:laps', 2.5)).ok, false);
+  assert.equal((await ack(display).emitWithAck('race:laps', 2)).ok, true);
   const turbo = await ack(first).emitWithAck('player:join', { nickname: 'Turbo' });
   assert.equal(turbo.ok, true);
   assert.equal((await ack(second).emitWithAck('player:join', { nickname: 'Nova' })).ok, true);
   await watch(first);
-  assert.match((await ack(first).emitWithAck('race:start')).message, /Use the shared display/);
+  assert.equal((await ack(first).emitWithAck('race:laps', 5)).ok, false);
+  assert.equal((await ack(first).emitWithAck('race:ready', 'yes')).ok, false);
+  const partlyReady = until(observer, 'race:state', s => s.readyCount === 1);
+  assert.equal((await ack(first).emitWithAck('race:ready', true)).ok, true);
+  assert.equal((await partlyReady).phase, 'lobby');
+  const cancelled = until(observer, 'race:state', s => s.readyCount === 0);
+  assert.equal((await ack(first).emitWithAck('race:ready', false)).ok, true);
+  assert.equal((await cancelled).phase, 'lobby');
+  assert.equal((await ack(first).emitWithAck('race:ready', true)).ok, true);
   const countdown = until(observer, 'race:state', s => s.phase === 'countdown');
   const waiting = until(second, 'race:driver', s => s.status === 'ready');
   const running = until(observer, 'race:state', s => s.phase === 'racing', 5500);
-  assert.deepEqual(await ack(display).emitWithAck('race:start'), { ok: true });
+  assert.deepEqual(await ack(second).emitWithAck('race:ready', true), { ok: true });
   const grid = await countdown;
   assert.equal((await waiting).status, 'ready');
   assert.deepEqual(grid.cars.map(car => car.nickname), ['Turbo', 'Nova']);
   assert.equal(grid.seconds, 3);
-  assert.match((await ack(display).emitWithAck('race:start')).message, /Return to the lobby/);
+  assert.equal(grid.laps, 2);
+  assert.equal((await ack(display).emitWithAck('race:laps', 3)).ok, false);
+  assert.equal((await ack(first).emitWithAck('race:ready', false)).ok, false);
   assert.ok(!JSON.stringify(grid).includes(turbo.token));
   const game = await running;
 
@@ -198,13 +210,23 @@ test('a shared display starts a race without a key; driving and reconnect remain
   assert.deepEqual(resumed.cars.map(c => c.id), game.cars.map(c => c.id));
 });
 
-test('a disconnected shared display can re-subscribe without any setup', async t => {
+test('a driver losing their last connection clears readiness without a phantom driver', async t => {
   const { client } = await fixture(t, '');
   const display = await client();
   await watch(display);
-  display.disconnect();
-  const replacement = await client();
-  assert.match((await replacement.timeout(1000).emitWithAck('race:start')).message, /Use the shared display/);
-  assert.deepEqual(await watch(replacement), { count: 0, players: [] });
-  assert.match((await replacement.timeout(1000).emitWithAck('race:start')).message, /Connect 1–8 drivers/);
+  const first = await client();
+  const second = await client();
+  const ack = socket => socket.timeout(1000);
+  const identity = await ack(first).emitWithAck('player:join', { nickname: 'Turbo' });
+  assert.equal((await ack(second).emitWithAck('player:join', { nickname: 'Nova' })).ok, true);
+  const ready = until(display, 'race:state', s => s.readyCount === 1);
+  assert.equal((await ack(first).emitWithAck('race:ready', true)).ok, true);
+  await ready;
+  const cleared = until(display, 'race:state', s => s.readyCount === 0);
+  first.disconnect();
+  assert.equal((await cleared).phase, 'lobby');
+  const resumed = await client();
+  const restored = until(resumed, 'race:driver', s => s.phase === 'lobby');
+  assert.equal((await ack(resumed).emitWithAck('player:resume', { token: identity.token })).ok, true);
+  assert.equal((await restored).isReady, false);
 });

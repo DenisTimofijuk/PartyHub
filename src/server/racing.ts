@@ -1,10 +1,10 @@
-import { CAR_COLORS, MAX_DRIVERS, TRACK, type DriveInput, type DriverState, type RacePhase, type RaceSnapshot } from '../shared/racing.js';
+import { CAR_COLORS, MAX_DRIVERS, MAX_LAPS, TRACK, type DriveInput, type DriverState, type RacePhase, type RaceSnapshot } from '../shared/racing.js';
 
 export const STEP_MS = 25;
 export const STALE_MS = 300;
 const LAP = 2 * Math.PI;
 const START = -Math.PI / 2;
-const GATES = [LAP / 4, LAP / 2, LAP * 3 / 4, LAP];
+const GATE = LAP / 4;
 const MAX_SPEED = 245;
 const COUNTDOWN_MS = 3000;
 const RACE_MS = 90_000;
@@ -19,6 +19,8 @@ interface Car extends Driver {
   angle: number;
   travel: number;
   gate: number;
+  lastLapAt: number;
+  bestLapMs: number | null;
   place: number | null;
   finishMs: number | null;
   input?: { sender: string; value: DriveInput; at: number };
@@ -47,7 +49,7 @@ function spawn(driver: Driver, index: number): Car {
   return {
     ...driver, color: CAR_COLORS[index], x, y, angle, travel: offset, gate: 0,
     heading: Math.atan2(TRACK.ry * Math.cos(angle), -TRACK.rx * Math.sin(angle)),
-    speed: 0, place: null, finishMs: null,
+    speed: 0, place: null, finishMs: null, lastLapAt: 0, bestLapMs: null,
   };
 }
 
@@ -73,13 +75,15 @@ function move(car: Car, now: number): number | undefined {
   car.travel += advance;
   car.angle = angle;
   // Use signed, unwrapped track progress: going backwards cannot skip a gate or earn a lap.
-  if (advance > 0 && previous < GATES[car.gate] && car.travel >= GATES[car.gate]) {
+  const boundary = (car.gate + 1) * GATE;
+  if (advance > 0 && previous < boundary && car.travel >= boundary) {
     car.gate++;
-    if (car.gate === GATES.length) return clamp((LAP - previous) / advance, 0, 1);
+    if (car.gate % 4 === 0) return clamp((boundary - previous) / advance, 0, 1);
   }
 }
 
 export class MicroRace {
+  private laps = 1;
   private phase: RacePhase = 'lobby';
   private round = 0;
   private startAt = 0;
@@ -89,13 +93,20 @@ export class MicroRace {
 
   get currentPhase() { return this.phase; }
 
+  setLaps(laps: number) {
+    if (this.phase !== 'lobby' || !Number.isInteger(laps) || laps < 1 || laps > MAX_LAPS) return false;
+    this.laps = laps;
+    return true;
+  }
+
   start(drivers: Driver[], now: number) {
     if (this.phase !== 'lobby' || drivers.length < 1 || drivers.length > MAX_DRIVERS) return false;
     this.cars = new Map(drivers.map((d, i) => [d.id, spawn(d, i)]));
     this.round++;
     this.placed = 0;
     this.startAt = now + COUNTDOWN_MS;
-    this.endsAt = this.startAt + RACE_MS;
+    this.endsAt = this.startAt + RACE_MS * this.laps;
+    for (const car of this.cars.values()) car.lastLapAt = this.startAt;
     this.phase = 'countdown';
     return true;
   }
@@ -129,7 +140,12 @@ export class MicroRace {
     for (const car of this.cars.values()) {
       if (car.place !== null) continue;
       const fraction = move(car, now);
-      if (fraction !== undefined) finishers.push({ car, fraction });
+      if (fraction === undefined) continue;
+      const at = now - (1 - fraction) * STEP_MS;
+      const lapMs = Math.max(0, Math.round(at - car.lastLapAt));
+      car.bestLapMs = Math.min(car.bestLapMs ?? Infinity, lapMs);
+      car.lastLapAt = at;
+      if (car.gate / 4 === this.laps) finishers.push({ car, fraction });
     }
     finishers.sort((a, b) => a.fraction - b.fraction);
     for (const { car, fraction } of finishers) {
@@ -141,23 +157,23 @@ export class MicroRace {
 
   seconds(now: number) {
     const until = this.phase === 'countdown' ? this.startAt : this.phase === 'racing' ? this.endsAt : now;
-    return Math.max(0, Math.ceil((until - now) / 1000));
+    return Math.max(this.phase === 'countdown' ? 1 : 0, Math.ceil((until - now) / 1000));
   }
 
-  snapshot(now: number, connected: (id: string) => boolean): RaceSnapshot {
+  snapshot(now: number, connected: (id: string) => boolean, readyCount = 0): RaceSnapshot {
     return {
-      round: this.round, phase: this.phase, seconds: this.seconds(now),
-      cars: [...this.cars.values()].map(({ id, nickname, color, x, y, heading, travel, place, finishMs }) => ({
+      round: this.round, phase: this.phase, seconds: this.seconds(now), laps: this.laps, readyCount,
+      cars: [...this.cars.values()].map(({ id, nickname, color, x, y, heading, travel, place, finishMs, gate, bestLapMs }) => ({
         id, nickname, color, x, y, heading, place, finishMs,
-        progress: clamp(travel / LAP, 0, 1), connected: connected(id),
+        progress: clamp(travel / (LAP * this.laps), 0, 1), lapsCompleted: Math.floor(gate / 4), bestLapMs, connected: connected(id),
       })),
     };
   }
 
-  player(id: string, now: number): DriverState {
+  player(id: string, now: number, isReady = false): DriverState {
     const car = this.cars.get(id);
     const status = !car ? 'waiting' : car.place !== null ? 'finished'
       : this.phase === 'results' ? 'dnf' : this.phase === 'countdown' ? 'ready' : 'driving';
-    return { round: this.round, phase: this.phase, seconds: this.seconds(now), status, place: car?.place ?? null };
+    return { round: this.round, phase: this.phase, seconds: this.seconds(now), isReady, status, place: car?.place ?? null };
   }
 }

@@ -2,6 +2,7 @@ import QRCode from 'qrcode';
 import { io, type Socket } from 'socket.io-client';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { JOIN_PATH, MAX_NICKNAME, RACING_PATH, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import { MAX_LAPS } from '../shared/racing.js';
 import { mountRaceDisplay } from './race-display.js';
 import { mountPhoneDrive } from './phone-drive.js';
 import './style.css';
@@ -33,9 +34,14 @@ function showLobby() {
     <a class="back" href="/">← All games</a>
     <div id="lobby-intro"><p class="eyebrow">Micro Racing · Lobby</p>
     <h1>Drivers, check in.</h1>
-    <p class="lead">Connect your phone to the same network and scan to join.</p></div>
+    <p class="lead">Scan to join, then tap Ready on each phone.</p>
+    <div class="race-settings">
+      <label for="race-laps">Laps</label>
+      <select id="race-laps" disabled>${Array.from({ length: MAX_LAPS }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select>
+      <span id="race-readiness" class="muted" role="status"></span>
+    </div></div>
     <section id="race-panel" hidden>
-      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p></div>
+      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p><button id="tv-fullscreen" type="button" hidden>Enter fullscreen</button></div>
       <div class="race-grid">
         <div class="track-stage">
           <canvas id="race-track" aria-label="Micro Racing track"></canvas>
@@ -45,10 +51,8 @@ function showLobby() {
       </div>
     </section>
     <section class="race-actions" aria-label="Race controls">
-      <button type="button" id="race-start" disabled>Start Race</button>
       <button type="button" id="race-lobby" hidden>Return to Lobby</button>
       <p class="status" id="race-feedback" role="status"></p>
-      <p class="status" id="race-limit" hidden></p>
     </section>
     <div class="lobby-grid">
       <section class="panel">
@@ -134,6 +138,8 @@ function showPlayer() {
       </form>
       <div id="waiting" hidden><h2 id="driver"></h2>
         <p id="drive-hint" class="muted" role="status"></p>
+        <button id="driver-ready" type="button" hidden>Ready</button>
+        <p id="ready-feedback" class="status" role="status" hidden></p>
         <div id="drive-controls" hidden>
           <div class="pedal-pair">
             <button type="button" data-drive="left" aria-label="Steer left">◀</button>
