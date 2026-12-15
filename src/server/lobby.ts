@@ -1,31 +1,25 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Server } from 'socket.io';
+import type { Server, Socket } from 'socket.io';
 import { MAX_NICKNAME, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 
 import { attachRaceSession } from './race-session.js';
 
-const WATCHERS = 'lobby-watchers';
 const MAX_IDENTITIES = 128;
-const MAX_CONNECTIONS = 128;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-export interface SocketData { token?: string }
+export interface SocketData { token?: string; roomId: string; host: boolean }
 
-export function attachLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>) {
+export function createLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
   const identities = new Map<string, { id: string; nickname: string; sockets: Set<string> }>();
   const roster = () => [...identities.values()].filter(player => player.sockets.size > 0);
-  const race = attachRaceSession(io, WATCHERS, roster);
+  const race = attachRaceSession(io, watchers, roster);
   const snapshot = () => {
     const players = roster().map(p => p.nickname);
     return { count: players.length, players };
   };
-  const publish = () => io.to(WATCHERS).emit('lobby:state', snapshot());
+  const publish = () => io.to(watchers).emit('lobby:state', snapshot());
 
-  io.use((_socket, next) => {
-    next(io.sockets.sockets.size < MAX_CONNECTIONS ? undefined : new Error('The lobby is busy.'));
-  });
-
-  io.on('connection', socket => {
+  function attach(socket: Socket<ClientEvents, ServerEvents, never, SocketData>) {
     const driver = () => socket.data.token ? identities.get(socket.data.token) : undefined;
     race.attach(socket, driver);
     let lastAttempt = -Infinity;
@@ -36,7 +30,7 @@ export function attachLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       return true;
     };
     const subscribe = () => {
-      socket.join(WATCHERS);
+      socket.join(watchers);
       socket.emit('lobby:state', snapshot());
       race.watch(socket);
     };
@@ -62,7 +56,12 @@ export function attachLobby(io: Server<ClientEvents, ServerEvents, never, Socket
         return reply({ ok: false, message: 'Enter a nickname of 1–24 characters without control characters.' });
       }
       if (identities.size >= MAX_IDENTITIES) {
-        return reply({ ok: false, message: 'The lobby is full; ask the organizer to restart PartyHub.' });
+        const old = [...identities].find(([, player]) => player.sockets.size === 0);
+        // Keep reconnect tokens when practical, but never let historic guests fill a room forever.
+        // Do not reclaim an identity during a round in which that driver might still resume.
+        if (!old || !race.canForgetPlayers()) return reply({ ok: false, message: 'This room is full.' });
+        identities.delete(old[0]);
+        race.forgetPlayer(old[1].id);
       }
       const token = randomBytes(32).toString('base64url');
       identities.set(token, { id: randomUUID(), nickname, sockets: new Set() });
@@ -87,5 +86,14 @@ export function attachLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       if (player.sockets.size === 0) publish();
       race.disconnected(socket, player);
     });
-  });
+  }
+
+  return {
+    attach,
+    count: () => roster().length,
+    dispose() {
+      race.dispose();
+      identities.clear();
+    },
+  };
 }

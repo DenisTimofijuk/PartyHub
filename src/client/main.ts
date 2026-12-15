@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
-import { io, type Socket } from 'socket.io-client';
 import { isPhoneOrigin } from '../shared/join-origin.js';
-import { JOIN_PATH, MAX_NICKNAME, RACING_PATH, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import { JOIN_PATH, MAX_NICKNAME, RACING_PATH, readRoomPath, roomPath } from '../shared/lobby.js';
 import { MAX_LAPS } from '../shared/racing.js';
+import { connectRoom, mountRoomDirectory, readPlayerToken, savePlayerToken } from './rooms.js';
 import { mountRaceDisplay } from './race-display.js';
 import { mountPhoneDrive } from './phone-drive.js';
 import './style.css';
@@ -10,8 +10,10 @@ import './style.css';
 const app = document.querySelector<HTMLElement>('#app')!;
 const path = window.location.pathname;
 
-if (path === RACING_PATH) showLobby();
-else if (path === JOIN_PATH) showPlayer();
+const room = readRoomPath(path);
+if (room?.phone) showPlayer(room.id);
+else if (room) showLobby(room.id);
+else if (path === RACING_PATH || path === JOIN_PATH) mountRoomDirectory(app);
 else showHome();
 
 function showHome() {
@@ -21,18 +23,20 @@ function showHome() {
     <p class="lead">Put PartyHub on the big screen. Everyone joins with their phone.</p>
     <a class="game-card" href="${RACING_PATH}">
       <span class="race-mark" aria-hidden="true"></span>
-      <span><span class="eyebrow">Open lobby</span><strong>Micro Racing</strong>
+      <span><span class="eyebrow">Browse rooms</span><strong>Micro Racing</strong>
         <span class="muted">Get your drivers connected.</span></span>
       <span class="arrow" aria-hidden="true">→</span>
     </a>`;
 }
 
-function showLobby() {
+function showLobby(id: string) {
   app.classList.add('lobby-page');
   document.title = 'Micro Racing Lobby · PartyHub';
   app.innerHTML = `
-    <a class="back" href="/">← All games</a>
-    <div id="lobby-intro"><p class="eyebrow">Micro Racing · Lobby</p>
+    <nav class="room-nav"><a class="back" href="${RACING_PATH}">← Race rooms</a>
+      <button class="room-button end-room" type="button" data-end-room hidden>End room</button>
+    </nav>
+    <div id="lobby-intro"><p class="eyebrow">Micro Racing · Room ${id.toUpperCase()}</p>
     <h1>Drivers, check in.</h1>
     <p class="lead">Scan to join, then tap Ready on each phone.</p>
     <div class="race-settings">
@@ -41,7 +45,7 @@ function showLobby() {
       <span id="race-readiness" class="muted" role="status"></span>
     </div></div>
     <section id="race-panel" hidden>
-      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p><button id="tv-fullscreen" type="button" hidden>Enter fullscreen</button></div>
+      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p><button id="tv-fullscreen" type="button" hidden>Enter fullscreen</button><button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
       <div class="race-grid">
         <div class="track-stage">
           <canvas id="race-track" aria-label="Micro Racing track"></canvas>
@@ -52,6 +56,7 @@ function showLobby() {
     </section>
     <section class="race-actions" aria-label="Race controls">
       <button type="button" id="race-lobby" hidden>Return to Lobby</button>
+      <p class="status" id="wait-for-host" hidden>Waiting for the host to return to the lobby.</p>
       <p class="status" id="race-feedback" role="status"></p>
     </section>
     <div class="lobby-grid">
@@ -73,8 +78,30 @@ function showLobby() {
   const roster = document.querySelector('#roster')!;
   const count = document.querySelector('#count')!;
   const empty = document.querySelector<HTMLElement>('#empty')!;
-  const socket: Socket<ServerEvents, ClientEvents> = io();
+  const socket = connectRoom(id);
   mountRaceDisplay(socket);
+  const endButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-end-room]')];
+  let isHost = false;
+  let ending = false;
+  function updateEndButtons() {
+    endButtons.forEach(button => { button.hidden = !isHost; button.disabled = !socket.connected || ending; });
+  }
+  socket.on('room:role', host => { isHost = host; updateEndButtons(); });
+  socket.on('disconnect', updateEndButtons);
+  endButtons.forEach(button => button.addEventListener('click', async () => {
+    if (ending || !socket.connected || !isHost || !window.confirm('End this room and disconnect everyone in it?')) return;
+    ending = true;
+    updateEndButtons();
+    try {
+      const result = await socket.timeout(4000).emitWithAck('room:end');
+      if (!result.ok) window.alert(result.message);
+    } catch {
+      if (socket.connected) window.alert('Could not end the room. Try again.');
+    } finally {
+      ending = false;
+      updateEndButtons();
+    }
+  }));
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('lobby:state', state => {
     status.textContent = 'Live roster';
@@ -107,10 +134,10 @@ function showLobby() {
   };
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
-  void showJoinLink();
+  void showJoinLink(id);
 }
 
-async function showJoinLink() {
+async function showJoinLink(id: string) {
   const hint = document.querySelector<HTMLElement>('#qr-status')!;
   const qr = document.querySelector<HTMLImageElement>('#qr')!;
   const link = document.querySelector<HTMLAnchorElement>('#join-link')!;
@@ -123,7 +150,7 @@ async function showJoinLink() {
       hint.textContent = 'Open this lobby using the server’s LAN address, or configure PARTYHUB_JOIN_ORIGIN.';
       return;
     }
-    const join = new URL(JOIN_PATH, origin).href;
+    const join = new URL(roomPath(id, true), origin).href;
     link.href = join;
     link.textContent = join;
     link.hidden = false;
@@ -136,11 +163,12 @@ async function showJoinLink() {
   }
 }
 
-function showPlayer() {
+function showPlayer(id: string) {
   document.title = 'Join Micro Racing · PartyHub';
   app.classList.add('player-page');
   app.innerHTML = `
-    <p class="eyebrow">Micro Racing · Driver check-in</p>
+    <a class="back phone-room-back" href="${RACING_PATH}">← Switch room</a>
+    <p class="eyebrow">Micro Racing · Room ${id.toUpperCase()}</p>
     <h1 id="player-title">Join the lobby</h1>
     <section class="panel">
       <form id="join-form">
@@ -176,16 +204,14 @@ function showPlayer() {
   const status = document.querySelector('#player-status')!;
   const title = document.querySelector('#player-title')!;
   const driver = document.querySelector('#driver')!;
-  const storageKey = 'partyhub:micro-racing:token';
-  let token: string | null = null;
-  try { token = localStorage.getItem(storageKey); } catch { /* Still reconnect in this tab. */ }
-  const socket: Socket<ServerEvents, ClientEvents> = io();
+  let token = readPlayerToken(id);
+  const socket = connectRoom(id, true);
   const drive = mountPhoneDrive(socket);
   let joined = false;
 
   function connected(nickname: string, credential: string) {
     token = credential;
-    try { localStorage.setItem(storageKey, credential); } catch { /* Storage may be disabled. */ }
+    savePlayerToken(id, credential);
     joined = true;
     driver.textContent = nickname;
     title.textContent = 'Micro Racing';
@@ -210,7 +236,7 @@ function showPlayer() {
       if (result.ok) return connected(result.nickname, result.token);
       token = null;
       joined = false;
-      try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+      savePlayerToken(id, null);
       form.hidden = false;
       title.textContent = 'Join the lobby';
       waiting.hidden = true;
