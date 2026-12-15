@@ -32,16 +32,7 @@ Optimize for playable functionality, responsive controls, reliability and low de
 
 - Publish only when the owner explicitly requests a release, from an owner-approved commit on main. Target Docker Hub `denistimofijuk/partyhub` exclusively; do not change repository visibility or deploy to the owner's server without approval.
 - Use the existing Dockerfile and `package.json` version as the image tag. First release: `0.1.0`. For later releases, change the version through the normal reviewed development process before publication. Never overwrite an existing version tag with different content. Do not rely on `latest`.
-- Confirm the target CPU architecture if unknown. Build the image for that platform, run a focused container startup/HTTP/Socket.IO smoke test, then push the same tested image. Example for a confirmed AMD64 server:
-
-  ```sh
-  docker build --platform linux/amd64 -t denistimofijuk/partyhub:0.1.0 .
-  docker run --rm -d --name partyhub-release-smoke -p 127.0.0.1:13000:3000 denistimofijuk/partyhub:0.1.0
-  # Verify served pages and Socket.IO; stop only the task-owned test container.
-  docker stop partyhub-release-smoke
-  docker push denistimofijuk/partyhub:0.1.0
-  ```
-
+- Confirm the target CPU architecture if unknown. Use a clean checkout of accepted main and `npm run docker:publish` (defaults to AMD64; override `DOCKER_DEFAULT_PLATFORM` when necessary). It builds, smoke-tests and pushes the versioned image. Separate `docker:build`, `docker:smoke` and `docker:push` commands must run in that order; never publish if the smoke check fails. Verify the tag is unused first. The owner can run these commands locally when the agent has no Docker execution environment.
 - Use only securely provisioned Docker Hub credentials (prefer a scoped write token). Never request secrets in chat, commit them, print them or pass them in build arguments. If authentication is unavailable, ask the owner to configure it securely. For a private image, the owner configures pull credentials in TrueNAS separately.
 - If Docker execution is unavailable, report the limitation. With explicit owner approval, use a minimal manual (`workflow_dispatch`) GitHub Actions release workflow with repository secrets, restricted to accepted main, building and testing before pushing. No automatic builds or publishes on PRs/pushes, no delegation to Codex or ChatGPT Work, no elaborate release pipeline.
 - Keep build/push commands minimal; add scripts only if they remove concrete repetition. Never perform global Docker cleanup, remove unrelated containers/images, export image archives, or introduce Compose without a requirement.
