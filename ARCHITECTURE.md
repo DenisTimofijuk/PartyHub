@@ -1,12 +1,28 @@
 # Starting architecture
 
-Status: initial working design, subject to focused revision when implementation or playtesting supplies evidence. This is not a framework-building project.
+Status: owner-approved technology baseline; other design details may evolve through focused implementation and playtesting. This is not a framework-building project.
 
 ## Deployment and runtime
 
 One Node.js server serves a built browser application and Socket.IO connections over the local network. The projector PC and phones need only a browser. Use one process and in-memory active session state initially; no database, external auth, Redis, cloud service or internet dependency during gameplay. Deploy as a single Docker container once the first playable game is ready. Restarting the process may end the active session; phone reconnects during the running session must be supported.
 
-Initial stack: Node.js LTS, TypeScript, Socket.IO, Vite with vanilla TypeScript/HTML/CSS, and Canvas 2D for games that need a rendered world. Use built-in Node testing where practical. Pin dependencies with a lockfile; choose exact versions at implementation time. Do not introduce React, Phaser, a physics engine or persistence until actual requirements justify them. A small QR-generation dependency is acceptable if needed. No service worker, native app, motion sensors or HTTPS-only feature is required for the initial controller.
+## Approved technology baseline (frozen)
+
+The owner has approved the following stack. It is a binding project decision, not a suggestion.
+
+| Component | Technology |
+| --- | --- |
+| Server | Node.js LTS |
+| Programming language | TypeScript |
+| Communication | Socket.IO |
+| Frontend build | Vite |
+| User interface | HTML, CSS, TypeScript (vanilla, no UI framework) |
+| Game graphics | Canvas 2D |
+| Active game state | In-memory |
+| Automated testing | Node.js native testing where practical |
+| Deployment | Single Docker container |
+
+Do not replace, bypass or expand these architectural choices without explicit owner approval. Propose a change only when a concrete requirement or measured limitation justifies it; explain the benefit, cost and alternatives before implementation. This freezes technology choices, not exact dependency versions or every implementation detail: select supported versions, commit the lockfile, and maintain compatible updates normally. Small, justified supporting dependencies (e.g. QR generation) are allowed; do not introduce React, Phaser, a physics engine, database or additional runtime service without approval. No service worker, native app, motion sensors or HTTPS-only feature is required for the initial controller.
 
 ## Client roles and session lifecycle
 
