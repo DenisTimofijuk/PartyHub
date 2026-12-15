@@ -4,7 +4,7 @@ Status: owner-approved technology baseline; other design details may evolve thro
 
 ## Deployment and runtime
 
-One Node.js server serves a built browser application and Socket.IO connections over the local network. The projector PC and phones need only a browser. Use one process and in-memory active session state initially; no database, external auth, Redis, cloud service or internet dependency during gameplay. Deploy as a single Docker container once the first playable game is ready. Restarting the process may end the active session; phone reconnects during the running session must be supported.
+One Node.js server serves a built browser application and Socket.IO connections over the local network. The projector PC and phones need only a browser. Use one process and in-memory active session state initially; no database, external auth, Redis, cloud service or internet dependency during gameplay. Deploy the initial lobby as a single Docker container for LAN acceptance before building gameplay. Restarting the process may end the active session; phone reconnects during the running session must be supported.
 
 ## Approved technology baseline (frozen)
 
@@ -51,9 +51,9 @@ The platform should provide the minimum lifecycle and routing used by the implem
 
 ## Initial roadmap
 
-1. Runnable lobby: server, host/display/player routes, QR/URL join, distinct identities, connection status and reconnect, minimal host authorization and basic multiplayer acceptance.
-2. Micro Racing vertical slice: one top-down track, touch steering and throttle/brake, authoritative movement and lap/finish rules, public race/results display, replay. Keep collision/drifting/extra tracks optional until the basic game is fun.
-3. Local deployment: Docker, simple actual run instructions, playtest on phones and projector. Address real network/UX problems before expanding.
+1. Docker-deployable lobby: game selection, a shared Racing display, phone QR/URL join, distinct identities, live connection status and reconnect. Verify deployment with real phones. No privileged controls in this slice.
+2. Micro Racing vertical slice: authorize privileged host controls when introduced; build one top-down track, touch steering and throttle/brake, authoritative movement and lap/finish rules, public race/results display, replay. Keep collision/drifting/extra tracks optional until the basic game is fun.
+3. Local playtesting: test the playable slice on phones and projector. Address real network/UX problems before expanding.
 4. Spaceship Crew, Defuse Together, Blind Driver and Escape Room: sequence and scope based on owner decisions and playtests. Prefer an initial small cooperative scenario per game; reuse the existing platform rather than rewriting it.
 
 Steps are directional, not a fixed backlog. Create a dedicated issue just before working on each bounded deliverable. Do not build speculative features or a tournament system yet.

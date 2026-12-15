@@ -1,0 +1,191 @@
+import QRCode from 'qrcode';
+import { io, type Socket } from 'socket.io-client';
+import { isPhoneOrigin } from '../shared/join-origin.js';
+import { JOIN_PATH, MAX_NICKNAME, RACING_PATH, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import './style.css';
+
+const app = document.querySelector<HTMLElement>('#app')!;
+const path = window.location.pathname;
+
+if (path === RACING_PATH) showLobby();
+else if (path === JOIN_PATH) showPlayer();
+else showHome();
+
+function showHome() {
+  app.innerHTML = `
+    <p class="eyebrow">Game night · Local multiplayer</p>
+    <h1>Pick a game</h1>
+    <p class="lead">Put PartyHub on the big screen. Everyone joins with their phone.</p>
+    <a class="game-card" href="${RACING_PATH}">
+      <span class="race-mark" aria-hidden="true"></span>
+      <span><span class="eyebrow">Open lobby</span><strong>Micro Racing</strong>
+        <span class="muted">Get your drivers connected.</span></span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>`;
+}
+
+function showLobby() {
+  document.title = 'Micro Racing Lobby · PartyHub';
+  app.innerHTML = `
+    <a class="back" href="/">← All games</a>
+    <p class="eyebrow">Micro Racing · Lobby</p>
+    <h1>Drivers, check in.</h1>
+    <p class="lead">Connect your phone to the same network and scan to join.</p>
+    <div class="lobby-grid">
+      <section class="panel">
+        <h2>Join with your phone</h2>
+        <div id="qr-area" class="qr-area"><p id="qr-status" role="status">Preparing join link…</p>
+          <img id="qr" alt="Scan to open the Micro Racing join page" hidden>
+        </div>
+        <a id="join-link" class="join-link" hidden></a>
+      </section>
+      <section class="panel">
+        <p class="eyebrow" id="lobby-status" role="status">Connecting to lobby…</p>
+        <h2><span id="count">—</span> connected</h2>
+        <p class="muted" id="empty" hidden>No drivers yet. Scan the code to be first.</p>
+        <ul class="roster" id="roster" aria-label="Connected nicknames"></ul>
+      </section>
+    </div>`;
+  const status = document.querySelector<HTMLElement>('#lobby-status')!;
+  const roster = document.querySelector('#roster')!;
+  const count = document.querySelector('#count')!;
+  const empty = document.querySelector<HTMLElement>('#empty')!;
+  const socket: Socket<ServerEvents, ClientEvents> = io();
+  socket.on('connect', () => socket.emit('lobby:watch'));
+  socket.on('lobby:state', state => {
+    status.textContent = 'Live roster';
+    count.textContent = String(state.count);
+    empty.hidden = state.count !== 0;
+    roster.replaceChildren(...state.players.map(nickname => {
+      const row = document.createElement('li');
+      row.textContent = nickname;
+      return row;
+    }));
+  });
+  const offline = () => {
+    status.textContent = 'Lobby offline. Reconnecting…';
+    count.textContent = '—';
+    empty.hidden = true;
+    roster.replaceChildren();
+  };
+  socket.on('disconnect', offline);
+  socket.on('connect_error', offline);
+  void showJoinLink();
+}
+
+async function showJoinLink() {
+  const hint = document.querySelector<HTMLElement>('#qr-status')!;
+  const qr = document.querySelector<HTMLImageElement>('#qr')!;
+  const link = document.querySelector<HTMLAnchorElement>('#join-link')!;
+  try {
+    const response = await fetch('/config.json');
+    if (!response.ok) throw new Error('Configuration not available');
+    const config: { joinOrigin: string | null } = await response.json();
+    const origin = config.joinOrigin ?? window.location.origin;
+    if (!isPhoneOrigin(origin)) {
+      hint.textContent = 'Open this lobby using the server’s LAN address, or configure PARTYHUB_JOIN_ORIGIN.';
+      return;
+    }
+    const join = new URL(JOIN_PATH, origin).href;
+    link.href = join;
+    link.textContent = join;
+    link.hidden = false;
+    qr.src = await QRCode.toDataURL(join, { width: 320, margin: 4 });
+    qr.hidden = false;
+    hint.hidden = true;
+  } catch {
+    hint.textContent = link.hidden ? 'Could not load the join link. Refresh to try again.'
+      : 'Could not generate the QR code. Open the link below.';
+  }
+}
+
+function showPlayer() {
+  document.title = 'Join Micro Racing · PartyHub';
+  app.classList.add('player-page');
+  app.innerHTML = `
+    <p class="eyebrow">Micro Racing · Driver check-in</p>
+    <h1>Join the lobby</h1>
+    <section class="panel">
+      <form id="join-form">
+        <label for="nickname">Nickname</label>
+        <input id="nickname" name="nickname" autocomplete="nickname" placeholder="e.g. Turbo"
+          maxlength="${MAX_NICKNAME}" required>
+        <button type="submit" disabled>Join lobby</button>
+      </form>
+      <div id="waiting" hidden><h2 id="driver"></h2>
+        <p class="muted">Keep this page open and watch the shared screen.</p>
+      </div>
+      <p class="status" id="player-status" role="status">Connecting…</p>
+    </section>`;
+  const form = document.querySelector<HTMLFormElement>('#join-form')!;
+  const input = document.querySelector<HTMLInputElement>('#nickname')!;
+  const button = form.querySelector('button')!;
+  const waiting = document.querySelector<HTMLElement>('#waiting')!;
+  const status = document.querySelector('#player-status')!;
+  const driver = document.querySelector('#driver')!;
+  const storageKey = 'partyhub:micro-racing:token';
+  let token: string | null = null;
+  try { token = localStorage.getItem(storageKey); } catch { /* Still reconnect in this tab. */ }
+  const socket: Socket<ServerEvents, ClientEvents> = io();
+  let joined = false;
+
+  function connected(nickname: string, credential: string) {
+    token = credential;
+    try { localStorage.setItem(storageKey, credential); } catch { /* Storage may be disabled. */ }
+    joined = true;
+    driver.textContent = nickname;
+    form.hidden = true;
+    waiting.hidden = false;
+    status.textContent = 'Joined · Waiting in the lobby';
+  }
+
+  socket.on('connect', async () => {
+    button.disabled = true;
+    if (!token) {
+      status.textContent = 'Choose a name to get started.';
+      button.disabled = false;
+      return;
+    }
+    const connection = socket.id;
+    status.textContent = 'Restoring your spot…';
+    try {
+      const result = await socket.timeout(4000).emitWithAck('player:resume', { token });
+      if (socket.id !== connection) return;
+      if (result.ok) return connected(result.nickname, result.token);
+      token = null;
+      joined = false;
+      try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+      form.hidden = false;
+      waiting.hidden = true;
+      status.textContent = result.message;
+      button.disabled = false;
+    } catch {
+      if (socket.id === connection) status.textContent = 'The lobby did not respond. Refresh to retry.';
+    }
+  });
+
+  const offline = () => {
+    button.disabled = true;
+    status.textContent = joined ? 'Disconnected. Restoring your spot when the connection returns…'
+      : 'Not connected. Waiting for the lobby…';
+  };
+  socket.on('disconnect', offline);
+  socket.on('connect_error', offline);
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!socket.connected || button.disabled) return;
+    const connection = socket.id;
+    button.disabled = true;
+    status.textContent = 'Joining…';
+    try {
+      const result = await socket.timeout(4000).emitWithAck('player:join', { nickname: input.value });
+      if (socket.id !== connection) return;
+      if (result.ok) return connected(result.nickname, result.token);
+      status.textContent = result.message;
+    } catch {
+      if (socket.id === connection) status.textContent = 'The lobby did not respond. Try again.';
+    }
+    if (socket.id === connection) button.disabled = false;
+  });
+}

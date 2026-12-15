@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import test from 'node:test';
+import { io as connect } from 'socket.io-client';
+import { createApp } from '../dist/server/server/app.js';
+import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
+
+async function fixture(t, origin) {
+  const { server, io } = createApp(origin);
+  const clients = [];
+  t.after(async () => {
+    clients.forEach(socket => socket.disconnect());
+    await io.close();
+  });
+  const ready = once(server, 'listening');
+  server.listen(0, '127.0.0.1');
+  await ready;
+  const url = `http://127.0.0.1:${server.address().port}`;
+  async function client(options) {
+    const socket = connect(url, { forceNew: true, reconnection: false, timeout: 1500, ...options });
+    clients.push(socket);
+    await signal(socket, 'connect');
+    return socket;
+  }
+  return { url, client };
+}
+
+function signal(socket, event) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(event, receive);
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, 2000);
+    function receive(value) {
+      clearTimeout(timer);
+      resolve(value);
+    }
+    socket.once(event, receive);
+  });
+}
+
+async function watch(socket) {
+  const next = signal(socket, 'lobby:state');
+  socket.emit('lobby:watch');
+  return next;
+}
+
+test('serves the built pages and assets from the Socket.IO origin', async t => {
+  const { url, client } = await fixture(t, 'http://games.home.arpa:8080');
+  const pages = await Promise.all(['/', '/micro-racing', '/micro-racing/join'].map(path => fetch(url + path)));
+  for (const page of pages) assert.equal(page.status, 200);
+  const html = await pages[0].text();
+  const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+  assert.ok(asset);
+  assert.equal((await fetch(url + asset)).headers.get('content-type'), 'text/javascript');
+  assert.equal((await fetch(url + '/missing')).status, 404);
+  assert.deepEqual(await (await fetch(url + '/config.json')).json(), {
+    joinOrigin: 'http://games.home.arpa:8080',
+  });
+  const watcher = await client({ transports: ['websocket'] });
+  assert.deepEqual(await watch(watcher), { count: 0, players: [] });
+});
+
+test('counts distinct joined identities, updates watchers, and restores a disconnected player', async t => {
+  const { client } = await fixture(t, '');
+  const display = await client();
+  const player = await client();
+  const second = await client();
+  assert.deepEqual(await watch(display), { count: 0, players: [] });
+
+  let next = signal(display, 'lobby:state');
+  const first = await player.timeout(1000).emitWithAck('player:join', { nickname: '  Turbo  ' });
+  assert.equal(first.ok, true);
+  assert.match(first.token, /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(await next, { count: 1, players: ['Turbo'] });
+  assert.deepEqual(await player.timeout(1000).emitWithAck('player:join', { nickname: 'Duplicate' }), first);
+
+  const refresh = await client();
+  assert.deepEqual(await refresh.timeout(1000).emitWithAck('player:resume', { token: first.token }), first);
+  const observer = await client();
+  assert.deepEqual(await watch(observer), { count: 1, players: ['Turbo'] });
+  player.disconnect();
+  next = signal(display, 'lobby:state');
+  const other = await second.timeout(1000).emitWithAck('player:join', { nickname: 'Nova' });
+  assert.equal(other.ok, true);
+  assert.notEqual(other.token, first.token);
+  assert.deepEqual(await next, { count: 2, players: ['Turbo', 'Nova'] });
+
+  next = signal(display, 'lobby:state');
+  refresh.disconnect();
+  assert.deepEqual(await next, { count: 1, players: ['Nova'] });
+  const reconnected = await client();
+  next = signal(display, 'lobby:state');
+  assert.deepEqual(await reconnected.timeout(1000).emitWithAck('player:resume', { token: first.token }), first);
+  assert.deepEqual(await next, { count: 2, players: ['Turbo', 'Nova'] });
+  next = signal(display, 'lobby:state');
+  second.disconnect();
+  assert.deepEqual(await next, { count: 1, players: ['Turbo'] });
+  next = signal(display, 'lobby:state');
+  reconnected.disconnect();
+  assert.deepEqual(await next, { count: 0, players: [] });
+});
+
+test('rejects invalid joins and reconnect credentials without adding players', async t => {
+  const { client } = await fixture(t, '');
+  for (const payload of [null, { nickname: 9 }, { nickname: '  ' }, { nickname: 'x'.repeat(25) },
+    { nickname: 'a\u0000b' }]) {
+    const socket = await client();
+    assert.equal((await socket.timeout(1000).emitWithAck('player:join', payload)).ok, false);
+    socket.disconnect();
+  }
+  const socket = await client();
+  assert.equal((await socket.timeout(1000).emitWithAck('player:resume', { token: 'A'.repeat(43) })).ok, false);
+  assert.deepEqual(await watch(socket), { count: 0, players: [] });
+});
+
+test('refuses loopback, wildcard and non-origin URLs for phone links', () => {
+  for (const value of ['http://localhost:3000', 'http://127.2.3.4', 'http://[::1]:3000',
+    'http://0.0.0.0', 'http://[::]', 'http://user:pass@games.local',
+    'https://games.local/path', 'https://games.local?query=yes', 'file:///']) {
+    assert.equal(isPhoneOrigin(value), false, value);
+  }
+  assert.equal(isPhoneOrigin('http://games.home.arpa:8080'), true);
+  assert.equal(isPhoneOrigin('http://192.168.1.5:3000'), true);
+  assert.throws(() => createApp('http://localhost:3000'), /PARTYHUB_JOIN_ORIGIN/);
+});
