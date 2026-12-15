@@ -24,7 +24,7 @@ These are product priorities, not yet finalized game specifications. Start with 
 
 ## Run on your LAN
 
-This milestone provides the Micro Racing lobby only. It has no driving controls or race gameplay.
+Micro Racing is a one-lap race for 1–8 drivers. Phones are the controllers; the shared screen shows the track and standings.
 
 From the checked-out source, with Node.js/npm and Docker installed, build and run the container:
 
@@ -36,6 +36,12 @@ npm run docker:run
 The Dockerfile builds the application; no host-side `npm ci` or application build is needed for these Docker commands. The scripts use `denistimofijuk/partyhub` and the version in `package.json` as the image tag. They target `linux/amd64` by default; set `DOCKER_DEFAULT_PLATFORM` before building if your server needs another architecture.
 
 Open `http://<server-lan-ip>:3000` on the shared display, choose **Micro Racing**, and scan the QR code on a phone on the same network. Enter a nickname and confirm it appears on the shared screen. Refresh that phone and confirm it returns as one player; close the page and confirm the roster updates. Try a second phone to check the count changes independently.
+
+### Start a race
+
+On the shared screen, choose **Micro Racing**. When at least one driver joins, press **Start Race** above the QR code. There is no host key or account. The shared dashboard is available to anyone on the trusted LAN; do not expose it to the internet.
+
+After the 3–2–1 countdown, hold **Go** and use the left/right buttons on the phone. **Brake** takes priority over **Go**. A race ends when everyone finishes or after 90 seconds. Guests who join after the countdown starts wait for the next race. At results press **Return to Lobby** and start again without rejoining. Reconnecting drivers keep their cars during a race.
 
 By default, the QR uses the address shown in the shared display browser. Do not open the display via localhost if you need a scannable LAN link. If the browser address is not usable by phones, set `PARTYHUB_JOIN_ORIGIN` to an HTTP(S) origin they can reach (scheme, hostname or IP, optional port, no path). For example:
 

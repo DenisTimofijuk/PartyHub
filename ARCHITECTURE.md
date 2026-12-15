@@ -27,7 +27,7 @@ Do not replace, bypass or expand these architectural choices without explicit ow
 ## Client roles and session lifecycle
 
 - Host: create/manage lobby, select game, start/end/restart rounds. Host authorization is established separately from player identity; never grant it merely because a client visits the host route.
-- Projector: fullscreen, read-only public game state, instructions, timers, results; audio originates here by default.
+- Projector: fullscreen public game state, instructions, timers, results; audio originates here by default. In the LAN prototype the shared display also exposes Start Race and Return to Lobby without authentication. These controls affect only the temporary round; access to the display does not grant administrative privileges.
 - Player: nickname, connection/rejoin state, game-specific controls and private view.
 
 A QR code or explicit local URL leads guests to the join screen. Use opaque session/player credentials with unpredictable identifiers, not a room code or nickname as authentication. Keep the host credential out of the public QR and public state. Reconnecting players recover the same identity and current authorized state. On disconnect, release held real-time controls immediately (also expire stale input); show status and allow rejoin. The host can return to the lobby without requiring everyone to rejoin.
@@ -52,7 +52,7 @@ The platform should provide the minimum lifecycle and routing used by the implem
 ## Initial roadmap
 
 1. Docker-deployable lobby: game selection, a shared Racing display, phone QR/URL join, distinct identities, live connection status and reconnect. Verify deployment with real phones. No privileged controls in this slice.
-2. Micro Racing vertical slice: authorize privileged host controls when introduced; build one top-down track, touch steering and throttle/brake, authoritative movement and lap/finish rules, public race/results display, replay. Keep collision/drifting/extra tracks optional until the basic game is fun.
+2. Micro Racing vertical slice: starting and replaying the prototype are open to LAN display viewers; require authorization for any future privileged host operations. Build one top-down track, touch steering and throttle/brake, authoritative movement and lap/finish rules, public race/results display, replay. Keep collision/drifting/extra tracks optional until the basic game is fun.
 3. Local playtesting: test the playable slice on phones and projector. Address real network/UX problems before expanding.
 4. Spaceship Crew, Defuse Together, Blind Driver and Escape Room: sequence and scope based on owner decisions and playtests. Prefer an initial small cooperative scenario per game; reuse the existing platform rather than rewriting it.
 

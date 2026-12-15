@@ -2,6 +2,8 @@ import QRCode from 'qrcode';
 import { io, type Socket } from 'socket.io-client';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { JOIN_PATH, MAX_NICKNAME, RACING_PATH, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import { mountRaceDisplay } from './race-display.js';
+import { mountPhoneDrive } from './phone-drive.js';
 import './style.css';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -25,12 +27,29 @@ function showHome() {
 }
 
 function showLobby() {
+  app.classList.add('lobby-page');
   document.title = 'Micro Racing Lobby · PartyHub';
   app.innerHTML = `
     <a class="back" href="/">← All games</a>
-    <p class="eyebrow">Micro Racing · Lobby</p>
+    <div id="lobby-intro"><p class="eyebrow">Micro Racing · Lobby</p>
     <h1>Drivers, check in.</h1>
-    <p class="lead">Connect your phone to the same network and scan to join.</p>
+    <p class="lead">Connect your phone to the same network and scan to join.</p></div>
+    <section id="race-panel" hidden>
+      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p></div>
+      <div class="race-grid">
+        <div class="track-stage">
+          <canvas id="race-track" aria-label="Micro Racing track"></canvas>
+          <div id="race-countdown" class="race-countdown" aria-hidden="true" hidden></div>
+        </div>
+        <section class="panel standings"><h2>Standings</h2><ol id="race-order"></ol></section>
+      </div>
+    </section>
+    <section class="race-actions" aria-label="Race controls">
+      <button type="button" id="race-start" disabled>Start Race</button>
+      <button type="button" id="race-lobby" hidden>Return to Lobby</button>
+      <p class="status" id="race-feedback" role="status"></p>
+      <p class="status" id="race-limit" hidden></p>
+    </section>
     <div class="lobby-grid">
       <section class="panel">
         <h2>Join with your phone</h2>
@@ -51,6 +70,7 @@ function showLobby() {
   const count = document.querySelector('#count')!;
   const empty = document.querySelector<HTMLElement>('#empty')!;
   const socket: Socket<ServerEvents, ClientEvents> = io();
+  mountRaceDisplay(socket);
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('lobby:state', state => {
     status.textContent = 'Live roster';
@@ -104,7 +124,7 @@ function showPlayer() {
   app.classList.add('player-page');
   app.innerHTML = `
     <p class="eyebrow">Micro Racing · Driver check-in</p>
-    <h1>Join the lobby</h1>
+    <h1 id="player-title">Join the lobby</h1>
     <section class="panel">
       <form id="join-form">
         <label for="nickname">Nickname</label>
@@ -113,7 +133,17 @@ function showPlayer() {
         <button type="submit" disabled>Join lobby</button>
       </form>
       <div id="waiting" hidden><h2 id="driver"></h2>
-        <p class="muted">Keep this page open and watch the shared screen.</p>
+        <p id="drive-hint" class="muted" role="status"></p>
+        <div id="drive-controls" hidden>
+          <div class="pedal-pair">
+            <button type="button" data-drive="left" aria-label="Steer left">◀</button>
+            <button type="button" data-drive="right" aria-label="Steer right">▶</button>
+          </div>
+          <div class="pedal-pair">
+            <button type="button" data-drive="brake">Brake</button>
+            <button type="button" data-drive="throttle">Go</button>
+          </div>
+        </div>
       </div>
       <p class="status" id="player-status" role="status">Connecting…</p>
     </section>`;
@@ -122,11 +152,13 @@ function showPlayer() {
   const button = form.querySelector('button')!;
   const waiting = document.querySelector<HTMLElement>('#waiting')!;
   const status = document.querySelector('#player-status')!;
+  const title = document.querySelector('#player-title')!;
   const driver = document.querySelector('#driver')!;
   const storageKey = 'partyhub:micro-racing:token';
   let token: string | null = null;
   try { token = localStorage.getItem(storageKey); } catch { /* Still reconnect in this tab. */ }
   const socket: Socket<ServerEvents, ClientEvents> = io();
+  const drive = mountPhoneDrive(socket);
   let joined = false;
 
   function connected(nickname: string, credential: string) {
@@ -134,9 +166,11 @@ function showPlayer() {
     try { localStorage.setItem(storageKey, credential); } catch { /* Storage may be disabled. */ }
     joined = true;
     driver.textContent = nickname;
+    title.textContent = 'Micro Racing';
     form.hidden = true;
     waiting.hidden = false;
-    status.textContent = 'Joined · Waiting in the lobby';
+    status.textContent = 'Connected';
+    drive.joined();
   }
 
   socket.on('connect', async () => {
@@ -156,6 +190,7 @@ function showPlayer() {
       joined = false;
       try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
       form.hidden = false;
+      title.textContent = 'Join the lobby';
       waiting.hidden = true;
       status.textContent = result.message;
       button.disabled = false;
@@ -165,6 +200,7 @@ function showPlayer() {
   });
 
   const offline = () => {
+    drive.offline();
     button.disabled = true;
     status.textContent = joined ? 'Disconnected. Restoring your spot when the connection returns…'
       : 'Not connected. Waiting for the lobby…';

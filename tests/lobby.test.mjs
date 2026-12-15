@@ -124,3 +124,87 @@ test('refuses loopback, wildcard and non-origin URLs for phone links', () => {
   assert.equal(isPhoneOrigin('http://192.168.1.5:3000'), true);
   assert.throws(() => createApp('http://localhost:3000'), /PARTYHUB_JOIN_ORIGIN/);
 });
+
+function until(socket, event, predicate, timeout = 2500) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(event, receive);
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, timeout);
+    function receive(value) {
+      if (!predicate(value)) return;
+      clearTimeout(timer);
+      socket.off(event, receive);
+      resolve(value);
+    }
+    socket.on(event, receive);
+  });
+}
+
+test('a shared display starts a race without a key; driving and reconnect remain scoped', async t => {
+  const { client } = await fixture(t, '');
+  const display = await client();
+  const observer = await client();
+  const first = await client();
+  const second = await client();
+  const ack = socket => socket.timeout(1000);
+  assert.deepEqual(await watch(display), { count: 0, players: [] });
+  assert.deepEqual(await watch(observer), { count: 0, players: [] });
+  assert.match((await ack(display).emitWithAck('race:start')).message, /Connect 1–8 drivers/);
+  assert.match((await ack(first).emitWithAck('race:start')).message, /Use the shared display/);
+  const turbo = await ack(first).emitWithAck('player:join', { nickname: 'Turbo' });
+  assert.equal(turbo.ok, true);
+  assert.equal((await ack(second).emitWithAck('player:join', { nickname: 'Nova' })).ok, true);
+  await watch(first);
+  assert.match((await ack(first).emitWithAck('race:start')).message, /Use the shared display/);
+  const countdown = until(observer, 'race:state', s => s.phase === 'countdown');
+  const waiting = until(second, 'race:driver', s => s.status === 'ready');
+  const running = until(observer, 'race:state', s => s.phase === 'racing', 5500);
+  assert.deepEqual(await ack(display).emitWithAck('race:start'), { ok: true });
+  const grid = await countdown;
+  assert.equal((await waiting).status, 'ready');
+  assert.deepEqual(grid.cars.map(car => car.nickname), ['Turbo', 'Nova']);
+  assert.equal(grid.seconds, 3);
+  assert.match((await ack(display).emitWithAck('race:start')).message, /Return to the lobby/);
+  assert.ok(!JSON.stringify(grid).includes(turbo.token));
+  const game = await running;
+
+  const late = await client();
+  const lateStatus = until(late, 'race:driver', s => s.phase === 'racing');
+  assert.equal((await ack(late).emitWithAck('player:join', { nickname: 'Late' })).ok, true);
+  assert.equal((await lateStatus).status, 'waiting');
+  const initial = game.cars[0];
+  const intent = { round: game.round, steer: 0, throttle: true, brake: false };
+  observer.emit('race:drive', { ...intent, id: initial.id });
+  late.emit('race:drive', intent);
+  first.emit('race:drive', { ...intent, steer: 9 });
+  const held = await until(observer, 'race:state', s => s.phase === 'racing');
+  assert.equal(held.cars[0].x, initial.x);
+  const moved = until(observer, 'race:state', s => s.cars[0].x > initial.x + 1);
+  first.emit('race:drive', intent);
+  assert.equal((await moved).cars.length, 2);
+
+  const dropped = until(observer, 'race:state', s => !s.cars[0].connected);
+  first.disconnect();
+  assert.equal((await dropped).cars[0].id, initial.id);
+  assert.match((await ack(late).emitWithAck('race:lobby')).message, /Use the shared display/);
+  assert.match((await ack(display).emitWithAck('race:lobby')).message, /Wait until the race ends/);
+  const reconnected = await client();
+  const restored = until(reconnected, 'race:driver', s => s.status === 'driving');
+  const backOnTrack = until(observer, 'race:state', s => s.cars[0].connected);
+  assert.deepEqual(await ack(reconnected).emitWithAck('player:resume', { token: turbo.token }), turbo);
+  await restored;
+  const resumed = await backOnTrack;
+  assert.deepEqual(resumed.cars.map(c => c.id), game.cars.map(c => c.id));
+});
+
+test('a disconnected shared display can re-subscribe without any setup', async t => {
+  const { client } = await fixture(t, '');
+  const display = await client();
+  await watch(display);
+  display.disconnect();
+  const replacement = await client();
+  assert.match((await replacement.timeout(1000).emitWithAck('race:start')).message, /Use the shared display/);
+  assert.deepEqual(await watch(replacement), { count: 0, players: [] });
+  assert.match((await replacement.timeout(1000).emitWithAck('race:start')).message, /Connect 1–8 drivers/);
+});
