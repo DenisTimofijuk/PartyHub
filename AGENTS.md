@@ -28,6 +28,25 @@ Optimize for playable functionality, responsive controls, reliability and low de
 - Do not claim tests ran unless actually executed. Identify untested paths and owner acceptance steps.
 - Stop task-owned temporary servers and processes when finished; never terminate unrelated processes.
 
+## Docker publication and TrueNAS deployment
+
+- Publish only when the owner explicitly requests a release, from an owner-approved commit on main. Target Docker Hub `denistimofijuk/partyhub` exclusively; do not change repository visibility or deploy to the owner's server without approval.
+- Use the existing Dockerfile and `package.json` version as the image tag. First release: `0.1.0`. For later releases, change the version through the normal reviewed development process before publication. Never overwrite an existing version tag with different content. Do not rely on `latest`.
+- Confirm the target CPU architecture if unknown. Build the image for that platform, run a focused container startup/HTTP/Socket.IO smoke test, then push the same tested image. Example for a confirmed AMD64 server:
+
+  ```sh
+  docker build --platform linux/amd64 -t denistimofijuk/partyhub:0.1.0 .
+  docker run --rm -d --name partyhub-release-smoke -p 127.0.0.1:13000:3000 denistimofijuk/partyhub:0.1.0
+  # Verify served pages and Socket.IO; stop only the task-owned test container.
+  docker stop partyhub-release-smoke
+  docker push denistimofijuk/partyhub:0.1.0
+  ```
+
+- Use only securely provisioned Docker Hub credentials (prefer a scoped write token). Never request secrets in chat, commit them, print them or pass them in build arguments. If authentication is unavailable, ask the owner to configure it securely. For a private image, the owner configures pull credentials in TrueNAS separately.
+- If Docker execution is unavailable, report the limitation. With explicit owner approval, use a minimal manual (`workflow_dispatch`) GitHub Actions release workflow with repository secrets, restricted to accepted main, building and testing before pushing. No automatic builds or publishes on PRs/pushes, no delegation to Codex or ChatGPT Work, no elaborate release pipeline.
+- Keep build/push commands minimal; add scripts only if they remove concrete repetition. Never perform global Docker cleanup, remove unrelated containers/images, export image archives, or introduce Compose without a requirement.
+- Verify the registry publication and report the exact image repository/tag, registry digest, source commit, target platform and actual test results. Give the owner TrueNAS Custom App settings: container TCP port 3000, available host port, optional `PARTYHUB_JOIN_ORIGIN` and no volumes required at present. The owner installs/upgrades and accepts on real phones. Update README's actual installation instructions when publication is verified.
+
 ## Reporting and documentation
 
 Keep README for product and actual run instructions, ARCHITECTURE for durable technical decisions, AGENTS for durable development rules, and issues/PRs for task scope and evidence. Update existing material rather than accumulating duplicated reports. Record recurring lessons only if useful; do not create a new document for every task.
