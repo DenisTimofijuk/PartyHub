@@ -1,0 +1,501 @@
+title,artist,year,year_basis,tier,evidence,film
+Singin' in the Rain,Gene Kelly,1952,film_year,essentials,afi+editor_pick,Singin' in the Rain
+"High Noon (Do Not Forsake Me, Oh My Darlin')",Tex Ritter,1952,film_year,essentials,afi+editor_pick+oscars,High Noon
+"Que Sera, Sera (Whatever Will Be, Will Be)",Doris Day,1956,film_year,essentials,afi+editor_pick,The Man Who Knew Too Much
+Jailhouse Rock,Elvis Presley,1957,film_year,essentials,afi+editor_pick+uk_chart,Jailhouse Rock
+Moon River,Audrey Hepburn,1961,film_year,essentials,afi+editor_pick+oscars,Breakfast at Tiffany's
+Supercalifragilisticexpialidocious,Julie Andrews and Dick Van Dyke,1964,film_year,essentials,afi+editor_pick,Mary Poppins
+Goldfinger,Shirley Bassey,1964,film_year,essentials,afi+editor_pick+us_uk_chart,Goldfinger
+My Favorite Things,Julie Andrews,1965,film_year,essentials,afi+editor_pick,The Sound of Music
+"The Good, the Bad and the Ugly",Ennio Morricone,1966,film_year,essentials,editor_pick,"The Good, the Bad and the Ugly"
+The Bare Necessities,Phil Harris and Bruce Reitherman,1967,film_year,essentials,editor_pick+oscars,The Jungle Book
+Mrs. Robinson,Simon & Garfunkel,1967,film_year,essentials,afi+editor_pick+us_uk_chart,The Graduate
+Pure Imagination,Gene Wilder,1971,film_year,essentials,editor_pick,Willy Wonka & the Chocolate Factory
+Live and Let Die,Paul McCartney and Wings,1973,film_year,essentials,editor_pick+oscars+uk_chart,Live and Let Die
+Stayin' Alive,Bee Gees,1977,film_year,essentials,afi+editor_pick+us_uk_chart,Saturday Night Fever
+Main Title,John Williams,1977,film_year,essentials,editor_pick,Star Wars
+Summer Nights,John Travolta and Olivia Newton-John,1978,film_year,essentials,afi+editor_pick+uk_chart,Grease
+You're the One That I Want,John Travolta and Olivia Newton-John,1978,film_year,essentials,editor_pick+globes+us_uk_chart,Grease
+Hopelessly Devoted to You,Olivia Newton-John,1978,film_year,essentials,editor_pick+oscars+us_uk_chart,Grease
+Always Look on the Bright Side of Life,Eric Idle,1979,film_year,essentials,editor_pick,Monty Python's Life of Brian
+Everybody Needs Somebody to Love,The Blues Brothers,1980,film_year,essentials,editor_pick+uk_chart,The Blues Brothers
+Eye of the Tiger,Survivor,1982,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Rocky III
+Flashdance... What a Feeling,Irene Cara,1983,film_year,essentials,afi+editor_pick+globes+oscars+us_uk_chart,Flashdance
+Footloose,Kenny Loggins,1984,film_year,essentials,afi+editor_pick+globes+oscars+us_uk_chart,Footloose
+The NeverEnding Story,Limahl,1984,film_year,essentials,editor_pick+us_chart,The NeverEnding Story
+Ghostbusters,Ray Parker Jr.,1984,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Ghostbusters
+A View to a Kill,Duran Duran,1985,film_year,essentials,editor_pick+globes+us_uk_chart,A View to a Kill
+The Power of Love,Huey Lewis and the News,1985,film_year,essentials,editor_pick+globes+oscars+us_chart,Back to the Future
+Take My Breath Away,Berlin,1986,film_year,essentials,editor_pick+globes+oscars+uk_chart,Top Gun
+Danger Zone,Kenny Loggins,1986,film_year,essentials,editor_pick+us_uk_chart,Top Gun
+(I've Had) The Time of My Life,Bill Medley and Jennifer Warnes,1987,film_year,essentials,afi+editor_pick+globes+oscars+us_uk_chart,Dirty Dancing
+Hungry Eyes,Eric Carmen,1987,film_year,essentials,editor_pick+uk_chart,Dirty Dancing
+Part of Your World,Jodi Benson,1989,film_year,essentials,editor_pick,The Little Mermaid
+Under the Sea,Samuel E. Wright,1989,film_year,essentials,editor_pick+globes+grammy+oscars,The Little Mermaid
+It Must Have Been Love,Roxette,1990,film_year,essentials,editor_pick+uk_chart,Pretty Woman
+(Everything I Do) I Do It for You,Bryan Adams,1991,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Robin Hood: Prince of Thieves
+A Whole New World,Brad Kane and Lea Salonga,1992,film_year,essentials,editor_pick+globes+grammy+oscars,Aladdin
+I Will Always Love You,Whitney Houston,1992,film_year,essentials,afi+editor_pick+us_uk_chart,The Bodyguard
+Theme from Jurassic Park,John Williams,1993,film_year,essentials,editor_pick+uk_chart,Jurassic Park
+Circle of Life,Carmen Twillie and Lebo M.,1994,film_year,essentials,editor_pick+globes+oscars,The Lion King
+Can You Feel the Love Tonight,Elton John,1994,film_year,essentials,editor_pick+globes+oscars+uk_chart,The Lion King
+You've Got a Friend in Me,Randy Newman,1995,film_year,essentials,editor_pick+globes+oscars,Toy Story
+GoldenEye,Tina Turner,1995,film_year,essentials,editor_pick+uk_chart,GoldenEye
+I Believe I Can Fly,R. Kelly,1996,film_year,essentials,editor_pick+uk_chart,Space Jam
+Fly Like an Eagle,Seal,1996,film_year,essentials,editor_pick+uk_chart,Space Jam
+My Heart Will Go On,Céline Dion,1997,film_year,essentials,afi+editor_pick+globes+grammy+oscars+us_uk_chart,Titanic
+Men in Black,Will Smith,1997,film_year,essentials,editor_pick+uk_chart,Men in Black
+I Don't Want to Miss a Thing,Aerosmith,1998,film_year,essentials,editor_pick+grammy+oscars+us_uk_chart,Armageddon
+Reflection,Lea Salonga,1998,film_year,essentials,editor_pick+globes,Mulan
+You'll Be in My Heart,Phil Collins,1999,film_year,essentials,editor_pick+globes+grammy+oscars+us_uk_chart,Tarzan
+Wake Up,Rage Against the Machine,1999,film_year,essentials,editor_pick,The Matrix
+Now We Are Free,Lisa Gerrard and Hans Zimmer,2000,film_year,essentials,editor_pick,Gladiator
+Hallelujah,John Cale,2001,film_year,essentials,editor_pick,Shrek
+All Star,Smash Mouth,2001,film_year,essentials,editor_pick+us_uk_chart,Shrek
+All That Jazz,Catherine Zeta-Jones,2002,film_year,essentials,afi+editor_pick,Chicago
+Hero,Chad Kroeger featuring Josey Scott,2002,film_year,essentials,editor_pick+grammy+us_chart,Spider-Man
+Lose Yourself,Eminem,2002,film_year,essentials,afi+editor_pick+globes+grammy+oscars+us_uk_chart,8 Mile
+He's a Pirate,Klaus Badelt and Hans Zimmer,2003,film_year,essentials,editor_pick,Pirates of the Caribbean: The Curse of the Black Pearl
+Accidentally in Love,Counting Crows,2004,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Shrek 2
+I Like to Move It,Sacha Baron Cohen,2005,film_year,essentials,editor_pick,Madagascar
+You Know My Name,Chris Cornell,2006,film_year,essentials,editor_pick+grammy+us_uk_chart,Casino Royale
+Falling Slowly,Glen Hansard and Markéta Irglová,2007,film_year,essentials,editor_pick+grammy+oscars,Once
+Jai Ho,A. R. Rahman and Sukhwinder Singh,2008,film_year,essentials,editor_pick+oscars,Slumdog Millionaire
+I See You,Leona Lewis,2009,film_year,essentials,editor_pick+globes+grammy,Avatar
+Despicable Me,Pharrell Williams,2010,film_year,essentials,editor_pick,Despicable Me
+Skyfall,Adele,2012,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Skyfall
+Let It Go,Idina Menzel,2013,film_year,essentials,editor_pick+globes+grammy+oscars+us_uk_chart,Frozen
+Happy,Pharrell Williams,2013,film_year,essentials,editor_pick+oscars+us_uk_chart,Despicable Me 2
+Everything Is Awesome,Tegan and Sara featuring The Lonely Island,2014,film_year,essentials,editor_pick+oscars+us_chart,The Lego Movie
+See You Again,Wiz Khalifa featuring Charlie Puth,2015,film_year,essentials,editor_pick+globes+us_chart,Furious 7
+How Far I'll Go,Auliʻi Cravalho,2016,film_year,essentials,editor_pick+globes+grammy+oscars+us_uk_chart,Moana
+Can't Stop the Feeling!,Justin Timberlake,2016,film_year,essentials,editor_pick+globes+grammy+oscars+us_uk_chart,Trolls
+City of Stars,Ryan Gosling and Emma Stone,2016,film_year,essentials,editor_pick+globes+grammy+oscars,La La Land
+This Is Me,Keala Settle,2017,film_year,essentials,editor_pick+globes+oscars,The Greatest Showman
+Remember Me,Miguel featuring Natalia Lafourcade,2017,film_year,essentials,editor_pick+globes+grammy+oscars,Coco
+All the Stars,Kendrick Lamar and SZA,2018,film_year,essentials,editor_pick+globes+grammy+oscars+us_chart,Black Panther
+Shallow,Lady Gaga and Bradley Cooper,2018,film_year,essentials,editor_pick+globes+grammy+oscars+us_uk_chart,A Star Is Born
+Sunflower,Post Malone and Swae Lee,2018,film_year,essentials,editor_pick,Spider-Man: Into the Spider-Verse
+Into the Unknown,Idina Menzel and Aurora,2019,film_year,essentials,editor_pick+globes+oscars+us_chart,Frozen II
+No Time to Die,Billie Eilish,2021,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,No Time to Die
+We Don't Talk About Bruno,Encanto cast,2021,film_year,essentials,editor_pick,Encanto
+Hold My Hand,Lady Gaga,2022,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Top Gun: Maverick
+I Ain't Worried,OneRepublic,2022,film_year,essentials,editor_pick+us_uk_chart,Top Gun: Maverick
+Naatu Naatu,Rahul Sipligunj and Kaala Bhairava,2022,film_year,essentials,editor_pick+globes+oscars,RRR
+What Was I Made For?,Billie Eilish,2023,film_year,essentials,editor_pick+globes+grammy+oscars+us_uk_chart,Barbie
+Dance the Night,Dua Lipa,2023,film_year,essentials,editor_pick+globes+us_uk_chart,Barbie
+Peaches,Jack Black,2023,film_year,essentials,editor_pick+globes+us_uk_chart,The Super Mario Bros. Movie
+I'm Just Ken,Ryan Gosling,2023,film_year,essentials,editor_pick+globes+oscars+us_uk_chart,Barbie
+Defying Gravity,Cynthia Erivo and Ariana Grande,2024,film_year,essentials,editor_pick,Wicked
+Golden,HUNTR/X,2025,film_year,essentials,editor_pick+globes+oscars+us_chart,KPop Demon Hunters
+I Lied to You,Miles Caton,2025,film_year,essentials,editor_pick+globes+grammy+oscars,Sinners
+Soda Pop,Saja Boys,2025,film_year,essentials,editor_pick+us_chart,KPop Demon Hunters
+"I Knew It, I Knew You",Taylor Swift,2026,film_year,essentials,editor_pick+globes+us_chart,Toy Story 5
+Get Happy,Judy Garland,1950,film_year,featured,afi,Summer Stock
+I Got Rhythm,Gene Kelly,1951,film_year,featured,afi,An American in Paris
+Make 'Em Laugh,Donald O'Connor,1952,film_year,featured,afi,Singin' in the Rain
+Good Morning,"Gene Kelly, Donald O'Connor, Debbie Reynolds",1952,film_year,featured,afi,Singin' in the Rain
+That's Entertainment,"Fred Astaire, Jack Buchanan, Nanette Fabray, Oscar Levant",1953,film_year,featured,afi,The Band Wagon
+Diamonds Are a Girl's Best Friend,Marilyn Monroe (also partial dubbing by Marni Nixon),1953,film_year,featured,afi,Gentlemen Prefer Blondes
+The Man That Got Away,Judy Garland,1954,film_year,featured,afi+oscars+uk_chart,A Star Is Born
+Rock Around the Clock,Bill Haley and His Comets,1955,film_year,featured,afi+us_uk_chart,Blackboard Jungle
+Luck Be a Lady,"Marlon Brando, Ensemble",1955,film_year,featured,afi,Guys and Dolls
+Shall We Dance?,"Marni Nixon (dubbing Deborah Kerr), Yul Brynner",1956,film_year,featured,afi,The King and I
+Some Enchanted Evening,Giorgio Tozzi (dubbing Rossano Brazzi),1958,film_year,featured,afi,South Pacific
+Thank Heaven for Little Girls,Maurice Chevalier,1958,film_year,featured,afi,Gigi
+Summertime,Loulie Jean Norman (dubbing Diahann Carroll),1959,film_year,featured,afi,Porgy and Bess
+Somewhere,"Jimmy Bryant (dubbing Richard Beymer), Marni Nixon (dubbing Natalie Wood)",1961,film_year,featured,afi,West Side Story
+Tonight,"Marni Nixon (dubbing Natalie Wood), Jimmy Bryant (dubbing Richard Beymer)",1961,film_year,featured,afi,West Side Story
+America,"Rita Moreno, George Chakiris, Ensemble",1961,film_year,featured,afi,West Side Story
+Days of Wine and Roses,Chorus,1962,film_year,featured,afi+oscars,Days of Wine and Roses
+I Could Have Danced All Night,Marni Nixon (dubbing Audrey Hepburn),1964,film_year,featured,afi,My Fair Lady
+The Shadow of Your Smile,Chorus,1965,film_year,featured,afi+globes+oscars,The Sandpiper
+The Sound of Music,Julie Andrews,1965,film_year,featured,afi,The Sound of Music
+Do Re Mi,"Julie Andrews, Ensemble",1965,film_year,featured,afi,The Sound of Music
+Springtime for Hitler,Ensemble,1967,film_year,featured,afi,The Producers
+Don't Rain on My Parade,Barbra Streisand,1968,film_year,featured,afi,Funny Girl
+People,Barbra Streisand,1968,film_year,featured,afi+us_chart,Funny Girl
+The Windmills of Your Mind,Noel Harrison,1968,film_year,featured,afi+globes+oscars+uk_chart,The Thomas Crown Affair
+Raindrops Keep Fallin' on My Head,B. J. Thomas,1969,film_year,featured,afi+oscars+us_chart,Butch Cassidy and the Sundance Kid
+Everybody's Talkin',Harry Nilsson,1969,film_year,featured,afi,Midnight Cowboy
+Born to Be Wild,Steppenwolf,1969,film_year,featured,afi+us_uk_chart,Easy Rider
+Suicide Is Painless,Chorus,1970,film_year,featured,afi,M*A*S*H
+Theme from Shaft,"Isaac Hayes, Chorus",1971,film_year,featured,afi+globes+oscars,Shaft
+Cabaret,Liza Minnelli,1972,film_year,featured,afi,Cabaret
+The Way We Were,Barbra Streisand,1973,film_year,featured,afi+globes+oscars+us_uk_chart,The Way We Were
+Puttin' on the Ritz,"Gene Wilder, Peter Boyle",1974,film_year,featured,afi,Young Frankenstein
+I'm Easy,Keith Carradine,1975,film_year,featured,afi+globes+oscars+us_chart,Nashville
+Evergreen (Love Theme from A Star Is Born),Barbra Streisand,1976,film_year,featured,afi+us_chart,A Star Is Born
+Gonna Fly Now,"DeEtta Little, Nelson Pigford",1976,film_year,featured,afi+oscars,Rocky
+Nobody Does It Better,Carly Simon,1977,film_year,featured,afi+globes+oscars+us_uk_chart,The Spy Who Loved Me
+Seems Like Old Times,Diane Keaton,1977,film_year,featured,afi,Annie Hall
+"Theme from New York, New York",Liza Minnelli,1977,film_year,featured,afi,"New York, New York"
+The Rose,Bette Midler,1979,film_year,featured,afi+globes+us_chart,The Rose
+Rainbow Connection,Jim Henson (as Kermit the Frog),1979,film_year,featured,afi+globes+oscars,The Muppet Movie
+Aquarius,"Ren Woods, Ensemble",1979,film_year,featured,afi,Hair
+9 to 5,Dolly Parton,1980,film_year,featured,afi+globes+oscars+us_uk_chart,9 to 5
+Fame,Irene Cara,1980,film_year,featured,afi+globes+oscars+us_uk_chart,Fame
+Arthur's Theme (Best That You Can Do),Christopher Cross,1981,film_year,featured,afi+globes+us_chart,Arthur
+Up Where We Belong,"Joe Cocker, Jennifer Warnes",1982,film_year,featured,afi+globes+oscars+uk_chart,An Officer and a Gentleman
+Old Time Rock and Roll,Bob Seger,1983,film_year,featured,afi,Risky Business
+Ain't Too Proud to Beg,The Temptations,1983,film_year,featured,afi+us_uk_chart,The Big Chill
+Who's That Girl,Madonna,1987,film_year,featured,globes+grammy+us_uk_chart,Who's That Girl
+Nothing's Gonna Stop Us Now,Starship,1987,film_year,featured,globes+grammy+oscars+us_uk_chart,Mannequin
+Wind Beneath My Wings,Bette Midler,1988,film_year,featured,afi+uk_chart,Beaches
+Let the River Run,Carly Simon,1988,film_year,featured,afi+oscars+uk_chart,Working Girl
+Two Hearts,Phil Collins,1988,film_year,featured,grammy+oscars+us_uk_chart,Buster
+It Had to Be You,"Frank Sinatra, Harry Connick Jr.",1989,film_year,featured,afi,When Harry Met Sally...
+The Girl Who Used to Be Me,Patti Austin,1989,film_year,featured,globes+grammy+oscars,Shirley Valentine
+Fight the Power,Public Enemy,1989,film_year,featured,afi+uk_chart,Do the Right Thing
+I Love to See You Smile,Randy Newman,1989,film_year,featured,globes+grammy+oscars,Parenthood
+Kiss the Girl,Various artists,1989,film_year,featured,globes+grammy+oscars,The Little Mermaid
+Unchained Melody,The Righteous Brothers,1990,film_year,featured,afi+us_uk_chart,Ghost
+Beauty and the Beast,Angela Lansbury (as Mrs. Potts),1991,film_year,featured,afi+globes+grammy+oscars,Beauty and the Beast
+Tears in Heaven,Eric Clapton,1991,film_year,featured,globes+grammy+us_uk_chart,Rush
+Friend Like Me,Robin Williams,1992,film_year,featured,globes+grammy+oscars,Aladdin
+I Have Nothing,Whitney Houston,1992,film_year,featured,grammy+oscars+us_uk_chart,The Bodyguard
+Streets of Philadelphia,Bruce Springsteen,1993,film_year,featured,afi+globes+grammy+oscars+uk_chart,Philadelphia
+The Day I Fall in Love,Dolly Parton and James Ingram,1993,film_year,featured,globes+grammy+oscars,Beethoven's 2nd
+I'll Remember,Madonna,1994,film_year,featured,globes+grammy+uk_chart,With Honors
+Hakuna Matata,"Nathan Lane, Ernie Sabella, Jason Weaver, Joseph Williams",1994,film_year,featured,afi,The Lion King
+Moonlight,Sting,1995,film_year,featured,globes+grammy+oscars,Sabrina
+Colors of the Wind,Vanessa Williams and Judy Kuhn,1995,film_year,featured,globes+grammy+oscars,Pocahontas
+Because You Loved Me,Celine Dion,1996,film_year,featured,globes+grammy+oscars+uk_chart,Up Close and Personal
+For the First Time,Kenny Loggins,1996,film_year,featured,globes+grammy+oscars,One Fine Day
+Save Me,Aimee Mann,1999,film_year,featured,globes+grammy+oscars+uk_chart,Magnolia
+Things Have Changed,Bob Dylan,2000,film_year,featured,globes+grammy+oscars+uk_chart,Wonder Boys
+Independent Women Part I,Destiny's Child,2001,award_year,featured,grammy+us_chart,Charlie's Angels
+There You'll Be,Faith Hill,2001,film_year,featured,globes+grammy+oscars+us_uk_chart,Pearl Harbor
+Come What May,"Nicole Kidman, Ewan McGregor",2001,film_year,featured,afi+globes,Moulin Rouge!
+Believe,Josh Groban,2004,film_year,featured,globes+grammy+oscars,The Polar Express
+Travelin' Thru,Dolly Parton,2005,film_year,featured,globes+grammy+oscars,Transamerica
+Safe & Sound,Taylor Swift featuring The Civil Wars,2012,film_year,featured,globes+grammy+us_chart,The Hunger Games
+Glory,Common and John Legend,2014,film_year,featured,globes+grammy+oscars+us_chart,Selma
+Heathens,Twenty One Pilots,2017,award_year,featured,grammy+us_uk_chart,Suicide Squad
+Stand Up,Cynthia Erivo,2019,film_year,featured,globes+grammy+oscars,Harriet
+Be Alive,Beyoncé,2021,film_year,featured,globes+grammy+oscars,King Richard
+Be My Love,,1950,film_year,extended,oscars,The Toast of New Orleans
+Bibbidi-Bobbidi-Boo,,1950,film_year,extended,oscars,Cinderella
+Mona Lisa,,1950,film_year,extended,oscars,"Captain Carey, U.S.A."
+Mule Train,,1950,film_year,extended,oscars,Singing Guns
+Wilhelmina,,1950,film_year,extended,oscars,Wabash Avenue
+A Kiss to Build a Dream On,,1951,film_year,extended,oscars,The Strip
+"In the Cool, Cool, Cool of the Evening",,1951,film_year,extended,oscars,Here Comes the Groom
+Never,,1951,film_year,extended,oscars,Golden Girl
+Too Late Now,,1951,film_year,extended,oscars,Royal Wedding
+Wonder Why,,1951,film_year,extended,oscars,"Rich, Young and Pretty"
+Am I in Love,,1952,film_year,extended,oscars,Son of Paleface
+Because You're Mine,,1952,film_year,extended,oscars,Because You're Mine
+Thumbelina,,1952,film_year,extended,oscars,Hans Christian Andersen
+Zing a Little Zong,,1952,film_year,extended,oscars,Just for You
+Blue Pacific Blues,,1953,film_year,extended,oscars,Miss Sadie Thompson
+My Flaming Heart,,1953,film_year,extended,oscars,Small Town Girl
+Secret Love,,1953,film_year,extended,oscars,Calamity Jane
+That's Amore,,1953,film_year,extended,oscars,The Caddy
+The Moon Is Blue,,1953,film_year,extended,oscars,The Moon Is Blue
+Count Your Blessings,,1954,film_year,extended,oscars,White Christmas
+Hold My Hand,,1954,film_year,extended,oscars,Susan Slept Here
+The High and the Mighty,,1954,film_year,extended,oscars,The High and the Mighty
+Three Coins in the Fountain,,1954,film_year,extended,oscars,Three Coins in the Fountain
+I'll Never Stop Loving You,,1955,film_year,extended,oscars,Love Me or Leave Me
+Love Is a Many-Splendored Thing,,1955,film_year,extended,oscars,Love Is a Many-Splendored Thing
+(Love Is) The Tender Trap,,1955,film_year,extended,oscars,The Tender Trap
+Something's Gotta Give,,1955,film_year,extended,oscars,Daddy Long Legs
+Unchained Melody,,1955,film_year,extended,oscars,Unchained
+Friendly Persuasion,,1956,film_year,extended,oscars,Friendly Persuasion
+Julie,,1956,film_year,extended,oscars,Julie
+"Que Sera, Sera",,1956,film_year,extended,oscars,The Man Who Knew Too Much
+True Love,,1956,film_year,extended,oscars,High Society
+Written on the Wind,,1956,film_year,extended,oscars,Written on the Wind
+All the Way,,1957,film_year,extended,oscars,The Joker Is Wild
+An Affair to Remember,,1957,film_year,extended,oscars,An Affair to Remember
+April Love,,1957,film_year,extended,oscars,April Love
+Tammy,,1957,film_year,extended,oscars,Tammy and the Bachelor
+Wild Is the Wind,,1957,film_year,extended,oscars,Wild Is the Wind
+A Certain Smile,,1958,film_year,extended,oscars,A Certain Smile
+A Very Precious Love,,1958,film_year,extended,oscars,Marjorie Morningstar
+Almost in Your Arms,,1958,film_year,extended,oscars,Houseboat
+Gigi,,1958,film_year,extended,oscars,Gigi
+To Love and Be Loved,,1958,film_year,extended,oscars,Some Came Running
+High Hopes,,1959,film_year,extended,oscars,A Hole in the Head
+Strange Are the Ways of Love,,1959,film_year,extended,oscars,The Young Land
+The Best of Everything,,1959,film_year,extended,oscars,The Best of Everything
+The Five Pennies,,1959,film_year,extended,oscars,The Five Pennies
+The Hanging Tree,,1959,film_year,extended,oscars,The Hanging Tree
+Faraway Part of Town,,1960,film_year,extended,oscars,Pepe
+Never on Sunday,,1960,film_year,extended,oscars,Never on Sunday
+The Facts of Life,,1960,film_year,extended,oscars,The Facts of Life
+The Green Leaves of Summer,,1960,film_year,extended,oscars,The Alamo
+The Second Time Around,,1960,film_year,extended,oscars,High Time
+Bachelor in Paradise,,1961,film_year,extended,oscars,Bachelor in Paradise
+Pocketful of Miracles,,1961,film_year,extended,oscars,Pocketful of Miracles
+The Falcon and the Dove,,1961,film_year,extended,oscars,El Cid
+Town Without Pity,,1961,film_year,extended,globes+oscars,Town Without Pity
+Follow Me,,1962,film_year,extended,oscars,Mutiny on the Bounty
+Second Chance,,1962,film_year,extended,oscars,Two for the Seesaw
+Tender Is the Night,,1962,film_year,extended,oscars,Tender Is the Night
+Walk on the Wild Side,,1962,film_year,extended,oscars,Walk on the Wild Side
+Call Me Irresponsible,,1963,film_year,extended,oscars,Papa's Delicate Condition
+Charade,,1963,film_year,extended,oscars,Charade
+"It's a Mad, Mad, Mad, Mad World",,1963,film_year,extended,oscars,"It's a Mad, Mad, Mad, Mad World"
+More,,1963,film_year,extended,oscars,Mondo Cane
+So Little Time,,1963,film_year,extended,oscars,55 Days at Peking
+Chim Chim Cher-ee,,1964,film_year,extended,oscars,Mary Poppins
+Circus World,,1964,film_year,extended,globes,Circus World
+Dear Heart,,1964,film_year,extended,globes+oscars,Dear Heart
+From Russia with Love,,1964,film_year,extended,globes,From Russia with Love
+"Hush... Hush, Sweet Charlotte",,1964,film_year,extended,oscars,"Hush...Hush, Sweet Charlotte"
+My Kind of Town,,1964,film_year,extended,oscars,Robin and the 7 Hoods
+Sunday in New York,,1964,film_year,extended,globes,Sunday in New York
+Where Love Has Gone,,1964,film_year,extended,globes+oscars,Where Love Has Gone
+Forget Domani,,1965,film_year,extended,globes,The Yellow Rolls-Royce
+I Will Wait for You,,1965,film_year,extended,oscars,The Umbrellas of Cherbourg
+That Funny Feeling,,1965,film_year,extended,globes,That Funny Feeling
+The Ballad of Cat Ballou,,1965,film_year,extended,globes+oscars,Cat Ballou
+The Sweetheart Tree,,1965,film_year,extended,globes+oscars,The Great Race
+What's New Pussycat?,,1965,film_year,extended,oscars,What's New Pussycat?
+A Man and a Woman,,1966,film_year,extended,globes,A Man and a Woman (Un homme et une femme)
+A Time for Love,,1966,film_year,extended,oscars,An American Dream
+Alfie,,1966,film_year,extended,globes+oscars,Alfie
+Born Free,,1966,film_year,extended,globes+oscars,Born Free
+Georgy Girl,,1966,film_year,extended,globes+oscars,Georgy Girl
+My Wishing Doll,,1966,film_year,extended,oscars,Hawaii
+Strangers in the Night,,1966,film_year,extended,globes,A Man Could Get Killed
+Circles in the Water (Des ronds dans l'eau),,1967,film_year,extended,globes,Live for Life (Vivre pour vivre)
+If Ever I Would Leave You,,1967,film_year,extended,globes,Camelot
+Please Don't Gamble with Love,,1967,film_year,extended,globes,Ski Fever
+Talk to the Animals,,1967,film_year,extended,globes+oscars,Doctor Dolittle
+The Eyes of Love,,1967,film_year,extended,oscars,Banning
+The Look of Love,,1967,film_year,extended,oscars,Casino Royale
+Thoroughly Modern Millie,,1967,film_year,extended,globes+oscars,Thoroughly Modern Millie
+"Buona Sera, Mrs. Campbell",,1968,film_year,extended,globes,"Buona Sera, Mrs. Campbell"
+Chitty Chitty Bang Bang,,1968,film_year,extended,globes+oscars,Chitty Chitty Bang Bang
+For Love of Ivy,,1968,film_year,extended,oscars,For Love of Ivy
+Funny Girl,,1968,film_year,extended,globes+oscars,Funny Girl
+Star!,,1968,film_year,extended,globes+oscars,Star!
+Come Saturday Morning,,1969,film_year,extended,oscars,The Sterile Cuckoo
+Jean,,1969,film_year,extended,globes+oscars,The Prime of Miss Jean Brodie
+True Grit,,1969,film_year,extended,oscars,True Grit
+What Are You Doing the Rest of Your Life?,,1969,film_year,extended,oscars,The Happy Ending
+Ballad of Little Fauss and Big Halsey,,1970,film_year,extended,globes,Little Fauss and Big Halsy
+For All We Know,,1970,film_year,extended,oscars,Lovers and Other Strangers
+Pieces of Dreams,,1970,film_year,extended,globes+oscars,Pieces of Dreams
+Thank You Very Much,,1970,film_year,extended,globes+oscars,Scrooge
+Till Love Touches Your Life,,1970,film_year,extended,globes+oscars,Madron
+Whistling Away the Dark,,1970,film_year,extended,globes+oscars,Darling Lili
+All His Children,,1971,film_year,extended,oscars,Sometimes a Great Notion
+Bless the Beasts & Children,,1971,film_year,extended,oscars,Bless the Beasts & Children
+Life Is What You Make It,,1971,film_year,extended,globes+oscars,Kotch
+Long Ago Tomorrow,,1971,film_year,extended,globes,The Raging Moon
+Rain Falls Anywhere It Wants To,,1971,film_year,extended,globes,The African Elephant
+Something More,,1971,film_year,extended,globes,Honky
+The Age of Not Believing,,1971,film_year,extended,oscars,Bedknobs and Broomsticks
+Ben,,1972,film_year,extended,globes+oscars,Ben
+Carry Me,,1972,film_year,extended,globes,Butterflies Are Free
+"Come Follow, Follow Me",,1972,film_year,extended,oscars,The Little Ark
+Dueling Banjos,,1972,film_year,extended,globes,Deliverance
+"Marmalade, Molasses & Honey",,1972,film_year,extended,globes+oscars,The Life and Times of Judge Roy Bean
+Mein Herr,,1972,film_year,extended,globes,Cabaret
+"Money, Money",,1972,film_year,extended,globes,Cabaret
+Strange Are the Ways of Love,,1972,film_year,extended,oscars,The Stepmother
+Take Me Home,,1972,film_year,extended,globes,Molly and Lawless John
+The Morning After,,1972,film_year,extended,globes+oscars,The Poseidon Adventure
+All That Love Went to Waste,,1973,film_year,extended,globes+oscars,A Touch of Class
+Breezy's Song,,1973,film_year,extended,globes,Breezy
+Lonely Looking Sky,,1973,film_year,extended,globes,Jonathan Livingston Seagull
+Love,,1973,film_year,extended,oscars,Robin Hood
+Nice to Be Around,,1973,film_year,extended,oscars,Cinderella Liberty
+Blazing Saddles,,1974,film_year,extended,oscars,Blazing Saddles
+I Feel Love,,1974,film_year,extended,globes+oscars,Benji
+Little Prince,,1974,film_year,extended,oscars,The Little Prince
+We May Never Love Like This Again,,1974,film_year,extended,globes+oscars,The Towering Inferno
+Wherever Love Takes Me,,1974,film_year,extended,oscars,Gold
+Do You Know Where You're Going To,,1975,film_year,extended,oscars,Mahogany
+How Lucky Can You Get,,1975,film_year,extended,globes+oscars,Funny Lady
+Now That We're in Love,,1975,film_year,extended,globes+oscars,Whiffs
+Richard's Window,,1975,film_year,extended,globes+oscars,The Other Side of the Mountain
+A World That Never Was,,1976,film_year,extended,oscars,Half a House
+Ave Satani,,1976,film_year,extended,oscars,The Omen
+Come to Me,,1976,film_year,extended,oscars,The Pink Panther Strikes Again
+Evergreen,,1976,film_year,extended,globes+oscars,A Star Is Born
+Candle on the Water,,1977,film_year,extended,oscars,Pete's Dragon
+He/She Danced with Me,,1977,film_year,extended,oscars,The Slipper and the Rose
+Someone's Waiting for You,,1977,film_year,extended,oscars,The Rescuers
+You Light Up My Life,,1977,film_year,extended,globes+oscars,You Light Up My Life
+Last Dance,,1978,film_year,extended,globes+oscars,Thank God It's Friday
+Ready to Take a Chance Again,,1978,film_year,extended,globes+oscars,Foul Play
+The Last Time I Felt Like This,,1978,film_year,extended,globes+oscars,"Same Time, Next Year"
+When You're Loved,,1978,film_year,extended,oscars,The Magic of Lassie
+I'll Never Say Goodbye,,1979,film_year,extended,oscars,The Promise
+It Goes Like It Goes,,1979,film_year,extended,oscars,Norma Rae
+It's Easy to Say,,1979,film_year,extended,oscars,10
+Through the Eyes of Love,,1979,film_year,extended,globes+oscars,Ice Castles
+On the Road Again,,1980,film_year,extended,oscars,Honeysuckle Rose
+Out Here on My Own,,1980,film_year,extended,oscars,Fame
+People Alone,,1980,film_year,extended,oscars,The Competition
+Best That You Can Do,,1981,film_year,extended,oscars,Arthur
+Endless Love,,1981,film_year,extended,globes+oscars,Endless Love
+For Your Eyes Only,,1981,film_year,extended,globes+oscars,For Your Eyes Only
+One More Hour,,1981,film_year,extended,globes+oscars,Ragtime
+The First Time It Happens,,1981,film_year,extended,oscars,The Great Muppet Caper
+How Do You Keep the Music Playing?,,1982,film_year,extended,oscars,Best Friends
+If We Were in Love,,1982,film_year,extended,globes+oscars,"Yes, Giorgio"
+It Might Be You,,1982,film_year,extended,oscars,Tootsie
+Maniac,,1983,film_year,extended,globes+oscars,Flashdance
+Over You,,1983,film_year,extended,globes+oscars,Tender Mercies
+"Papa, Can You Hear Me?",,1983,film_year,extended,oscars,Yentl
+Against All Odds,,1984,film_year,extended,oscars,Against All Odds
+I Just Called to Say I Love You,,1984,film_year,extended,globes+oscars,The Woman in Red
+Let's Hear It for the Boy,,1984,film_year,extended,oscars,Footloose
+"Say You, Say Me",,1985,film_year,extended,globes+oscars,White Nights
+Separate Lives,,1985,film_year,extended,oscars,White Nights
+Sister,,1985,film_year,extended,oscars,The Color Purple
+"Surprise, Surprise",,1985,film_year,extended,oscars,A Chorus Line
+Glory of Love,,1986,film_year,extended,globes+oscars,The Karate Kid Part II
+Life in a Looking Glass,,1986,film_year,extended,globes+oscars,That's Life!
+Mean Green Mother from Outer Space,,1986,film_year,extended,oscars,Little Shop of Horrors
+Somewhere Out There,,1986,film_year,extended,globes+oscars,An American Tail
+Cry Freedom,,1987,film_year,extended,oscars,Cry Freedom
+Shakedown,,1987,film_year,extended,globes+oscars,Beverly Hills Cop II
+Storybook Love,,1987,film_year,extended,oscars,The Princess Bride
+Calling You,,1988,film_year,extended,oscars,Bagdad Cafe
+Kokomo,The Beach Boys,1988,film_year,extended,globes+grammy+uk_chart,Cocktail
+After All,,1989,film_year,extended,globes+oscars,Chances Are
+Blaze of Glory,,1990,film_year,extended,globes+oscars,Young Guns II
+I'm Checkin' Out,,1990,film_year,extended,globes+oscars,Postcards from the Edge
+Promise Me You'll Remember,,1990,film_year,extended,globes+oscars,The Godfather Part III
+Sooner or Later,,1990,film_year,extended,globes+oscars,Dick Tracy
+Somewhere in My Memory,John Williams,1990,film_year,extended,grammy+oscars,Home Alone
+Partyman,Prince,1990,award_year,extended,grammy+us_uk_chart,Batman
+Be Our Guest,,1991,film_year,extended,globes+oscars,Beauty and the Beast
+When You're Alone,,1991,film_year,extended,oscars,Hook
+Beautiful Maria of My Soul,,1992,film_year,extended,globes+oscars,The Mambo Kings
+Run to You,,1992,film_year,extended,oscars,The Bodyguard
+A Wink and a Smile,,1993,film_year,extended,oscars,Sleepless in Seattle
+Again,,1993,film_year,extended,globes+oscars,Poetic Justice
+Philadelphia,,1993,film_year,extended,oscars,Philadelphia
+Look What Love Has Done,,1994,film_year,extended,globes+oscars,Junior
+Make Up Your Mind,,1994,film_year,extended,oscars,The Paper
+I Don't Wanna Fight,Tina Turner,1994,award_year,extended,grammy+uk_chart,What's Love Got to Do with It
+Dead Man Walkin',,1995,film_year,extended,oscars,Dead Man Walking
+Have You Ever Really Loved a Woman?,,1995,film_year,extended,globes+oscars,Don Juan DeMarco
+I Finally Found Someone,,1996,film_year,extended,globes+oscars,The Mirror Has Two Faces
+That Thing You Do!,,1996,film_year,extended,globes+oscars,That Thing You Do!
+You Must Love Me,,1996,film_year,extended,globes+oscars,Evita
+Go the Distance,,1997,film_year,extended,globes+oscars,Hercules
+How Do I Live,,1997,film_year,extended,oscars,Con Air
+Journey to the Past,,1997,film_year,extended,globes+oscars,Anastasia
+Miss Misery,,1997,film_year,extended,oscars,Good Will Hunting
+A Soft Place to Fall,,1998,film_year,extended,oscars,The Horse Whisperer
+That'll Do,,1998,film_year,extended,oscars,Babe: Pig in the City
+The Prayer,,1998,film_year,extended,globes+oscars,Quest for Camelot
+When You Believe,,1998,film_year,extended,globes+oscars,The Prince of Egypt
+Uninvited,Alanis Morissette,1998,film_year,extended,globes+grammy,City of Angels
+A Song for Mama,Boyz II Men,1998,award_year,extended,grammy+us_uk_chart,Soul Food
+Blame Canada,,1999,film_year,extended,oscars,"South Park: Bigger, Longer & Uncut"
+Music of My Heart,,1999,film_year,extended,oscars,Music of the Heart
+When She Loved Me,,1999,film_year,extended,globes+oscars,Toy Story 2
+A Fool in Love,,2000,film_year,extended,oscars,Meet the Parents
+A Love Before Time,,2000,film_year,extended,oscars,"Crouching Tiger, Hidden Dragon"
+I've Seen It All,,2000,film_year,extended,globes+oscars,Dancer in the Dark
+My Funny Friend and Me,,2000,film_year,extended,globes+oscars,The Emperor's New Groove
+If I Didn't Have You,,2001,film_year,extended,oscars,"Monsters, Inc."
+May It Be,,2001,film_year,extended,globes+oscars,The Lord of the Rings: The Fellowship of the Ring
+Until...,,2001,film_year,extended,globes+oscars,Kate & Leopold
+Vanilla Sky,,2001,film_year,extended,globes+oscars,Vanilla Sky
+The Great Beyond,R.E.M.,2001,award_year,extended,grammy+us_uk_chart,Man on the Moon
+Burn It Blue,,2002,film_year,extended,oscars,Frida
+Father and Daughter,,2002,film_year,extended,globes+oscars,The Wild Thornberrys Movie
+The Hands That Built America,,2002,film_year,extended,globes+oscars,Gangs of New York
+I Move On,Catherine Zeta-Jones & Renée Zellweger,2002,film_year,extended,grammy+oscars,Chicago
+A Kiss at the End of the Rainbow,,2003,film_year,extended,oscars,A Mighty Wind
+Belleville Rendez-vous,,2003,film_year,extended,oscars,The Triplets of Belleville
+Into the West,,2003,film_year,extended,globes+oscars,The Lord of the Rings: The Return of the King
+You Will Be My Ain True Love,,2003,film_year,extended,globes+oscars,Cold Mountain
+Scarlet Tide,Alison Krauss,2003,film_year,extended,grammy+oscars,Cold Mountain
+Al otro lado del río,,2004,film_year,extended,oscars,The Motorcycle Diaries
+Learn to Be Lonely,,2004,film_year,extended,globes+oscars,The Phantom of the Opera
+Look to Your Path,,2004,film_year,extended,oscars,The Chorus
+In the Deep,,2005,film_year,extended,oscars,Crash
+It's Hard out Here for a Pimp,,2005,film_year,extended,oscars,Hustle & Flow
+There's Nothing Like a Show on Broadway,Nathan Lane & Matthew Broderick,2005,film_year,extended,globes+grammy,The Producers
+I Need to Wake Up,,2006,film_year,extended,oscars,An Inconvenient Truth
+Listen,,2006,film_year,extended,globes+oscars,Dreamgirls
+Patience,,2006,film_year,extended,oscars,Dreamgirls
+Our Town,James Taylor,2006,film_year,extended,grammy+oscars,Cars
+Love You I Do,Jennifer Hudson,2006,film_year,extended,grammy+oscars+uk_chart,Dreamgirls
+Happy Working Song,,2007,film_year,extended,oscars,Enchanted
+Raise It Up,,2007,film_year,extended,oscars,August Rush
+That's How You Know,Amy Adams,2007,film_year,extended,globes+grammy,Enchanted
+Guaranteed,Eddie Vedder,2007,film_year,extended,globes+grammy,Into the Wild
+Down to Earth,,2008,film_year,extended,globes+oscars,WALL-E
+O... Saya,,2008,film_year,extended,oscars,Slumdog Millionaire
+The Wrestler,Bruce Springsteen,2008,film_year,extended,globes+grammy+uk_chart,The Wrestler
+Almost There,,2009,film_year,extended,oscars,The Princess and the Frog
+Loin de Paname,,2009,film_year,extended,oscars,Paris 36
+Take It All,,2009,film_year,extended,oscars,Nine
+The Weary Kind,,2009,film_year,extended,globes+oscars,Crazy Heart
+Coming Home,,2010,film_year,extended,globes+oscars,Country Strong
+I See the Light,,2010,film_year,extended,globes+oscars,Tangled
+If I Rise,,2010,film_year,extended,oscars,127 Hours
+We Belong Together,,2010,film_year,extended,oscars,Toy Story 3
+You Haven't Seen the Last of Me,Cher,2010,film_year,extended,globes+grammy,Burlesque
+Decode,Paramore,2010,award_year,extended,grammy+us_uk_chart,Twilight
+Real in Rio,,2011,film_year,extended,oscars,Rio
+Man or Muppet,Jason Segel and Walter,2011,film_year,extended,grammy+oscars,The Muppets
+Before My Time,,2012,film_year,extended,oscars,Chasing Ice
+Everybody Needs a Best Friend,,2012,film_year,extended,oscars,Ted
+Pi's Lullaby,,2012,film_year,extended,oscars,Life of Pi
+Suddenly,,2012,film_year,extended,globes+oscars,Les Misérables
+Ordinary Love,,2013,film_year,extended,globes+oscars,Mandela: Long Walk to Freedom
+The Moon Song,Scarlett Johansson and Joaquin Phoenix,2013,film_year,extended,grammy+oscars,Her
+Grateful,,2014,film_year,extended,oscars,Beyond the Lights
+I'm Not Gonna Miss You,,2014,film_year,extended,oscars,Glen Campbell: I'll Be Me
+Lost Stars,,2014,film_year,extended,oscars,Begin Again
+Young and Beautiful,Lana Del Rey,2014,award_year,extended,grammy+us_uk_chart,The Great Gatsby
+Manta Ray,,2015,film_year,extended,oscars,Racing Extinction
+Simple Song #3,,2015,film_year,extended,globes+oscars,Youth
+Til It Happens to You,,2015,film_year,extended,oscars,The Hunting Ground
+Writing's on the Wall,,2015,film_year,extended,globes+oscars,Spectre
+Earned It,The Weeknd,2015,film_year,extended,grammy+oscars+uk_chart,Fifty Shades of Grey
+Audition (The Fools Who Dream),,2016,film_year,extended,oscars,La La Land
+The Empty Chair,,2016,film_year,extended,oscars,Jim: The James Foley Story
+Mighty River,,2017,film_year,extended,globes+oscars,Mudbound
+Stand Up for Something,Andra Day featuring Common,2017,film_year,extended,grammy+oscars,Marshall
+Just Like Fire,P!nk,2017,award_year,extended,grammy+us_uk_chart,Alice Through the Looking Glass
+Purple Lamborghini,Skrillex & Rick Ross,2017,award_year,extended,grammy+us_chart,Suicide Squad
+Mystery of Love,Sufjan Stevens,2017,film_year,extended,grammy+oscars,Call Me by Your Name
+I'll Fight,,2018,film_year,extended,oscars,RBG
+The Place Where Lost Things Go,,2018,film_year,extended,oscars,Mary Poppins Returns
+When a Cowboy Trades His Spurs for Wings,,2018,film_year,extended,oscars,The Ballad of Buster Scruggs
+Girl in the Movies,Dolly Parton,2018,film_year,extended,globes+grammy,Dumplin'
+I Can't Let You Throw Yourself Away,,2019,film_year,extended,oscars,Toy Story 4
+(I'm Gonna) Love Me Again,,2019,film_year,extended,globes+oscars,Rocketman
+I'm Standing with You,,2019,film_year,extended,oscars,Breakthrough
+Spirit,Beyoncé,2019,film_year,extended,globes+grammy+us_uk_chart,The Lion King
+Beautiful Ghosts,Taylor Swift,2019,film_year,extended,globes+grammy,Cats
+Fight for You,,2020,film_year,extended,globes+oscars,Judas and the Black Messiah
+Hear My Voice,,2020,film_year,extended,globes+oscars,The Trial of the Chicago 7
+Husavik,,2020,film_year,extended,oscars,Eurovision Song Contest: The Story of Fire Saga
+Io sì (Seen),,2020,film_year,extended,globes+oscars,The Life Ahead
+Speak Now,,2020,film_year,extended,globes+oscars,One Night in Miami...
+Dos Oruguitas,,2021,film_year,extended,globes+oscars,Encanto
+Down to Joy,,2021,film_year,extended,globes+oscars,Belfast
+Somehow You Do,,2021,film_year,extended,oscars,Four Good Days
+Here I Am (Singing My Way Home),Jennifer Hudson,2021,film_year,extended,globes+grammy,Respect
+Applause,,2022,film_year,extended,oscars,Tell It Like a Woman
+Lift Me Up,,2022,film_year,extended,globes+oscars,Black Panther: Wakanda Forever
+This Is a Life,,2022,film_year,extended,oscars,Everything Everywhere All at Once
+Carolina,Taylor Swift,2022,film_year,extended,globes+grammy+us_uk_chart,Where the Crawdads Sing
+The Fire Inside,,2023,film_year,extended,oscars,Flamin' Hot
+Wahzhazhe (A Song for My People),,2023,film_year,extended,oscars,Killers of the Flower Moon
+It Never Went Away,Jon Batiste,2023,film_year,extended,grammy+oscars,American Symphony
+El Mal,,2024,film_year,extended,globes+oscars,Emilia Pérez
+Like a Bird,,2024,film_year,extended,oscars,Sing Sing
+Mi camino,,2024,film_year,extended,globes+oscars,Emilia Pérez
+Never Too Late,,2024,film_year,extended,oscars,Elton John: Never Too Late
+The Journey,,2024,film_year,extended,oscars,The Six Triple Eight
+Dear Me,,2025,film_year,extended,oscars,Diane Warren: Relentless
+Sweet Dreams of Joy,,2025,film_year,extended,oscars,Viva Verdi!
+Train Dreams,,2025,film_year,extended,globes+oscars,Train Dreams
+Ain't No Love in Oklahoma,Luke Combs,2025,award_year,extended,grammy+us_uk_chart,Twisters
