@@ -28,12 +28,14 @@ interface Car extends Driver {
 
 export function parseDriveInput(input: unknown): DriveInput | null {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
-  const keys = Object.keys(input);
-  const { round, steer, throttle, brake } = input as Partial<DriveInput>;
-  if (keys.length !== 4 || !Number.isSafeInteger(round) || round! < 1 ||
-      (steer !== -1 && steer !== 0 && steer !== 1) ||
-      typeof throttle !== 'boolean' || typeof brake !== 'boolean') return null;
-  return { round: round!, steer, throttle, brake };
+  const { round, steer, pedal } = input as Partial<DriveInput>;
+  if (Object.keys(input).length !== 3 || typeof round !== 'number' || !Number.isSafeInteger(round) || round < 1 ||
+      !isAxis(steer) || !isAxis(pedal)) return null;
+  return { round, steer, pedal };
+}
+
+function isAxis(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1;
 }
 
 const polar = (x: number, y: number) => Math.atan2((y - TRACK.cy) / TRACK.ry, (x - TRACK.cx) / TRACK.rx);
@@ -57,7 +59,8 @@ function move(car: Car, now: number): number | undefined {
   if (car.input && now - car.input.at >= STALE_MS) car.input = undefined;
   const intent = car.input?.value;
   const dt = STEP_MS / 1000;
-  const acceleration = intent?.brake ? -550 : intent?.throttle ? 370 : -200;
+  const pedal = intent?.pedal ?? 0;
+  const acceleration = pedal > 0 ? 370 * pedal : -200 + 350 * pedal;
   car.speed = clamp(car.speed + acceleration * dt, 0, MAX_SPEED);
   car.heading = deltaAngle(car.heading + (intent?.steer ?? 0) * 3.05 * Math.min(1, car.speed / 65) * dt);
   const x = (car.x + Math.cos(car.heading) * car.speed * dt - TRACK.cx) / TRACK.rx;
@@ -156,13 +159,15 @@ export class MicroRace {
   }
 
   seconds(now: number) {
-    const until = this.phase === 'countdown' ? this.startAt : this.phase === 'racing' ? this.endsAt : now;
-    return Math.max(this.phase === 'countdown' ? 1 : 0, Math.ceil((until - now) / 1000));
+    if (this.phase === 'countdown') {
+      return clamp(Math.ceil((this.startAt - now) / 1000), 1, COUNTDOWN_MS / 1000);
+    }
+    return this.phase === 'racing' ? Math.max(0, Math.ceil((this.endsAt - now) / 1000)) : 0;
   }
 
-  snapshot(now: number, connected: (id: string) => boolean, readyCount = 0): RaceSnapshot {
+  snapshot(now: number, connected: (id: string) => boolean): Omit<RaceSnapshot, 'readyCount' | 'readyDelay' | 'lobbyDrivers'> {
     return {
-      round: this.round, phase: this.phase, seconds: this.seconds(now), laps: this.laps, readyCount,
+      round: this.round, phase: this.phase, seconds: this.seconds(now), laps: this.laps,
       cars: [...this.cars.values()].map(({ id, nickname, color, x, y, heading, travel, place, finishMs, gate, bestLapMs }) => ({
         id, nickname, color, x, y, heading, place, finishMs,
         progress: clamp(travel / (LAP * this.laps), 0, 1), lapsCompleted: Math.floor(gate / 4), bestLapMs, connected: connected(id),
@@ -170,10 +175,10 @@ export class MicroRace {
     };
   }
 
-  player(id: string, now: number, isReady = false): DriverState {
+  player(id: string, now: number): Omit<DriverState, 'isReady' | 'readyDelay'> {
     const car = this.cars.get(id);
     const status = !car ? 'waiting' : car.place !== null ? 'finished'
       : this.phase === 'results' ? 'dnf' : this.phase === 'countdown' ? 'ready' : 'driving';
-    return { round: this.round, phase: this.phase, seconds: this.seconds(now), isReady, status, place: car?.place ?? null };
+    return { round: this.round, phase: this.phase, seconds: this.seconds(now), status, place: car?.place ?? null };
   }
 }

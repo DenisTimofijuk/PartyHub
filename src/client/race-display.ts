@@ -29,6 +29,7 @@ export function mountRaceDisplay(socket: LobbySocket) {
     back.disabled = !socket.connected || busy;
     actions.hidden = back.hidden && !feedback.textContent;
     const message = count > MAX_DRIVERS ? `Up to ${MAX_DRIVERS} drivers can race.`
+      : state?.readyDelay ? `Everyone is ready · countdown in ${state.readyDelay}s`
       : count > 0 ? `${state?.readyCount ?? 0} / ${count} ready` : 'Waiting for drivers';
     if (readiness.textContent !== message) readiness.textContent = message;
   }

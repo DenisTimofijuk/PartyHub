@@ -68,11 +68,28 @@ button:disabled { opacity: .5; cursor: default; }
 .phone-driving .panel { padding: .75rem; }
 .phone-driving #driver { margin-bottom: .15rem; }
 #drive-hint { margin: .25rem 0 1rem; }
-#drive-controls { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(.5rem, 5vw, 3rem); touch-action: none; user-select: none; -webkit-touch-callout: none; }
-.pedal-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; min-width: 0; }
-.pedal-pair button { min-width: 0; margin: 0; min-height: clamp(4.5rem, 33dvh, 10rem); padding: .3rem; font-size: clamp(1rem, 4vw, 1.7rem); touch-action: none; }
-.pedal-pair button:not([data-drive="throttle"]) { background: #d7e1fa; }
-.pedal-pair button.held { background: #81b632; box-shadow: inset 0 0 0 3px #365315; }
+#drive-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, .75fr); align-items: center; gap: clamp(.5rem, 3vw, 1.5rem); touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.drive-axis { display: grid; gap: .25rem; min-width: 0; }
+.pedal-axis { justify-items: center; }
+.axis-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }
+.axis-end { font-size: .8rem; }
+.drive-axis input[type="range"] { appearance: none; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: .65rem; background: transparent; touch-action: none; }
+#drive-steer { width: 100%; height: 3.75rem; }
+#drive-pedal { width: 3.75rem; height: clamp(5.5rem, 34dvh, 10rem); writing-mode: vertical-lr; direction: rtl; }
+.drive-axis input::-webkit-slider-runnable-track { border-radius: .5rem; background: #364159; }
+.drive-axis input::-moz-range-track { border-radius: .5rem; background: #364159; }
+#drive-steer::-webkit-slider-runnable-track { height: .75rem; background: linear-gradient(90deg, #364159 49%, #bec8db 49% 51%, #364159 51%); }
+#drive-steer::-moz-range-track { height: .75rem; background: linear-gradient(90deg, #364159 49%, #bec8db 49% 51%, #364159 51%); }
+#drive-pedal::-webkit-slider-runnable-track { width: .75rem; background: linear-gradient(#364159 49%, #bec8db 49% 51%, #364159 51%); }
+#drive-pedal::-moz-range-track { width: .75rem; background: linear-gradient(#364159 49%, #bec8db 49% 51%, #364159 51%); }
+.drive-axis input::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; border: 2px solid #111622; border-radius: 50%; background: var(--accent); }
+.drive-axis input::-moz-range-thumb { width: 1.8rem; height: 1.8rem; border: 2px solid #111622; border-radius: 50%; background: var(--accent); }
+#drive-steer::-webkit-slider-thumb { margin-top: -.625rem; }
+#drive-pedal::-webkit-slider-thumb { margin-left: -.625rem; }
+.drive-axis input:disabled { opacity: .5; }
+.roster li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem; }
+.readiness-badge { border-radius: 1rem; padding: .18rem .55rem; background: #2a3549; color: var(--muted); font-size: .86rem; }
+.readiness-badge.is-ready { background: #344725; color: var(--accent); }
 @media (max-width: 48rem) {
   .race-grid { grid-template-columns: minmax(0, 1fr); }
 }
