@@ -26,26 +26,40 @@ These are product priorities, not yet finalized game specifications. Start with 
 
 This milestone provides the Micro Racing lobby only. It has no driving controls or race gameplay.
 
-From the checked-out source, build and run the container:
+From the checked-out source, with Node.js/npm and Docker installed, build and run the container:
 
 ```sh
-docker build -t partyhub .
-docker run --rm -d --name partyhub -p 3000:3000 partyhub
+npm run docker:build
+npm run docker:run
 ```
+
+The Dockerfile builds the application; no host-side `npm ci` or application build is needed for these Docker commands. The scripts use `denistimofijuk/partyhub` and the version in `package.json` as the image tag. They target `linux/amd64` by default; set `DOCKER_DEFAULT_PLATFORM` before building if your server needs another architecture.
 
 Open `http://<server-lan-ip>:3000` on the shared display, choose **Micro Racing**, and scan the QR code on a phone on the same network. Enter a nickname and confirm it appears on the shared screen. Refresh that phone and confirm it returns as one player; close the page and confirm the roster updates. Try a second phone to check the count changes independently.
 
 By default, the QR uses the address shown in the shared display browser. Do not open the display via localhost if you need a scannable LAN link. If the browser address is not usable by phones, set `PARTYHUB_JOIN_ORIGIN` to an HTTP(S) origin they can reach (scheme, hostname or IP, optional port, no path). For example:
 
 ```sh
-docker stop partyhub
-docker run --rm -d --name partyhub -p 8080:3000 \
-  -e PARTYHUB_JOIN_ORIGIN=http://partyhub.home.arpa:8080 partyhub
+npm run docker:stop
+PARTYHUB_HOST_PORT=8080 PARTYHUB_JOIN_ORIGIN=http://partyhub.home.arpa:8080 npm run docker:run
 ```
 
 Use a hostname that resolves on your network, or substitute the server’s LAN IP. If the scan fails, try the printed URL directly on the phone and check Wi-Fi reachability and the host firewall for the published port. Use only a trusted LAN; do not expose the app directly to the internet. Restarting the container clears the lobby and saved reconnect identities.
 
-Stop it with `docker stop partyhub`.
+Stop it with `npm run docker:stop`.
+
+## Publish to Docker Hub and install on TrueNAS
+
+Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):
+
+```sh
+docker login -u denistimofijuk
+npm run docker:publish
+```
+
+`docker:publish` builds the versioned image, starts a temporary container without publishing host ports, checks HTTP pages and the Socket.IO transport handshake, stops that container and pushes the image only if the checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
+
+After a successful push, install the matching image in TrueNAS Custom App: repository `denistimofijuk/partyhub`, tag `0.1.0` for the first release (use the actual published version thereafter), container port `3000/TCP`, and an available host port, e.g. `3000`. No persistent volumes or privileged access are needed. For private images configure pull credentials in TrueNAS. Open the host's LAN IP and mapped port in the browser; set `PARTYHUB_JOIN_ORIGIN` only if needed. Publication and real-device acceptance are separate steps.
 
 ## Development
 
