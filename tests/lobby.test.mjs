@@ -5,8 +5,8 @@ import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
 
-async function fixture(t, origin) {
-  const { server, io } = createApp(origin);
+async function fixture(t, origin, idleMs) {
+  const { server, io } = createApp(origin, idleMs);
   const clients = [];
   t.after(async () => {
     clients.forEach(socket => socket.disconnect());
@@ -16,13 +16,24 @@ async function fixture(t, origin) {
   server.listen(0, '127.0.0.1');
   await ready;
   const url = `http://127.0.0.1:${server.address().port}`;
-  async function client(options) {
-    const socket = connect(url, { forceNew: true, reconnection: false, timeout: 1500, ...options });
+  async function createRoom() {
+    const response = await fetch(url + '/api/racing-rooms', { method: 'POST' });
+    assert.equal(response.status, 201);
+    return response.json();
+  }
+  const room = await createRoom();
+  function open({ roomId = room.id, hostToken, host = false, ...options } = {}) {
+    const socket = connect(url, { forceNew: true, reconnection: false, timeout: 1500,
+      auth: { roomId, hostToken: host ? room.hostToken : hostToken }, ...options });
     clients.push(socket);
+    return socket;
+  }
+  async function client(options) {
+    const socket = open(options);
     await signal(socket, 'connect');
     return socket;
   }
-  return { url, client };
+  return { url, io, client, open, room, createRoom };
 }
 
 function signal(socket, event) {
@@ -46,8 +57,8 @@ async function watch(socket) {
 }
 
 test('serves the built pages and assets from the Socket.IO origin', async t => {
-  const { url, client } = await fixture(t, 'http://games.home.arpa:8080');
-  const pages = await Promise.all(['/', '/micro-racing', '/micro-racing/join'].map(path => fetch(url + path)));
+  const { url, client, room } = await fixture(t, 'http://games.home.arpa:8080');
+  const pages = await Promise.all(['/', '/micro-racing', `/micro-racing/${room.id}`, `/micro-racing/${room.id}/join`].map(path => fetch(url + path)));
   for (const page of pages) assert.equal(page.status, 200);
   const html = await pages[0].text();
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
@@ -63,7 +74,7 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
 
 test('counts distinct joined identities, updates watchers, and restores a disconnected player', async t => {
   const { client } = await fixture(t, '');
-  const display = await client();
+  const display = await client({ host: true });
   const player = await client();
   const second = await client();
   assert.deepEqual(await watch(display), { count: 0, players: [] });
@@ -143,7 +154,7 @@ function until(socket, event, predicate, timeout = 2500) {
 
 test('all connected phones ready up before the countdown; laps, driving and reconnect stay scoped', async t => {
   const { client } = await fixture(t, '');
-  const display = await client();
+  const display = await client({ host: true });
   const observer = await client();
   const first = await client();
   const second = await client();
@@ -213,7 +224,7 @@ test('all connected phones ready up before the countdown; laps, driving and reco
   const dropped = until(observer, 'race:state', s => !s.cars[0].connected);
   first.disconnect();
   assert.equal((await dropped).cars[0].id, initial.id);
-  assert.match((await ack(late).emitWithAck('race:lobby')).message, /Use the shared display/);
+  assert.match((await ack(late).emitWithAck('race:lobby')).message, /Only the room host/);
   assert.match((await ack(display).emitWithAck('race:lobby')).message, /Wait until the race ends/);
   const reconnected = await client();
   const restored = until(reconnected, 'race:driver', s => s.status === 'driving');
@@ -226,7 +237,7 @@ test('all connected phones ready up before the countdown; laps, driving and reco
 
 test('a driver losing their last connection clears readiness without a phantom driver', async t => {
   const { client } = await fixture(t, '');
-  const display = await client();
+  const display = await client({ host: true });
   await watch(display);
   const first = await client();
   const second = await client();
@@ -243,4 +254,80 @@ test('a driver losing their last connection clears readiness without a phantom d
   const restored = until(resumed, 'race:driver', s => s.phase === 'lobby');
   assert.equal((await ack(resumed).emitWithAck('player:resume', { token: identity.token })).ok, true);
   assert.equal((await restored).isReady, false);
+});
+
+test('rooms isolate rosters, credentials, laps and race phases; ending one disconnects only its clients', async t => {
+  const { url, io, room, createRoom, client, open } = await fixture(t, '');
+  const other = await createRoom();
+  assert.match(room.id, /^[a-f0-9]{8}$/);
+  assert.notEqual(room.id, other.id);
+  const directory = async () => (await fetch(url + '/api/racing-rooms')).json();
+  assert.deepEqual(await directory(), [{ id: room.id, players: 0 }, { id: other.id, players: 0 }]);
+  assert.equal((await fetch(url + '/api/racing-rooms', { method: 'POST', headers: { Origin: 'https://elsewhere.test' } })).status, 403);
+
+  const hostA = await client({ host: true });
+  const guestA = await client();
+  const phoneA = await client();
+  const hostB = await client({ roomId: other.id, hostToken: other.hostToken });
+  const guestB = await client({ roomId: other.id, hostToken: room.hostToken });
+  await watch(hostA);
+  await watch(guestA);
+  await watch(hostB);
+  await watch(guestB);
+  const ack = socket => socket.timeout(1000);
+  assert.equal((await ack(guestA).emitWithAck('race:laps', 3)).ok, false);
+  assert.equal((await ack(guestB).emitWithAck('room:end')).ok, false);
+  const echo = until(guestA, 'race:state', s => s.laps === 3);
+  assert.equal((await ack(hostA).emitWithAck('race:laps', 3)).ok, true);
+  await echo;
+  const joined = await ack(phoneA).emitWithAck('player:join', { nickname: 'Turbo' });
+  assert.equal(joined.ok, true);
+  const firstInOtherRoom = await client({ roomId: other.id });
+  assert.equal((await ack(firstInOtherRoom).emitWithAck('player:resume', { token: joined.token })).ok, false);
+  firstInOtherRoom.disconnect();
+
+  // Switching leaves the first roster, then joins the new one under a separate room identity.
+  const left = until(guestA, 'lobby:state', s => s.count === 0);
+  phoneA.disconnect();
+  await left;
+  const phoneB = await client({ roomId: other.id });
+  assert.equal((await ack(phoneB).emitWithAck('player:join', { nickname: 'Turbo' })).ok, true);
+  const rejoinA = await client();
+  assert.equal((await ack(rejoinA).emitWithAck('player:resume', { token: joined.token })).ok, true);
+  assert.deepEqual(await directory(), [{ id: room.id, players: 1 }, { id: other.id, players: 1 }]);
+
+  const countdown = until(guestA, 'race:state', s => s.phase === 'countdown', 5000);
+  const hostCountdown = until(hostA, 'race:state', s => s.phase === 'countdown', 5000);
+  assert.equal((await ack(rejoinA).emitWithAck('race:ready', true)).ok, true);
+  assert.deepEqual(await hostCountdown, await countdown);
+  const freshB = await client({ roomId: other.id });
+  const bState = signal(freshB, 'race:state');
+  await watch(freshB);
+  const unchanged = await bState;
+  assert.equal(unchanged.phase, 'lobby');
+  assert.equal(unchanged.laps, 1);
+  assert.deepEqual(unchanged.cars, []);
+
+  const closures = [hostA, guestA, rejoinA].map(socket => Promise.all([
+    signal(socket, 'room:closed'), signal(socket, 'disconnect'),
+  ]));
+  assert.equal((await ack(hostA).emitWithAck('room:end')).ok, true);
+  await Promise.all(closures);
+  assert.ok(!io.sockets.adapter.rooms.has(`watch:${room.id}`));
+  assert.ok(hostB.connected && phoneB.connected);
+  assert.deepEqual(await directory(), [{ id: other.id, players: 1 }]);
+  assert.equal((await signal(open({ roomId: room.id }), 'connect_error')).message, 'ROOM_CLOSED');
+});
+
+test('an abandoned room expires and releases connected viewers', async t => {
+  const { url, client, room } = await fixture(t, '', 350);
+  const host = await client({ host: true });
+  const guest = await client();
+  await watch(guest);
+  const expired = signal(guest, 'room:closed');
+  const disconnected = signal(guest, 'disconnect');
+  host.disconnect();
+  await Promise.all([expired, disconnected]);
+  const rooms = await (await fetch(url + '/api/racing-rooms')).json();
+  assert.ok(!rooms.some(candidate => candidate.id === room.id));
 });

@@ -1,17 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import { attachLobby, type SocketData } from './lobby.js';
-import { JOIN_PATH, RACING_PATH, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import type { SocketData } from './lobby.js';
+import { createRooms } from './rooms.js';
+import { JOIN_PATH, RACING_PATH, ROOMS_API, readRoomPath, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
 
-export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN) {
+export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbsentMs?: number) {
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
   }
   const override = joinOrigin ? new URL(joinOrigin).origin : null;
+  const allowedOrigin = (origin: string | undefined, host: string | undefined) => origin === undefined
+    || origin === override || origin === `http://${host}` || origin === `https://${host}`;
   const server = createServer(async (req, res) => {
     const path = req.url?.split('?')[0];
     const send = (status: number, type: string, body: string | Buffer) => {
@@ -21,12 +24,22 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN) {
       });
       res.end(req.method === 'HEAD' ? undefined : body);
     };
+    if (path === ROOMS_API) {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method === 'GET') return send(200, 'application/json', JSON.stringify(rooms.list()));
+      if (req.method === 'POST') {
+        if (!allowedOrigin(req.headers.origin, req.headers.host)) return send(403, 'text/plain', 'Forbidden');
+        const room = rooms.create();
+        return room ? send(201, 'application/json', JSON.stringify(room))
+          : send(503, 'text/plain', 'Too many active rooms. End one before creating another.');
+      }
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
     if (path === '/config.json') {
       res.setHeader('Cache-Control', 'no-store');
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
     }
-    const page = path === '/' || path === RACING_PATH || path === JOIN_PATH;
+    const page = path === '/' || path === RACING_PATH || path === JOIN_PATH || Boolean(path && readRoomPath(path));
     const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
@@ -41,13 +54,8 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN) {
     serveClient: false,
     maxHttpBufferSize: 1024,
     // Honor the browser's same-origin boundary, including WebSocket upgrades.
-    allowRequest: (req, done) => {
-      const origin = req.headers.origin;
-      const host = req.headers.host;
-      done(null, origin === undefined || origin === override ||
-        origin === `http://${host}` || origin === `https://${host}`);
-    },
+    allowRequest: (req, done) => done(null, allowedOrigin(req.headers.origin, req.headers.host)),
   });
-  attachLobby(io);
+  const rooms = createRooms(io, hostAbsentMs);
   return { server, io };
 }

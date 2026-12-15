@@ -11,7 +11,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 const origin = "http://127.0.0.1:3000";
 for (let attempt = 0; ; attempt++) {
   try {
-    for (const path of ["/", "/micro-racing", "/micro-racing/join"]) {
+    const creation = await fetch(origin + "/api/racing-rooms", { method: "POST", signal: AbortSignal.timeout(2000) });
+    assert.equal(creation.status, 201);
+    const room = await creation.json();
+    assert.match(room.id, /^[a-f0-9]{8}$/);
+    for (const path of ["/", "/micro-racing", "/micro-racing/" + room.id + "/join"]) {
       const response = await fetch(origin + path, { signal: AbortSignal.timeout(2000) });
       assert.equal(response.status, 200);
       assert.match(await response.text(), /PartyHub/);

@@ -83,9 +83,15 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
       nextSnapshot = now + 65;
     }
   }, STEP_MS).unref();
-  io.httpServer.once('close', () => clearInterval(clock));
 
   return {
+    dispose() {
+      clearInterval(clock);
+      readiness.clear();
+      lastSent.clear();
+    },
+    canForgetPlayers: () => race.currentPhase === 'lobby',
+    forgetPlayer: (id: string) => lastSent.delete(id),
     watch(socket: LobbySocket) {
       socket.emit('race:state', snapshot(performance.now(), roster()));
     },
@@ -108,8 +114,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
     attach(socket: LobbySocket, driver: () => OnlineDriver | undefined) {
       let driveWindow = 0;
       let drivePackets = 0;
-      // The shared display is open on the trusted LAN. This is not authentication.
-      const isDisplay = () => socket.rooms.has(watchers) && !driver();
+      const isHostDisplay = () => socket.data.host && socket.rooms.has(watchers) && !driver();
       const fail = (message: string): RaceReply => ({ ok: false, message });
       socket.on('race:ready', (ready, reply) => {
         if (typeof reply !== 'function') return;
@@ -128,7 +133,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
 
       socket.on('race:laps', (laps, reply) => {
         if (typeof reply !== 'function') return;
-        if (!isDisplay()) return reply(fail('Set laps on the shared display.'));
+        if (!isHostDisplay()) return reply(fail('Only the room host can set laps.'));
         if (!race.setLaps(laps)) return reply(fail('Set a valid lap count before the countdown.'));
         publish(performance.now());
         reply({ ok: true });
@@ -136,7 +141,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
 
       socket.on('race:lobby', reply => {
         if (typeof reply !== 'function') return;
-        if (!isDisplay()) return reply(fail('Use the shared display to manage the race.'));
+        if (!isHostDisplay()) return reply(fail('Only the room host can manage the race.'));
         if (!race.returnToLobby()) return reply(fail('Wait until the race ends.'));
         readiness.clear();
         readyUntil = null;

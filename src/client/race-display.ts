@@ -19,15 +19,18 @@ export function mountRaceDisplay(socket: LobbySocket) {
   const fullscreen = document.querySelector<HTMLButtonElement>('#tv-fullscreen')!;
   const back = document.querySelector<HTMLButtonElement>('#race-lobby')!;
   const feedback = document.querySelector<HTMLElement>('#race-feedback')!;
+  const waitHost = document.querySelector<HTMLElement>('#wait-for-host')!;
+  let isHost = false;
   let state: RaceSnapshot | undefined;
   let count = 0;
   let busy = false;
 
   function controls() {
-    laps.disabled = !socket.connected || state?.phase !== 'lobby' || busy;
-    back.hidden = state?.phase !== 'results';
+    laps.disabled = !isHost || !socket.connected || state?.phase !== 'lobby' || busy;
+    back.hidden = !isHost || state?.phase !== 'results';
+    waitHost.hidden = isHost || state?.phase !== 'results';
     back.disabled = !socket.connected || busy;
-    actions.hidden = back.hidden && !feedback.textContent;
+    actions.hidden = back.hidden && waitHost.hidden && !feedback.textContent;
     const message = count > MAX_DRIVERS ? `Up to ${MAX_DRIVERS} drivers can race.`
       : state?.readyDelay ? `Everyone is ready · countdown in ${state.readyDelay}s`
       : count > 0 ? `${state?.readyCount ?? 0} / ${count} ready` : 'Waiting for drivers';
@@ -35,7 +38,7 @@ export function mountRaceDisplay(socket: LobbySocket) {
   }
 
   async function raceAction(update?: number) {
-    if (!socket.connected || busy) return;
+    if (!isHost || !socket.connected || busy) return;
     const connection = socket.id;
     busy = true;
     feedback.textContent = '';
@@ -86,6 +89,7 @@ export function mountRaceDisplay(socket: LobbySocket) {
     feedback.textContent = '';
     controls();
   });
+  socket.on('room:role', host => { isHost = host; controls(); });
   socket.on('lobby:state', lobby => { count = lobby.count; controls(); });
   socket.on('race:state', snapshot => {
     state = snapshot;
