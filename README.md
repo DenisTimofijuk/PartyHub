@@ -88,5 +88,6 @@ npm start
 
 - [Architecture and initial roadmap](ARCHITECTURE.md)
 - [Development and agent instructions](AGENTS.md)
+- [Building a PartyHub game](GAME_DEVELOPMENT.md)
 - [Issues](https://github.com/DenisTimofijuk/PartyHub/issues)
 - [Pull requests](https://github.com/DenisTimofijuk/PartyHub/pulls)
