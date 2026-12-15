@@ -146,3 +146,6 @@ body.tv-racing { overflow: hidden; }
   .music-metadata { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
   .music-metadata dd { margin-bottom: .6rem; }
 }
+
+#music-diagnostics textarea { display: block; width: 100%; margin-top: .75rem; background: #111622; color: inherit; border: 1px solid var(--line); padding: .6rem; font: .9rem monospace; }
+#music-result > .status { margin-bottom: 1rem; }
