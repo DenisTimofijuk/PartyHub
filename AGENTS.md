@@ -19,6 +19,7 @@ Optimize for playable functionality, responsive controls, reliability and low de
 
 ## Implementation and validation
 
+- Follow the frozen technology baseline in [ARCHITECTURE.md](ARCHITECTURE.md#approved-technology-baseline-frozen). It applies to ChatGPT and Dot. Obtain explicit owner approval before any departure; do not substitute technologies or introduce frameworks, engines, databases or extra runtime services on your own. Compatible version updates and small justified supporting dependencies are not stack changes.
 - Keep dependencies small and justified; commit the lockfile. Use a supported Node.js LTS release and record the selected version when initializing the application.
 - Follow existing conventions and keep common platform code separate from game-specific behavior.
 - Validate untrusted messages server-side. Enforce roles and send only information the receiving client may see.
