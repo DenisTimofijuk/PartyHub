@@ -6,7 +6,7 @@ import { TRACK } from '../dist/server/shared/racing.js';
 const turbo = { id: 'one', nickname: 'Turbo' };
 const nova = { id: 'two', nickname: 'Nova' };
 const live = () => true;
-const roundOne = { round: 1, steer: 0, throttle: true, brake: false };
+const roundOne = { round: 1, steer: 0, pedal: 1 };
 const carAt = (race, now, id = turbo.id) => race.snapshot(now, live).cars.find(car => car.id === id);
 const point = car => [car.x, car.y];
 
@@ -102,7 +102,7 @@ test('a reverse lap cannot count and a timed-out disconnected driver gets DNF', 
 test('controls reject invalid shape; stale input expires; disconnect releases the last controller', () => {
   assert.deepEqual(parseDriveInput(roundOne), roundOne);
   for (const invalid of [null, [], { ...roundOne, round: 0 }, { ...roundOne, steer: 2 },
-    { ...roundOne, brake: 1 }, { ...roundOne, throttle: 'yes' }, { ...roundOne, x: 999 }]) {
+    { ...roundOne, pedal: Infinity }, { ...roundOne, pedal: 'yes' }, { ...roundOne, pedal: -1.1 }, { ...roundOne, x: 999 }]) {
     assert.equal(parseDriveInput(invalid), null);
   }
 
@@ -164,4 +164,29 @@ test('two laps must cross every gate twice and record a best lap', () => {
   assert.ok(result.bestLapMs < result.finishMs);
   assert.equal(race.returnToLobby(), true);
   assert.equal(race.snapshot(now, live).laps, 2);
+});
+
+test('analog sliders produce proportional steering, acceleration and braking', () => {
+  assert.deepEqual(parseDriveInput({ round: 1, steer: 0.45, pedal: -0.75 }), { round: 1, steer: 0.45, pedal: -0.75 });
+  const half = started();
+  const full = started();
+  const straight = started();
+  for (let now = 3025; now <= 3375; now += STEP_MS) {
+    half.drive(turbo.id, 'tab', { ...roundOne, steer: 0.4, pedal: 0.5 }, now);
+    full.drive(turbo.id, 'tab', { ...roundOne, steer: 0.7, pedal: 1 }, now);
+    straight.drive(turbo.id, 'tab', roundOne, now);
+    for (const race of [half, full, straight]) race.step(now);
+  }
+  assert.ok(carAt(half, 3375).x < carAt(straight, 3375).x);
+  assert.ok(carAt(straight, 3375).heading < carAt(half, 3375).heading);
+  assert.ok(carAt(half, 3375).heading < carAt(full, 3375).heading);
+  const coast = started();
+  const brake = started();
+  for (let now = 3025; now <= 3700; now += STEP_MS) {
+    coast.drive(turbo.id, 'tab', { ...roundOne, pedal: now <= 3375 ? 1 : 0 }, now);
+    brake.drive(turbo.id, 'tab', { ...roundOne, pedal: now <= 3375 ? 1 : -0.8 }, now);
+    coast.step(now);
+    brake.step(now);
+  }
+  assert.ok(carAt(brake, 3700).x < carAt(coast, 3700).x - 3);
 });

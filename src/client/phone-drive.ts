@@ -2,7 +2,7 @@ import type { Socket } from 'socket.io-client';
 import type { ClientEvents, ServerEvents } from '../shared/lobby.js';
 import type { DriverState } from '../shared/racing.js';
 
-type Action = 'left' | 'right' | 'throttle' | 'brake';
+type Axis = 'steer' | 'pedal';
 
 export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
   const pad = document.querySelector<HTMLElement>('#drive-controls')!;
@@ -32,8 +32,12 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
       }
     }
   });
-  const buttons = [...pad.querySelectorAll<HTMLButtonElement>('button[data-drive]')];
-  const held = new Map<number, Action>();
+  const sliders = {
+    steer: document.querySelector<HTMLInputElement>('#drive-steer')!,
+    pedal: document.querySelector<HTMLInputElement>('#drive-pedal')!,
+  };
+  const axes: Axis[] = ['steer', 'pedal'];
+  const held = new Map<Axis, number>();
   let state: DriverState | undefined;
   let online = false;
   let heartbeat: number | undefined;
@@ -41,53 +45,82 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
 
   function send(replaceable = false) {
     if (!active() || !state) return;
-    const down = new Set(held.values());
-    const steer = down.has('left') === down.has('right') ? 0 : down.has('left') ? -1 : 1;
     (replaceable ? socket.volatile : socket).emit('race:drive', {
-      round: state.round, steer, throttle: down.has('throttle'), brake: down.has('brake'),
+      round: state.round,
+      steer: sliders.steer.valueAsNumber / 100,
+      pedal: sliders.pedal.valueAsNumber / 100,
     });
   }
 
-  function paint() {
-    const down = new Set(held.values());
-    for (const button of buttons) button.classList.toggle('held', down.has(button.dataset.drive as Action));
+  function paint(axis: Axis) {
+    const slider = sliders[axis];
+    const value = slider.valueAsNumber;
+    const label = axis === 'steer' ? (value > 0 ? 'Right' : 'Left')
+      : value > 0 ? 'Accelerate' : 'Brake';
+    slider.setAttribute('aria-valuetext', value === 0 ? 'Neutral' : `${label} ${Math.abs(value)}%`);
   }
 
-  function changed() {
-    send();
-    paint();
-    if (held.size && heartbeat === undefined) heartbeat = window.setInterval(() => send(true), 50);
-    if (!held.size && heartbeat !== undefined) {
+  function changed(edge = false) {
+    const engaged = held.size > 0 || axes.some(axis => sliders[axis].valueAsNumber !== 0);
+    if (edge || heartbeat === undefined) send();
+    if (engaged && heartbeat === undefined) heartbeat = window.setInterval(() => send(true), 50);
+    if (!engaged && heartbeat !== undefined) {
       window.clearInterval(heartbeat);
       heartbeat = undefined;
     }
   }
 
-  function releaseAll() {
-    if (!held.size) return;
-    const pointers = [...held.keys()];
-    held.clear();
-    changed();
-    for (const button of buttons) {
-      for (const id of pointers) if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
-    }
+  function release(axis: Axis) {
+    const slider = sliders[axis];
+    const id = held.get(axis);
+    if (id === undefined && slider.valueAsNumber === 0) return false;
+    held.delete(axis);
+    slider.value = '0';
+    paint(axis);
+    if (id !== undefined && slider.hasPointerCapture(id)) slider.releasePointerCapture(id);
+    return true;
   }
 
-  for (const button of buttons) {
-    button.addEventListener('pointerdown', event => {
-      if (!active() || event.button !== 0) return;
-      event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      held.set(event.pointerId, button.dataset.drive as Action);
-      changed();
-    });
-    function release(event: PointerEvent) {
-      if (held.delete(event.pointerId)) changed();
+  function releaseAll() {
+    // Release both axes before sending neutral, including multi-touch cancellation.
+    const steer = release('steer');
+    const pedal = release('pedal');
+    if (steer || pedal) changed(true);
+  }
+
+  for (const axis of axes) {
+    const slider = sliders[axis];
+    paint(axis);
+    function move(event: PointerEvent) {
+      const rect = slider.getBoundingClientRect();
+      const raw = axis === 'steer' ? (event.clientX - rect.left) / rect.width
+        : (rect.bottom - event.clientY) / rect.height;
+      const value = Math.round(Math.max(-1, Math.min(1, (raw - 0.5) * 2.2)) * 100);
+      slider.value = String(Math.abs(value) <= 3 ? 0 : value);
+      paint(axis);
     }
-    button.addEventListener('pointerup', release);
-    button.addEventListener('pointercancel', release);
-    button.addEventListener('lostpointercapture', release);
-    button.addEventListener('contextmenu', event => event.preventDefault());
+    slider.addEventListener('pointerdown', event => {
+      if (!active() || event.button !== 0 || held.has(axis)) return;
+      event.preventDefault();
+      slider.setPointerCapture(event.pointerId);
+      held.set(axis, event.pointerId);
+      move(event);
+      changed(true);
+    });
+    slider.addEventListener('pointermove', event => {
+      if (held.get(axis) === event.pointerId) move(event);
+    });
+    function end(event: PointerEvent) {
+      if (held.get(axis) === event.pointerId && release(axis)) changed(true);
+    }
+    slider.addEventListener('pointerup', end);
+    slider.addEventListener('pointercancel', end);
+    slider.addEventListener('lostpointercapture', end);
+    slider.addEventListener('contextmenu', event => event.preventDefault());
+    slider.addEventListener('input', () => { paint(axis); changed(); });
+    const center = () => { if (release(axis)) changed(true); };
+    slider.addEventListener('keyup', center);
+    slider.addEventListener('blur', center);
   }
 
   window.addEventListener('blur', releaseAll);
@@ -102,12 +135,13 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
     ready.disabled = pending;
     ready.textContent = s?.isReady ? 'Not ready' : 'Ready';
     if (ready.hidden) showError('');
-    for (const button of buttons) button.disabled = !active();
+    for (const axis of axes) sliders[axis].disabled = !active();
     hint.textContent = !online || !s ? '' : s.status === 'ready' ? `Get ready · ${s.seconds}s`
-      : s.status === 'driving' ? 'Hold Go and steer. Watch the shared screen.'
+      : s.status === 'driving' ? 'Steer left or right. Slide up to accelerate, down to brake.'
       : s.status === 'finished' ? `Finished · Place ${s.place}`
       : s.status === 'dnf' ? 'Race ended · Did not finish'
-      : s.phase === 'lobby' ? (s.isReady ? 'Ready · Waiting for the other drivers' : 'Tap Ready when you’re set')
+      : s.phase === 'lobby' ? (s.readyDelay ? `Countdown in ${s.readyDelay}s · Tap Not ready to cancel`
+        : s.isReady ? 'Ready · Waiting for the other drivers' : 'Tap Ready when you’re set')
       : 'You’re in for the next race.';
     document.body.classList.toggle('phone-driving', onTrack);
   }

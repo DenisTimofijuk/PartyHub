@@ -80,9 +80,21 @@ function showLobby() {
     status.textContent = 'Live roster';
     count.textContent = String(state.count);
     empty.hidden = state.count !== 0;
-    roster.replaceChildren(...state.players.map(nickname => {
+  });
+  let rosterKey = '';
+  socket.on('race:state', state => {
+    const key = JSON.stringify([state.phase === 'lobby', state.lobbyDrivers]);
+    if (key === rosterKey) return;
+    rosterKey = key;
+    roster.replaceChildren(...state.lobbyDrivers.map(({ nickname, ready }) => {
       const row = document.createElement('li');
-      row.textContent = nickname;
+      const name = document.createElement('span');
+      name.textContent = nickname;
+      const badge = document.createElement('span');
+      badge.className = 'readiness-badge';
+      badge.classList.toggle('is-ready', state.phase === 'lobby' && ready);
+      badge.textContent = state.phase !== 'lobby' ? 'Connected' : ready ? 'Ready' : 'Not ready';
+      row.append(name, badge);
       return row;
     }));
   });
@@ -90,6 +102,7 @@ function showLobby() {
     status.textContent = 'Lobby offline. Reconnecting…';
     count.textContent = '—';
     empty.hidden = true;
+    rosterKey = '';
     roster.replaceChildren();
   };
   socket.on('disconnect', offline);
@@ -141,13 +154,16 @@ function showPlayer() {
         <button id="driver-ready" type="button" hidden>Ready</button>
         <p id="ready-feedback" class="status" role="status" hidden></p>
         <div id="drive-controls" hidden>
-          <div class="pedal-pair">
-            <button type="button" data-drive="left" aria-label="Steer left">◀</button>
-            <button type="button" data-drive="right" aria-label="Steer right">▶</button>
+          <div class="drive-axis">
+            <label for="drive-steer">Steering</label>
+            <input id="drive-steer" type="range" min="-100" max="100" step="1" value="0">
+            <div class="axis-labels" aria-hidden="true"><span>Left</span><span>Right</span></div>
           </div>
-          <div class="pedal-pair">
-            <button type="button" data-drive="brake">Brake</button>
-            <button type="button" data-drive="throttle">Go</button>
+          <div class="drive-axis pedal-axis">
+            <label for="drive-pedal">Accelerate / Brake</label>
+            <span class="muted axis-end" aria-hidden="true">Accelerate</span>
+            <input id="drive-pedal" type="range" min="-100" max="100" step="1" value="0" aria-orientation="vertical">
+            <span class="muted axis-end" aria-hidden="true">Brake</span>
           </div>
         </div>
       </div>

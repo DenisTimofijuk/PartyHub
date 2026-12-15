@@ -4,7 +4,7 @@ export const MAX_LAPS = 5;
 export const CAR_COLORS = ['#fa6767', '#68d7ff', '#ffd869', '#cf98ff', '#6ee6a5', '#ffad72', '#f68dc9', '#cbcde2'];
 
 export type RacePhase = 'lobby' | 'countdown' | 'racing' | 'results';
-export interface DriveIntent { steer: -1 | 0 | 1; throttle: boolean; brake: boolean }
+export interface DriveIntent { steer: number; pedal: number }
 export interface DriveInput extends DriveIntent { round: number }
 export interface RaceCar {
   id: string;
@@ -26,6 +26,8 @@ export interface RaceSnapshot {
   seconds: number;
   laps: number;
   readyCount: number;
+  readyDelay: number;
+  lobbyDrivers: Array<{ nickname: string; ready: boolean }>;
   cars: RaceCar[];
 }
 export interface DriverState {
@@ -33,6 +35,7 @@ export interface DriverState {
   phase: RacePhase;
   seconds: number;
   isReady: boolean;
+  readyDelay: number;
   status: 'waiting' | 'ready' | 'driving' | 'finished' | 'dnf';
   place: number | null;
 }

@@ -7,24 +7,37 @@ import { MicroRace, parseDriveInput, STEP_MS, type Driver } from './racing.js';
 type LobbyIO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type LobbySocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type OnlineDriver = Driver & { sockets: Set<string> };
+const READY_DELAY_MS = 3000;
 export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => OnlineDriver[]) {
   const race = new MicroRace();
   const readiness = new Set<string>();
   const lastSent = new Map<string, string>();
   let nextTick = 0;
   let nextSnapshot = 0;
-  const sendDriver = (socket: LobbySocket, id: string) => socket.emit('race:driver', race.player(id, performance.now(), readiness.has(id)));
+  let readyUntil: number | null = null;
+  let lastReadyDelay = 0;
+  const readyDelay = (now: number) => readyUntil === null ? 0 : Math.min(READY_DELAY_MS / 1000, Math.max(1, Math.ceil((readyUntil - now) / 1000)));
+  const driverState = (id: string, now: number) => ({
+    ...race.player(id, now), isReady: readiness.has(id), readyDelay: readyDelay(now),
+  });
+  const sendDriver = (socket: LobbySocket, id: string) => socket.emit('race:driver', driverState(id, performance.now()));
   const snapshot = (now: number, players: OnlineDriver[]) => {
     const ids = new Set(players.map(player => player.id));
-    return race.snapshot(now, id => ids.has(id), players.filter(player => readiness.has(player.id)).length);
+    return {
+      ...race.snapshot(now, id => ids.has(id)),
+      readyCount: players.filter(player => readiness.has(player.id)).length,
+      readyDelay: readyDelay(now),
+      lobbyDrivers: players.map(({ id, nickname }) => ({ nickname, ready: readiness.has(id) })),
+    };
   };
 
   function publish(now: number, reliable = true) {
     const players = roster();
+    lastReadyDelay = readyDelay(now);
     const target = io.to(watchers);
     (reliable ? target : target.volatile).emit('race:state', snapshot(now, players));
     for (const player of players) {
-      const state = race.player(player.id, now, readiness.has(player.id));
+      const state = driverState(player.id, now);
       const signature = JSON.stringify(state);
       if (lastSent.get(player.id) !== signature) {
         lastSent.set(player.id, signature);
@@ -33,17 +46,30 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
     }
   }
 
-  function startWhenReady(now: number) {
-    if (race.currentPhase !== 'lobby') return;
-    const players = roster();
-    if (players.some(player => !readiness.has(player.id)) || !race.start(players, now)) return;
-    readiness.clear();
-    nextTick = nextSnapshot = now;
+  function allReady(players: OnlineDriver[]) {
+    return players.length > 0 && players.length <= MAX_DRIVERS && players.every(player => readiness.has(player.id));
+  }
+
+  function updateReadyDelay(now: number) {
+    if (race.currentPhase !== 'lobby' || !allReady(roster())) readyUntil = null;
+    else if (readyUntil === null) readyUntil = now + READY_DELAY_MS;
   }
 
   const clock = setInterval(() => {
-    if (race.currentPhase !== 'countdown' && race.currentPhase !== 'racing') return;
     const now = performance.now();
+    if (race.currentPhase === 'lobby' && readyUntil !== null) {
+      if (now >= readyUntil) {
+        const players = roster();
+        readyUntil = null;
+        if (allReady(players) && race.start(players, now)) {
+          readiness.clear();
+          nextTick = nextSnapshot = now;
+        }
+        publish(now);
+      } else if (readyDelay(now) !== lastReadyDelay) publish(now);
+      return;
+    }
+    if (race.currentPhase !== 'countdown' && race.currentPhase !== 'racing') return;
     const before = race.currentPhase;
     // Keep individual physics steps fixed and bound catch-up after a stall.
     nextTick = Math.max(nextTick, now - 4 * STEP_MS);
@@ -64,14 +90,19 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
       socket.emit('race:state', snapshot(performance.now(), roster()));
     },
     joined(socket: LobbySocket, player: OnlineDriver) {
+      const now = performance.now();
+      updateReadyDelay(now);
       sendDriver(socket, player.id);
-      publish(performance.now());
+      publish(now);
     },
     disconnected(socket: LobbySocket, player: OnlineDriver) {
       race.disconnect(player.id, socket.id);
-      if (!player.sockets.size) readiness.delete(player.id);
+      if (!player.sockets.size) {
+        readiness.delete(player.id);
+        readyUntil = null;
+      }
       const now = performance.now();
-      startWhenReady(now);
+      updateReadyDelay(now);
       publish(now);
     },
     attach(socket: LobbySocket, driver: () => OnlineDriver | undefined) {
@@ -90,7 +121,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
         if (ready) readiness.add(player.id);
         else readiness.delete(player.id);
         const now = performance.now();
-        startWhenReady(now);
+        updateReadyDelay(now);
         publish(now);
         reply({ ok: true });
       });
@@ -108,6 +139,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
         if (!isDisplay()) return reply(fail('Use the shared display to manage the race.'));
         if (!race.returnToLobby()) return reply(fail('Wait until the race ends.'));
         readiness.clear();
+        readyUntil = null;
         publish(performance.now());
         reply({ ok: true });
       });
