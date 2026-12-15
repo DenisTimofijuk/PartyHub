@@ -16,7 +16,8 @@
     "docker:stop": "docker stop \"$npm_package_config_CONTAINER_NAME\"",
     "docker:smoke": "sh scripts/docker-smoke.sh \"$npm_package_config_IMAGE_NAME:$npm_package_version\"",
     "docker:push": "docker push \"$npm_package_config_IMAGE_NAME:$npm_package_version\"",
-    "docker:publish": "npm run docker:build && npm run docker:smoke && npm run docker:push"
+    "docker:publish": "npm run docker:build && npm run docker:smoke && npm run docker:push",
+    "docker:clean": "set -e; image=\"$npm_package_config_IMAGE_NAME:$npm_package_version\"; container=$(docker container ls -aq --filter \"name=^/$npm_package_config_CONTAINER_NAME$\"); if [ -n \"$container\" ]; then docker container rm -f \"$container\"; fi; image_id=$(docker image ls -q --filter \"reference=$image\"); if [ -n \"$image_id\" ]; then docker image rm \"$image\"; fi"
   },
   "dependencies": {
     "socket.io": "^4.8.4"
