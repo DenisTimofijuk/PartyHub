@@ -5,8 +5,8 @@ import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
 
-async function fixture(t, origin) {
-  const { server, io } = createApp(origin);
+async function fixture(t, origin, hostKey = '') {
+  const { server, io } = createApp(origin, hostKey);
   const clients = [];
   t.after(async () => {
     clients.forEach(socket => socket.disconnect());
@@ -123,4 +123,86 @@ test('refuses loopback, wildcard and non-origin URLs for phone links', () => {
   assert.equal(isPhoneOrigin('http://games.home.arpa:8080'), true);
   assert.equal(isPhoneOrigin('http://192.168.1.5:3000'), true);
   assert.throws(() => createApp('http://localhost:3000'), /PARTYHUB_JOIN_ORIGIN/);
+});
+
+function until(socket, event, predicate, timeout = 2500) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(event, receive);
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, timeout);
+    function receive(value) {
+      if (!predicate(value)) return;
+      clearTimeout(timer);
+      socket.off(event, receive);
+      resolve(value);
+    }
+    socket.on(event, receive);
+  });
+}
+
+test('host authorization, private driver states, input ownership and reconnect in a live race', async t => {
+  const key = 'only-a-test-host-key';
+  const { client } = await fixture(t, '', key);
+  const host = await client();
+  const observer = await client();
+  const first = await client();
+  const second = await client();
+  const ack = socket => socket.timeout(1000);
+  assert.deepEqual(await watch(host), { count: 0, players: [] });
+  assert.deepEqual(await watch(observer), { count: 0, players: [] });
+  assert.equal((await ack(observer).emitWithAck('host:start')).ok, false);
+  assert.equal((await ack(observer).emitWithAck('host:unlock', { key: 'wrong-test-key' })).ok, false);
+  assert.deepEqual(await ack(host).emitWithAck('host:unlock', { key }), { ok: true });
+  assert.equal((await ack(host).emitWithAck('host:start')).ok, false);
+  const turbo = await ack(first).emitWithAck('player:join', { nickname: 'Turbo' });
+  assert.equal(turbo.ok, true);
+  assert.equal((await ack(second).emitWithAck('player:join', { nickname: 'Nova' })).ok, true);
+  assert.equal((await ack(first).emitWithAck('host:start')).ok, false);
+  const countdown = until(observer, 'race:state', s => s.phase === 'countdown');
+  const waiting = until(second, 'race:driver', s => s.status === 'ready');
+  const running = until(observer, 'race:state', s => s.phase === 'racing', 5500);
+  assert.deepEqual(await ack(host).emitWithAck('host:start'), { ok: true });
+  const grid = await countdown;
+  assert.equal((await waiting).status, 'ready');
+  assert.deepEqual(grid.cars.map(car => car.nickname), ['Turbo', 'Nova']);
+  assert.ok(!JSON.stringify(grid).includes(key));
+  assert.ok(!JSON.stringify(grid).includes(turbo.token));
+  const game = await running;
+
+  const late = await client();
+  const lateStatus = until(late, 'race:driver', s => s.phase === 'racing');
+  assert.equal((await ack(late).emitWithAck('player:join', { nickname: 'Late' })).ok, true);
+  assert.equal((await lateStatus).status, 'waiting');
+  const initial = game.cars[0];
+  const intent = { round: game.round, steer: 0, throttle: true, brake: false };
+  observer.emit('race:drive', { ...intent, id: initial.id });
+  late.emit('race:drive', intent);
+  first.emit('race:drive', { ...intent, steer: 9 });
+  const held = await until(observer, 'race:state', s => s.phase === 'racing');
+  assert.equal(held.cars[0].x, initial.x);
+  const moved = until(observer, 'race:state', s => s.cars[0].x > initial.x + 1);
+  first.emit('race:drive', intent);
+  assert.equal((await moved).cars.length, 2);
+
+  const dropped = until(observer, 'race:state', s => !s.cars[0].connected);
+  first.disconnect();
+  assert.equal((await dropped).cars[0].id, initial.id);
+  const freshHost = await client();
+  assert.equal((await ack(freshHost).emitWithAck('host:lobby')).ok, false);
+  assert.equal((await ack(host).emitWithAck('host:lobby')).ok, false);
+  const reconnected = await client();
+  const restored = until(reconnected, 'race:driver', s => s.status === 'driving');
+  const backOnTrack = until(observer, 'race:state', s => s.cars[0].connected);
+  assert.deepEqual(await ack(reconnected).emitWithAck('player:resume', { token: turbo.token }), turbo);
+  await restored;
+  const resumed = await backOnTrack;
+  assert.deepEqual(resumed.cars.map(c => c.id), game.cars.map(c => c.id));
+});
+
+test('host commands are disabled without a configured key', async t => {
+  const { client } = await fixture(t, '');
+  const display = await client();
+  assert.match((await display.timeout(1000).emitWithAck('host:unlock', { key: 'anything-testable' })).message,
+    /hosting is disabled/);
 });

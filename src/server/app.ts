@@ -7,7 +7,7 @@ import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
 
-export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN) {
+export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostKey = process.env.PARTYHUB_HOST_KEY) {
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
   }
@@ -48,6 +48,6 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN) {
         origin === `http://${host}` || origin === `https://${host}`);
     },
   });
-  attachLobby(io);
+  attachLobby(io, hostKey);
   return { server, io };
 }
