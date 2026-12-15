@@ -30,4 +30,4 @@ export interface DriverState {
   status: 'waiting' | 'ready' | 'driving' | 'finished' | 'dnf';
   place: number | null;
 }
-export type HostReply = { ok: true } | { ok: false; message: string };
+export type RaceReply = { ok: true } | { ok: false; message: string };

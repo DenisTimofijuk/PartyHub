@@ -12,79 +12,72 @@ export function mountRaceDisplay(socket: LobbySocket) {
   const results = document.querySelector<HTMLOListElement>('#race-order')!;
   const canvas = document.querySelector<HTMLCanvasElement>('#race-track')!;
   const draw = trackRenderer(canvas);
-  const form = document.querySelector<HTMLFormElement>('#host-form')!;
-  const key = document.querySelector<HTMLInputElement>('#host-key')!;
-  const unlock = form.querySelector('button')!;
-  const start = document.querySelector<HTMLButtonElement>('#host-start')!;
-  const back = document.querySelector<HTMLButtonElement>('#host-lobby')!;
-  const feedback = document.querySelector<HTMLElement>('#host-feedback')!;
-  const limit = document.querySelector<HTMLElement>('#host-limit')!;
+  const actions = document.querySelector<HTMLElement>('.race-actions')!;
+  const countdown = document.querySelector<HTMLElement>('#race-countdown')!;
+  const start = document.querySelector<HTMLButtonElement>('#race-start')!;
+  const back = document.querySelector<HTMLButtonElement>('#race-lobby')!;
+  const feedback = document.querySelector<HTMLElement>('#race-feedback')!;
+  const limit = document.querySelector<HTMLElement>('#race-limit')!;
   let state: RaceSnapshot | undefined;
   let count = 0;
-  let authorized = false;
   let busy = false;
 
   function buttons() {
-    form.hidden = authorized;
-    unlock.disabled = !socket.connected || busy;
-    start.hidden = !authorized || state?.phase !== 'lobby';
-    start.disabled = !socket.connected || count < 1 || count > MAX_DRIVERS || busy;
-    limit.hidden = start.hidden || (count >= 1 && count <= MAX_DRIVERS);
+    start.hidden = state !== undefined && state.phase !== 'lobby';
+    start.disabled = !socket.connected || !state || count < 1 || count > MAX_DRIVERS || busy;
+    limit.hidden = !socket.connected || !state || start.hidden || (count >= 1 && count <= MAX_DRIVERS);
     limit.textContent = count < 1 ? 'Connect a driver to start.' : `This race supports up to ${MAX_DRIVERS} drivers.`;
-    back.hidden = !authorized || state?.phase !== 'results';
+    back.hidden = state?.phase !== 'results';
     back.disabled = !socket.connected || busy;
+    actions.hidden = start.hidden && back.hidden && !feedback.textContent;
   }
 
-  async function hostAction(action: 'unlock' | 'start' | 'lobby') {
+  async function raceAction(event: 'race:start' | 'race:lobby') {
     if (!socket.connected || busy) return;
     const connection = socket.id;
     busy = true;
     feedback.textContent = '';
     buttons();
     try {
-      const result = action === 'unlock'
-        ? await socket.timeout(4000).emitWithAck('host:unlock', { key: key.value })
-        : await socket.timeout(4000).emitWithAck(action === 'start' ? 'host:start' : 'host:lobby');
-      if (connection !== socket.id) return;
-      if (!result.ok) feedback.textContent = result.message;
-      else if (action === 'unlock') {
-        authorized = true;
-        feedback.textContent = 'Host controls unlocked.';
-      }
+      const result = await socket.timeout(4000).emitWithAck(event);
+      if (connection === socket.id && !result.ok) feedback.textContent = result.message;
     } catch {
       if (connection === socket.id) feedback.textContent = 'No response. Try again.';
     } finally {
       if (connection === socket.id) {
-        if (action === 'unlock') key.value = '';
         busy = false;
         buttons();
       }
     }
   }
 
-  form.addEventListener('submit', event => { event.preventDefault(); void hostAction('unlock'); });
-  start.addEventListener('click', () => void hostAction('start'));
-  back.addEventListener('click', () => void hostAction('lobby'));
+  start.addEventListener('click', () => void raceAction('race:start'));
+  back.addEventListener('click', () => void raceAction('race:lobby'));
 
   const offline = () => {
-    authorized = false;
     busy = false;
-    key.value = '';
-    feedback.textContent = 'Disconnected. Unlock again after reconnecting.';
+    feedback.textContent = 'Disconnected. Reconnecting…';
     buttons();
   };
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
-  socket.on('connect', () => { feedback.textContent = ''; buttons(); });
+  socket.on('connect', () => {
+    state = undefined;
+    count = 0;
+    feedback.textContent = '';
+    buttons();
+  });
   socket.on('lobby:state', lobby => { count = lobby.count; buttons(); });
   socket.on('race:state', snapshot => {
     state = snapshot;
     const active = snapshot.phase !== 'lobby';
     intro.hidden = active;
     panel.hidden = !active;
+    countdown.hidden = snapshot.phase !== 'countdown';
+    if (!countdown.hidden) countdown.textContent = String(Math.max(1, snapshot.seconds));
     if (active) {
       title.textContent = snapshot.phase === 'results' ? 'Race results' : 'Micro Racing';
-      timer.textContent = snapshot.phase === 'countdown' ? `Starts in ${snapshot.seconds}…`
+      timer.textContent = snapshot.phase === 'countdown' ? `Starts in ${Math.max(1, snapshot.seconds)}…`
         : snapshot.phase === 'racing' ? `1 lap · ${snapshot.seconds}s left` : '1 lap · Finished';
       draw(snapshot);
       const standings = [...snapshot.cars].sort((a, b) => (a.place ?? MAX_DRIVERS + 1) - (b.place ?? MAX_DRIVERS + 1)

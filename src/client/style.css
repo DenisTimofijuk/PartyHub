@@ -46,15 +46,17 @@ button:disabled { opacity: .5; cursor: default; }
 .status { color: var(--muted); margin: .9rem 0 0; }
 @media (max-width: 42rem) { .lobby-grid { grid-template-columns: 1fr; } }
 
-.host-panel { margin: 0 0 1rem; padding: 1rem; }
-.host-panel form { grid-template-columns: auto minmax(0, 15rem) auto; align-items: center; justify-content: start; }
-.host-panel button { width: auto; margin: 0; }
-.host-panel .status:empty { display: none; }
+.race-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.race-actions button { width: auto; margin: 0; padding-inline: 1.3rem; }
+.race-actions .status { margin: 0; }
+.race-actions .status:empty { display: none; }
+.track-stage { position: relative; }
+.race-countdown { position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent); background: #111622a6; border-radius: .85rem; font-size: clamp(4.5rem, 19vw, 11rem); font-weight: 900; line-height: 1; pointer-events: none; }
 .race-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .race-header h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
 .race-header p { color: var(--accent); margin: 0; font-weight: 850; font-size: clamp(1.1rem, 3vw, 1.8rem); }
 .race-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 15rem); gap: .85rem; margin: .75rem 0 1rem; }
-#race-track { width: 100%; height: auto; border: 1px solid var(--line); border-radius: .85rem; }
+#race-track { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .85rem; }
 .standings { padding: .85rem; align-self: start; }
 .standings ol { list-style: none; padding: 0; margin: 0; }
 .standings li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .15rem .5rem; align-items: center; padding: .35rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -74,9 +76,5 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 48rem) {
   .race-grid { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 34rem) {
-  .host-panel form { grid-template-columns: minmax(0, 1fr); }
-}
 .lobby-page { display: flex; flex-direction: column; }
 .lobby-page .back { align-self: flex-start; }
-#race-panel[hidden] ~ .host-panel { order: 1; margin: 1rem 0 0; }

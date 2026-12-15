@@ -11,10 +11,10 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export interface SocketData { token?: string }
 
-export function attachLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>, hostKey?: string) {
+export function attachLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>) {
   const identities = new Map<string, { id: string; nickname: string; sockets: Set<string> }>();
   const roster = () => [...identities.values()].filter(player => player.sockets.size > 0);
-  const race = attachRaceSession(io, WATCHERS, roster, hostKey);
+  const race = attachRaceSession(io, WATCHERS, roster);
   const snapshot = () => {
     const players = roster().map(p => p.nickname);
     return { count: players.length, players };

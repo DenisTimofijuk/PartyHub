@@ -1,20 +1,13 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { type ClientEvents, type ServerEvents } from '../shared/lobby.js';
-import { MAX_DRIVERS, type HostReply } from '../shared/racing.js';
+import { MAX_DRIVERS, type RaceReply } from '../shared/racing.js';
 import type { SocketData } from './lobby.js';
 import { MicroRace, parseDriveInput, STEP_MS, type Driver } from './racing.js';
 
 type LobbyIO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type LobbySocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type OnlineDriver = Driver & { sockets: Set<string> };
-const hash = (key: string) => createHash('sha256').update(key).digest();
-
-export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => OnlineDriver[], hostKey?: string) {
-  if (hostKey && (hostKey.length < 12 || Buffer.byteLength(hostKey) > 128)) {
-    throw new Error('PARTYHUB_HOST_KEY must be at least 12 characters and at most 128 UTF-8 bytes.');
-  }
-  const expected = hostKey ? hash(hostKey) : undefined;
+export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => OnlineDriver[]) {
   const race = new MicroRace();
   const lastSent = new Map<string, string>();
   let nextTick = 0;
@@ -70,28 +63,14 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
       if (race.currentPhase !== 'lobby') publish(performance.now());
     },
     attach(socket: LobbySocket, driver: () => OnlineDriver | undefined) {
-      let authorized = false;
-      let nextUnlock = 0;
       let driveWindow = 0;
       let drivePackets = 0;
-      const fail = (message: string): HostReply => ({ ok: false, message });
-      socket.on('host:unlock', (payload, reply) => {
+      // The shared display is open on the trusted LAN. This is not authentication.
+      const isDisplay = () => socket.rooms.has(watchers) && !driver();
+      const fail = (message: string): RaceReply => ({ ok: false, message });
+      socket.on('race:start', reply => {
         if (typeof reply !== 'function') return;
-        const now = performance.now();
-        if (now < nextUnlock) return reply(fail('Wait a moment before trying again.'));
-        nextUnlock = now + 1000;
-        if (!expected) return reply(fail('Race hosting is disabled. Configure PARTYHUB_HOST_KEY on the server.'));
-        const key = payload?.key;
-        if (typeof key !== 'string' || Buffer.byteLength(key) > 128 || !timingSafeEqual(hash(key), expected)) {
-          return reply(fail('Incorrect host key.'));
-        }
-        authorized = true;
-        reply({ ok: true });
-      });
-
-      socket.on('host:start', reply => {
-        if (typeof reply !== 'function') return;
-        if (!authorized) return reply(fail('Unlock host controls first.'));
+        if (!isDisplay()) return reply(fail('Use the shared display to manage the race.'));
         if (race.currentPhase !== 'lobby') return reply(fail('Return to the lobby before starting a new race.'));
         const players = roster();
         const now = performance.now();
@@ -102,9 +81,9 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
         reply({ ok: true });
       });
 
-      socket.on('host:lobby', reply => {
+      socket.on('race:lobby', reply => {
         if (typeof reply !== 'function') return;
-        if (!authorized) return reply(fail('Unlock host controls first.'));
+        if (!isDisplay()) return reply(fail('Use the shared display to manage the race.'));
         if (!race.returnToLobby()) return reply(fail('Wait until the race ends.'));
         publish(performance.now());
         reply({ ok: true });

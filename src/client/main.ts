@@ -37,20 +37,18 @@ function showLobby() {
     <section id="race-panel" hidden>
       <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p></div>
       <div class="race-grid">
-        <canvas id="race-track" aria-label="Micro Racing track"></canvas>
+        <div class="track-stage">
+          <canvas id="race-track" aria-label="Micro Racing track"></canvas>
+          <div id="race-countdown" class="race-countdown" aria-hidden="true" hidden></div>
+        </div>
         <section class="panel standings"><h2>Standings</h2><ol id="race-order"></ol></section>
       </div>
     </section>
-    <section class="panel host-panel" aria-label="Host controls">
-      <form id="host-form">
-        <label for="host-key">Host key</label>
-        <input id="host-key" type="password" maxlength="128" autocomplete="off" required>
-        <button type="submit" disabled>Unlock host controls</button>
-      </form>
-      <button type="button" id="host-start" hidden>Start race</button>
-      <button type="button" id="host-lobby" hidden>Return to lobby</button>
-      <p class="status" id="host-feedback" role="status"></p>
-      <p class="status" id="host-limit" hidden></p>
+    <section class="race-actions" aria-label="Race controls">
+      <button type="button" id="race-start" disabled>Start Race</button>
+      <button type="button" id="race-lobby" hidden>Return to Lobby</button>
+      <p class="status" id="race-feedback" role="status"></p>
+      <p class="status" id="race-limit" hidden></p>
     </section>
     <div class="lobby-grid">
       <section class="panel">

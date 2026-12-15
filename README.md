@@ -37,22 +37,11 @@ The Dockerfile builds the application; no host-side `npm ci` or application buil
 
 Open `http://<server-lan-ip>:3000` on the shared display, choose **Micro Racing**, and scan the QR code on a phone on the same network. Enter a nickname and confirm it appears on the shared screen. Refresh that phone and confirm it returns as one player; close the page and confirm the roster updates. Try a second phone to check the count changes independently.
 
-### Host a race
+### Start a race
 
-Set `PARTYHUB_HOST_KEY` at server startup (at least 12 characters, at most 128 UTF-8 bytes). With no key, guests can still join the lobby but nobody can start a race. Use a random key and enter it on the shared display under **Host key**. Do not put it in a join URL, the repository, or a chat message. Use a trusted LAN: plain HTTP does not encrypt the key.
+On the shared screen, choose **Micro Racing**. When at least one driver joins, press **Start Race** above the QR code. There is no host key or account. The shared dashboard is available to anyone on the trusted LAN; do not expose it to the internet.
 
-For example, to enter a key without putting it in your shell history (Bash):
-
-```sh
-read -rsp 'PartyHub host key: ' PARTYHUB_HOST_KEY; printf '\n'
-export PARTYHUB_HOST_KEY
-npm run docker:run
-unset PARTYHUB_HOST_KEY
-```
-
-For a local Node run, replace `npm run docker:run` with `npm start` after building. For TrueNAS, set the key under the app’s environment variables and keep it separate from registry credentials.
-
-On the shared display, unlock host controls after drivers join and press **Start race**. After the countdown, hold **Go** and use the left/right buttons on the phone; **Brake** takes priority over **Go**. A race ends when everyone finishes or after 90 seconds. Guests who join after the countdown starts wait for the next race. At results press **Return to lobby** and start again without rejoining. Reconnecting drivers keep their cars during a race; reconnecting hosts must unlock their controls again.
+After the 3–2–1 countdown, hold **Go** and use the left/right buttons on the phone. **Brake** takes priority over **Go**. A race ends when everyone finishes or after 90 seconds. Guests who join after the countdown starts wait for the next race. At results press **Return to Lobby** and start again without rejoining. Reconnecting drivers keep their cars during a race.
 
 By default, the QR uses the address shown in the shared display browser. Do not open the display via localhost if you need a scannable LAN link. If the browser address is not usable by phones, set `PARTYHUB_JOIN_ORIGIN` to an HTTP(S) origin they can reach (scheme, hostname or IP, optional port, no path). For example:
 

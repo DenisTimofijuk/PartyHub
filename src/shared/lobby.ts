@@ -1,4 +1,4 @@
-import type { DriveInput, DriverState, HostReply, RaceSnapshot } from './racing.js';
+import type { DriveInput, DriverState, RaceReply, RaceSnapshot } from './racing.js';
 
 export const RACING_PATH = '/micro-racing';
 export const JOIN_PATH = '/micro-racing/join';
@@ -21,9 +21,8 @@ export interface ServerEvents {
 
 export interface ClientEvents {
   'race:drive': (intent: DriveInput) => void;
-  'host:unlock': (payload: { key: string }, reply: (result: HostReply) => void) => void;
-  'host:start': (reply: (result: HostReply) => void) => void;
-  'host:lobby': (reply: (result: HostReply) => void) => void;
+  'race:start': (reply: (result: RaceReply) => void) => void;
+  'race:lobby': (reply: (result: RaceReply) => void) => void;
   'lobby:watch': () => void;
   'player:join': (payload: { nickname: string }, reply: (result: JoinReply) => void) => void;
   'player:resume': (payload: { token: string }, reply: (result: JoinReply) => void) => void;
