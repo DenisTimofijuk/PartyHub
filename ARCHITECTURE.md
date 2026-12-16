@@ -2,7 +2,7 @@
 
 ## Deployment and runtime
 
-One Node.js process serves the built browser app and Socket.IO on the same origin. Micro Racing, Codenames: Pictures, and the Split Sketch drawing pilot run in separate rooms in the same process, deployable as one Docker container. Displays and phones need only a browser on the trusted LAN. The server keeps room state and credentials in memory: a phone can reconnect to a live room, but restarting PartyHub clears all rooms. There is no database, external auth or cloud runtime dependency.
+One Node.js process serves the built browser app and Socket.IO on the same origin. Micro Racing, Codenames: Pictures, and Split Sketch run in separate rooms in the same process, deployable as one Docker container. Displays and phones need only a browser on the trusted LAN. The server keeps room state and credentials in memory: a phone can reconnect to a live room, but restarting PartyHub clears all rooms. There is no database, external auth or cloud runtime dependency.
 
 ## Approved technology baseline (frozen)
 

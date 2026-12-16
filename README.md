@@ -8,7 +8,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | --- | --- |
 | Micro Racing | 1–8 drivers race 1–5 laps. Phones steer, accelerate and brake; the shared screen shows the track and standings. |
 | Codenames: Pictures | Two teams guess pictures together. The shared screen shows the board; only spymasters see the private key. |
-| Split Sketch | Drawing pilot. One or two players draw separate pieces on their phones; the shared screen reveals the combined picture. |
+| Split Sketch | 2–8 players take turns guessing. Everyone else draws a separate piece, and the shared screen reveals the combined picture. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -60,11 +60,13 @@ At the bottom of the modal, **Official rules** opens the original English Red/Bl
 
 For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` in your PartyHub checkout. `npm run docker:run` mounts the file read-only if present. For TrueNAS or a manual launch, mount it read-only at `/app/local-rules/codenames-pictures-rules-en.pdf`. The PDF is not tracked in Git or included in the Docker image.
 
-### Split Sketch drawing pilot
+### Split Sketch
 
-On the shared screen, host Split Sketch. Join by QR from one or two phones and choose **Start drawing test**. Draw the assigned part with a finger, using the dots as connection points, then tap **Submit**. The combined picture appears once all assigned players submit. Use **Return to lobby** to try the other target without rejoining, or **Cancel test** if a drawer can’t reconnect. Refreshing a phone restores its assignment and submission status, but not unsubmitted strokes.
+Host Split Sketch on the shared screen, have 2–8 players join by QR, and choose **Start round**. One phone tells its player to wait and guess; the others get private drawing prompts. Draw toward the connection dots, then tap **Submit**. Once all drawers submit, the shared screen shows the combined picture and the guesser answers out loud.
 
-This pilot has no guessing or scoring. To inspect the two original illustrations, use the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally).
+Use **Next round** to rotate the guesser without rejoining. Late arrivals wait for the next round. Refreshing a phone restores the current role and submission status, but not unsubmitted strokes. If a drawer can’t reconnect, the host can **Cancel round** without using up the guesser’s turn.
+
+The game picks randomly between Horse and Elephant; repeats are possible. There is no timer, typed answer or scoring yet. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the two modular illustrations.
 
 ## Publish to Docker Hub and install on TrueNAS
 
