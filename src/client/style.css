@@ -128,6 +128,25 @@ body.tv-racing { overflow: hidden; }
 
 .game-card + .game-card { margin-top: .8rem; }
 .pictures-mark { flex: 0 0 clamp(2.25rem, 10vw, 3.75rem); text-align: center; color: #dec8ff; font-size: 2rem; }
+@property --picture-glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #26354e;
+}
+body:has(.pictures-page) {
+  background-color: #111622;
+  background-image: radial-gradient(ellipse at 75% 0, var(--picture-glow, #26354e), transparent 55%);
+  transition: --picture-glow 320ms ease, background-color 320ms ease;
+}
+body[data-picture-turn-team="red"] { --picture-glow: #623040; background-color: #271823; }
+body[data-picture-turn-team="blue"] { --picture-glow: #2a4d76; background-color: #14213a; }
+@media (prefers-reduced-motion: reduce) {
+  body:has(.pictures-page) { transition: none; }
+}
+body[data-picture-turn-team="red"] [data-picture-turn] { color: var(--team-red); }
+body[data-picture-turn-team="blue"] [data-picture-turn] { color: var(--team-blue); }
+.pictures-display [data-picture-turn] { font-size: clamp(1rem, 2vw, 1.35rem); }
+
 .pictures-page {
   --team-red: #ff8b8b;
   --team-blue: #8ac5ff;

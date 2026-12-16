@@ -23,7 +23,7 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
       <section aria-label="Shared board">${pictureBoard()}</section>
       <aside class="pictures-sidebar">
         ${playPanel()}
-        <section class="panel">
+        <section class="panel" id="pictures-join-panel" hidden>
           <h2>Join with your phone</h2>
           <div class="qr-area"><p id="qr-status" role="status">Preparing join link…</p>
             <img id="qr" alt="Scan to open the Codenames: Pictures join page" hidden>
@@ -40,15 +40,18 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
   mountPictureRules(app);
   const status = app.querySelector('#pictures-status')!;
   const count = app.querySelector('#pictures-count')!;
+  const joinPanel = app.querySelector<HTMLElement>('#pictures-join-panel')!;
   const socket = connectRoom(game, id);
   mountEndRoom(app, socket);
   mountPicturesSetup(app, socket);
   mountPicturesPlay(app, socket);
+  socket.on('pictures:setup', state => { joinPanel.hidden = state.phase !== 'setup'; });
   socket.on('lobby:state', state => {
     status.textContent = 'Live roster';
     count.textContent = String(state.count);
   });
   const offline = () => {
+    joinPanel.hidden = true;
     status.textContent = 'Lobby offline. Reconnecting…';
     count.textContent = '—';
   };
