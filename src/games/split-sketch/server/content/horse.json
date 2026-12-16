@@ -1,0 +1,15 @@
+{
+  "id": "horse",
+  "name": "Horse",
+  "category": "animals",
+  "acceptedAnswers": ["horse"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a slim leg behind the front leg, with a flat hoof.", "bounds": [130, 142, 36, 53], "anchors": [[142, 149], [160, 149]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Bend this back leg forward at the hock and finish with a flat hoof.", "bounds": [174, 142, 47, 54], "anchors": [[181, 149], [206, 149]]},
+    {"id": "tail", "weight": 5, "instruction": "Sweep a long tail down and taper it to a soft point.", "bounds": [239, 87, 53, 98], "anchors": [[247, 97], [253, 110]]},
+    {"id": "body", "weight": 9, "instruction": "Curve the back and rump; leave gaps at the near legs and tail.", "bounds": [102, 80, 164, 76], "anchors": [[150, 91], [247, 97], [253, 110], [238, 145], [218, 149], [206, 149], [181, 149], [160, 149], [142, 149], [136, 149], [114, 148], [116, 125]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw a straight front leg that tapers down to a flat hoof.", "bounds": [100, 140, 44, 69], "anchors": [[114, 148], [136, 149]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Draw a bent back leg and finish at the same height as the front hoof.", "bounds": [210, 138, 48, 71], "anchors": [[218, 149], [238, 145]]},
+    {"id": "head-neck", "weight": 10, "instruction": "Draw a pointed ear, long muzzle and curved neck. Add one eye and a short mane line.", "bounds": [36, 33, 122, 100], "anchors": [[150, 91], [116, 125]]}
+  ]
+}

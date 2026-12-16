@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Split Sketch artwork pilot</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font: 1rem/1.5 system-ui, sans-serif; color: #242424; background: #f3f2ef; margin: auto; max-width: 70rem; padding: 1rem; }
+    h1, h2 { line-height: 1.15; margin: 0 0 .6rem; }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem; }
+    article { min-width: 0; border: 1px solid #ccc9c2; border-radius: .75rem; background: white; padding: 1rem; }
+    .canvas { background: #fafafa; border: 1px solid #ddd; margin: .75rem 0; }
+    svg { display: block; width: 100%; height: auto; max-height: 23rem; }
+    button, select { font: inherit; color: inherit; }
+    button { padding: .35rem .65rem; }
+    .buttons { display: flex; gap: .4rem; flex-wrap: wrap; }
+    fieldset { margin: .75rem 0; border: 1px solid #ccc9c2; }
+    .parts { display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
+    .guide-note { min-height: 3em; margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <h1>Split Sketch artwork pilot</h1>
+  <p>Development only. Hide one or two of the most recognizable parts, or toggle any part. Select a drawing guide to see its bounds and connection points, even when the part is hidden.</p>
+  <main></main>
+  <script type="module" src="./preview.js"></script>
+</body>
+</html>
