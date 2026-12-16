@@ -65,6 +65,10 @@ Stop it with `npm run docker:stop`. To also remove the local image for the curre
 
 Select **Rules** on the room directory, shared display or any phone. The in-game guide works offline and doesn't leave the room or pause play. It summarizes the standard Red/Blue rules from Czech Games Edition's original English rulebook, as referenced in [#36](https://github.com/DenisTimofijuk/PartyHub/issues/36), and explains PartyHub's voting and countdown. Once the result is shown, the host can select **Return to Lobby** to adjust teams or spymasters and start another game in the same room. Players don't need to rejoin.
 
+At the bottom of the modal, **Official rules** opens the original English Red/Blue PDF separately, leaving the game open. Without a local copy it opens the [original rulebook mirror](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf) from #36; the legacy publisher URL now redirects to the word game.
+
+For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` in your PartyHub checkout. For Docker or TrueNAS, mount the file read-only at `/app/local-rules/codenames-pictures-rules-en.pdf`. The app serves it on the LAN without extra configuration. The PDF is not tracked in Git or included in the Docker image.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):

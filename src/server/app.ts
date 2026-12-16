@@ -7,8 +7,15 @@ import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type ClientEven
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
+const localRulebook = new URL('../../../local-rules/codenames-pictures-rules-en.pdf', import.meta.url);
+// The legacy publisher URL redirects to the word game; use the original Red/Blue edition mirror in #36.
+const originalRulebook = 'https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf';
 
-export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbsentMs?: number) {
+export function createApp(
+  joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN,
+  hostAbsentMs?: number,
+  rulebookFile = localRulebook,
+) {
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
   }
@@ -36,6 +43,18 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
+    if (path === '/codenames-pictures/rulebook.pdf') {
+      res.setHeader('Cache-Control', 'no-store');
+      // Serve only the fixed operator-supplied file, never a path from the request.
+      const pdf = await readFile(rulebookFile).catch(() => undefined);
+      if (pdf?.subarray(0, 5).toString() === '%PDF-') {
+        res.setHeader('Content-Length', pdf.length);
+        res.setHeader('Content-Disposition', 'inline; filename="codenames-pictures-rules-en.pdf"');
+        return send(200, 'application/pdf', pdf);
+      }
+      res.setHeader('Location', originalRulebook);
+      return send(302, 'text/plain', 'Opening the original rulebook.');
+    }
     if (path === '/config.json') {
       res.setHeader('Cache-Control', 'no-store');
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));

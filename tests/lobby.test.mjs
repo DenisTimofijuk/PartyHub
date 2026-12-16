@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
 
-async function fixture(t, origin, idleMs) {
-  const { server, io } = createApp(origin, idleMs);
+async function fixture(t, origin, idleMs, rulebook) {
+  const { server, io } = createApp(origin, idleMs, rulebook);
   const clients = [];
   t.after(async () => {
     clients.forEach(socket => socket.disconnect());
@@ -70,6 +74,30 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
   });
   const watcher = await client({ transports: ['websocket'] });
   assert.deepEqual(await watch(watcher), { count: 0, players: [] });
+});
+
+test('Codenames official rules uses a local PDF if present, or the original rulebook mirror', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'partyhub-rulebook-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'rulebook.pdf');
+  const bytes = Buffer.from('%PDF-1.7\nlocal rulebook fixture');
+  await writeFile(file, bytes);
+  const { url } = await fixture(t, '', undefined, pathToFileURL(file));
+  const path = url + '/codenames-pictures/rulebook.pdf';
+  const pdf = await fetch(path);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.match(pdf.headers.get('content-disposition'), /^inline/);
+  assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), bytes);
+  const head = await fetch(path, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(bytes.length));
+  assert.equal(await head.text(), '');
+  await rm(file);
+  const fallback = await fetch(path, { redirect: 'manual' });
+  assert.equal(fallback.status, 302);
+  assert.equal(fallback.headers.get('location'),
+    'https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf');
 });
 
 test('counts distinct joined identities, updates watchers, and restores a disconnected player', async t => {
