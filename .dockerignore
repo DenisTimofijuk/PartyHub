@@ -4,3 +4,6 @@ dist
 .env
 
 local-rules
+
+local-pictures
+local-pictures-review.html

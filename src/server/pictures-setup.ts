@@ -3,13 +3,14 @@ import type { Server, Socket } from 'socket.io';
 import { PICTURE_MIN_PLAYERS, isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
 import type { ClientEvents, JoinRequest, ServerEvents } from '../shared/lobby.js';
 import type { LobbyPlayer, SocketData } from './lobby.js';
+import type { PicturesDeck } from './pictures-deck.js';
 import { PicturesRound } from './pictures-round.js';
 import { generatePictureKey } from './pictures-key.js';
 
 type SetupSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Member = { player: LobbyPlayer; team: PictureTeam };
 
-export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
+export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string, deck: PicturesDeck) {
   let phase: PicturePhase = 'setup';
   // Distinguish stale intents even when the new round has matching turn/step numbers.
   let roundId = 1;
@@ -27,7 +28,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     [...player.sockets].filter(id => io.sockets.sockets.get(id)?.data.host === false);
 
   function snapshot(): PictureSetup {
-    const setup: PictureSetup = { phase, roundId, red: { players: [], ready: false }, blue: { players: [], ready: false } };
+    const setup: PictureSetup = { phase, roundId, pictureCount: deck.count, red: { players: [], ready: false }, blue: { players: [], ready: false } };
     for (const member of members.values()) {
       const connected = playerSockets(member.player).length > 0;
       const assigned = role(member);
@@ -171,7 +172,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         if (!picturesReady(snapshot())) return reply(fail('Both teams must be ready before starting.'));
         key = generatePictureKey();
-        round = new PicturesRound(key, roundId);
+        round = new PicturesRound(key, roundId, deck.draw());
         phase = 'playing';
         publish();
         sendStartingKeys();

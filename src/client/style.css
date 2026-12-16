@@ -263,3 +263,23 @@ body:has(.picture-rules-dialog[open]) { overflow: hidden; }
 .picture-agents [data-agents-blue] { color: var(--team-blue); }
 .picture-end-turn { border: 1px solid var(--line); background: #222c41; color: inherit; margin: .25rem 0; }
 .picture-end-turn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.picture-card-art {
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit;
+  object-fit: contain; background: #f7f4ed; pointer-events: none;
+}
+.pictures-board [data-picture-art] { overflow: hidden; }
+.pictures-board .picture-card-art:not([hidden]) ~ .picture-card-face {
+  position: absolute; inset: .15rem .15rem auto auto; padding: 0 .22rem;
+  border-radius: .22rem; background: #182034; color: #fff;
+  font-size: clamp(.52rem, 1.5vw, .9rem); line-height: 1.35;
+}
+.pictures-board [data-picture-art][data-picture-cell="red"] .picture-card-face { color: var(--team-red); }
+.pictures-board [data-picture-art][data-picture-cell="blue"] .picture-card-face { color: var(--team-blue); }
+.pictures-board [data-picture-art] .picture-card-votes {
+  position: absolute; inset: auto .1rem .1rem; padding: .08rem .1rem;
+}
+.pictures-board [data-picture-art] .picture-card-action:focus-visible { outline-offset: -3px; }
+.player-page:has(.pictures-board[data-picture-images]) { width: calc(100% - 1rem); }
+.player-page .pictures-board[data-picture-images] li { aspect-ratio: 1; min-height: 0; }
+.player-page .pictures-board[data-picture-images] { margin-inline: -.5rem; }
