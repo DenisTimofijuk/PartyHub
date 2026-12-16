@@ -61,9 +61,11 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
         name.textContent = player.nickname;
         const label = document.createElement('span');
         label.className = 'readiness-badge';
-        const role = player.role === 'operative' ? 'Operative' : 'Spymaster';
-        label.textContent = player.connected ? role : `${role} · Offline`;
-        row.append(name, label);
+        label.textContent = player.role === 'operative' ? 'Operative' : 'Spymaster';
+        const connection = document.createElement('span');
+        connection.className = player.connected ? 'picture-connection is-online' : 'picture-connection';
+        connection.textContent = player.connected ? 'Online' : 'Offline';
+        row.append(name, label, connection);
         return row;
       }) ?? []));
     }

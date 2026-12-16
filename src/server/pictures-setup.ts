@@ -29,12 +29,12 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
   function snapshot(): PictureSetup {
     const setup: PictureSetup = { phase, roundId, red: { players: [], ready: false }, blue: { players: [], ready: false } };
     for (const member of members.values()) {
-      const connected = playerSockets(member.player).length > 0;
-      const assigned = role(member);
-      // During play keep the entire locked roster visible, even when a player drops.
-      if (phase === 'playing' || connected || assigned === 'spymaster') {
-        setup[member.team].players.push({ nickname: member.player.nickname, role: assigned, connected });
-      }
+      // Keep disconnected identities visible without counting them toward readiness.
+      setup[member.team].players.push({
+        nickname: member.player.nickname,
+        role: role(member),
+        connected: playerSockets(member.player).length > 0,
+      });
     }
     for (const team of [setup.red, setup.blue]) {
       team.ready = team.players.some(player => player.connected && player.role === 'spymaster')

@@ -184,7 +184,19 @@ body[data-picture-turn-team="blue"] [data-picture-turn] { color: var(--team-blue
 .picture-team-red { border-top-color: var(--team-red); }
 .picture-team-blue { border-top-color: var(--team-blue); }
 .picture-team h3 { margin: 0 0 .35rem; }
-.picture-team .roster li { font-size: .95rem; }
+.picture-team .roster li {
+  align-items: center; justify-content: flex-start; gap: .15rem .4rem; font-size: .95rem;
+}
+.picture-team .roster li > :first-child { flex-basis: 100%; }
+.picture-connection {
+  display: inline-flex; align-items: center; gap: .3rem; padding-block: .18rem;
+  color: var(--muted); font-size: .75rem; white-space: nowrap;
+}
+.picture-connection::before {
+  content: ""; flex: none; width: .55rem; height: .55rem; border: 1px solid currentColor; border-radius: 50%;
+}
+.picture-connection.is-online { color: #b6ef93; }
+.picture-connection.is-online::before { background: currentColor; }
 .picture-team .readiness-badge { font-size: .75rem; }
 .picture-controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
 .picture-controls .room-button { padding-inline: .7rem; }

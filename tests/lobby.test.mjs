@@ -538,8 +538,16 @@ test('Codenames setup authorizes atomic self-claims, readiness, role changes and
   assert.equal((await ack(otherRed.socket).emitWithAck('pictures:spymaster', { roundId: 1, claim: true })).ok, true);
   assert.equal((await replaced).red.ready, false);
   const restaffed = until(display, 'pictures:setup', s => s.red.ready);
-  const former = await resume(winner, 'operative');
+  let former = await resume(winner, 'operative');
   assert.equal((await restaffed).red.players.filter(p => p.role === 'spymaster').length, 1);
+  const operativeOffline = until(display, 'pictures:setup', s => !s.red.ready);
+  former.disconnect();
+  assert.deepEqual((await operativeOffline).red.players.find(p => p.nickname === winner.nickname),
+    { nickname: winner.nickname, role: 'operative', connected: false });
+  const operativeOnline = until(display, 'pictures:setup', s => s.red.ready);
+  former = await resume(winner, 'operative');
+  assert.deepEqual((await operativeOnline).red.players.filter(p => p.nickname === winner.nickname),
+    [{ nickname: winner.nickname, role: 'operative', connected: true }]);
   assert.equal((await ack(former).emitWithAck('pictures:spymaster', { roundId: 1, claim: false })).ok, true); // cannot release the current spy
   await flushDisplay(display);
   assert.equal(state.red.ready, true);
@@ -1222,13 +1230,15 @@ test('the Codenames host can randomize distinct connected players in setup witho
     assert.equal(setup.phase, 'setup');
     assert.equal(setup.roundId, roundId);
     const teams = [setup.red, setup.blue];
-    assert.deepEqual(teams.map(t => t.players.length).sort(), expectedSizes);
+    const online = teams.map(t => t.players.filter(p => p.connected));
+    assert.deepEqual(online.map(t => t.length).sort(), expectedSizes);
     for (const team of teams) {
       assert.equal(team.ready, true);
-      assert.equal(team.players.filter(p => p.role === 'spymaster').length, 1);
-      assert.ok(team.players.every(p => p.connected));
+      assert.equal(team.players.filter(p => p.role === 'spymaster' && p.connected).length, 1);
     }
-    assert.deepEqual(teams.flatMap(t => t.players.map(p => p.nickname)).sort(), players.map(p => p.nickname).sort());
+    assert.deepEqual(online.flat().map(p => p.nickname).sort(), players.map(p => p.nickname).sort());
+    assert.deepEqual(teams.flatMap(t => t.players.filter(p => !p.connected)),
+      players.some(p => p.id === away.id) ? [] : [{ nickname: away.nickname, role: 'operative', connected: false }]);
     const assignments = await Promise.all(privateViews);
     assert.deepEqual(await duplicateView, assignments[0]);
     players.forEach((player, index) => {
