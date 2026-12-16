@@ -188,3 +188,23 @@ body.tv-racing { overflow: hidden; }
 .pictures-board li[data-picture-cell="neutral"] { background: #e8ddc1; }
 .pictures-board li[data-picture-cell="assassin"] { background: #201827; color: #fff; border-color: #b49ac7; }
 .picture-cell-mark { font-size: .75rem; line-height: 1; }
+
+.picture-play { margin-top: .65rem; }
+.pictures-sidebar .picture-play { margin-top: 0; }
+.picture-play > p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
+.picture-play .picture-clue { font-size: clamp(1.35rem, 3vw, 2.2rem); font-weight: 850; }
+.picture-countdown { font-size: 1.3rem; font-weight: 850; color: var(--accent); }
+.picture-clue-form { margin: .65rem 0; }
+.picture-card-face { font-weight: 800; }
+.pictures-board li { position: relative; }
+.picture-card-action {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0;
+  background: transparent; border: 0; border-radius: inherit;
+}
+.pictures-board li[data-picture-selected] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.picture-card-votes {
+  font-size: .68rem; font-weight: 800; overflow-wrap: anywhere; text-align: center;
+  border-radius: .35rem; padding: .12rem .25rem; background: #111622; color: #f5f6fb;
+}
+.pictures-board li[data-picture-revealed] { box-shadow: inset 0 0 0 2px currentColor; }
+.pictures-display .pictures-board li[data-picture-cell] { min-height: 0; }

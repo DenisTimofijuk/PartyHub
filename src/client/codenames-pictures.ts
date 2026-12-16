@@ -1,17 +1,13 @@
-import { isPictureTeam, PICTURE_CARD_COUNT, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
+import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
 import { ROOM_GAMES } from '../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from './player-join.js';
-import { keyPanel, mountPictureKey } from './pictures-key.js';
+import { keyPanel } from './pictures-key.js';
+import { mountPicturesPlay, pictureBoard, playPanel } from './pictures-play.js';
 import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
 import { connectRoom, mountEndRoom, showJoinLink } from './rooms.js';
 
 const game = 'codenames-pictures';
 const { name, path } = ROOM_GAMES[game];
-
-// C01 is a fixed, public board: both views render the same numbered placeholders.
-const board = `<ol class="pictures-board" aria-label="Picture board">
-  ${Array.from({ length: PICTURE_CARD_COUNT }, (_, i) => `<li>${String(i + 1).padStart(2, '0')}</li>`).join('')}
-</ol>`;
 
 export function showPicturesLobby(app: HTMLElement, id: string) {
   document.title = `${name} · PartyHub`;
@@ -23,8 +19,9 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
     <div class="pictures-layout">
-      <section aria-label="Shared board">${board}</section>
+      <section aria-label="Shared board">${pictureBoard()}</section>
       <aside class="pictures-sidebar">
+        ${playPanel()}
         <section class="panel">
           <h2>Join with your phone</h2>
           <div class="qr-area"><p id="qr-status" role="status">Preparing join link…</p>
@@ -44,6 +41,7 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
   const socket = connectRoom(game, id);
   mountEndRoom(app, socket);
   mountPicturesSetup(app, socket);
+  mountPicturesPlay(app, socket);
   socket.on('lobby:state', state => {
     status.textContent = 'Live roster';
     count.textContent = String(state.count);
@@ -82,8 +80,9 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
           <button type="button" class="room-button" id="picture-spymaster" disabled>Become spymaster</button>
         </div>
         <p id="picture-feedback" class="muted" role="status"></p>
+        ${playPanel(true)}
         ${keyPanel}
-        ${board}
+        ${pictureBoard(true)}
       </div>
     </section>`;
   const socket = connectRoom(game, id, true);
@@ -96,7 +95,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   const feedback = app.querySelector<HTMLElement>('#picture-feedback')!;
   const playerStatus = app.querySelector<HTMLElement>('#player-status')!;
   const assignment = app.querySelector('#picture-assignment')!;
-  const renderKey = mountPictureKey(app);
+  const renderPlay = mountPicturesPlay(app, socket, true);
   let privateKey: PictureKey | undefined;
   let me: PictureAssignment | undefined;
   let setup: PictureSetup | undefined;
@@ -115,7 +114,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     const disabled = playing || !online || pending || !me || !setup;
     const spy = me && setup?.[me.team].players.find(player => player.role === 'spymaster');
     const isSpy = me?.role === 'spymaster';
-    renderKey(online && playing && isSpy ? privateKey : undefined);
+    renderPlay(online ? me : undefined, online && playing && isSpy ? privateKey : undefined);
     assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Spymaster' : 'Operative'}` : '';
     for (const button of teamButtons) button.disabled = disabled || button.dataset.pictureTeam === me?.team;
     spymaster.disabled = disabled || Boolean(!isSpy && spy?.connected);
@@ -162,7 +161,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   });
   function clearKey() {
     privateKey = undefined;
-    renderKey();
+    renderPlay();
   }
   socket.on('room:closed', clearKey);
   window.addEventListener('pagehide', clearKey);
