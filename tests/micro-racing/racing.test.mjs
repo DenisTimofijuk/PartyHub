@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { STEP_MS, STALE_MS, MicroRace, parseDriveInput } from '../dist/server/games/micro-racing/server/racing.js';
-import { TRACK } from '../dist/server/games/micro-racing/shared/racing.js';
+import { STEP_MS, STALE_MS, MicroRace, parseDriveInput } from '../../dist/server/games/micro-racing/server/racing.js';
+import { TRACK } from '../../dist/server/games/micro-racing/shared/racing.js';
 
 const turbo = { id: 'one', nickname: 'Turbo' };
 const nova = { id: 'two', nickname: 'Nova' };

@@ -69,13 +69,13 @@ With four or more connected players, the host can use the shuffle button beside 
 
 Artwork is supplied locally, not bundled with PartyHub. For picture play, put JPG/JPEG, PNG or WebP files you have permission to use in the Git-ignored `local-assets/codenames-pictures/cards/` directory, or set `PARTYHUB_PICTURES_DIR` to an absolute deck path outside your checkout. Restart PartyHub after changing the deck. No import or conversion is needed. The game skips exact duplicate files and deals 20 distinct pictures on the shared display and operative phones. Spymaster phones keep the numbered private key. With fewer than 20 usable files, the room uses numbered placeholders.
 
-For Docker or TrueNAS, mount the host card directory read-only at `/app/local-assets/codenames-pictures/cards`. If you mount it elsewhere inside the container, set `PARTYHUB_PICTURES_DIR` to that container path. Cards stay out of the Docker build context and the server never downloads them.
+For local Docker testing, `npm run docker:run` mounts that directory read-only if present. To use a deck outside the checkout, set `PARTYHUB_PICTURES_DIR` to its absolute **host** path before running the command. For TrueNAS or a manual container launch, mount the host directory read-only at `/app/local-assets/codenames-pictures/cards`; if you choose a different target, set the container's `PARTYHUB_PICTURES_DIR` to that target. The Docker host must be able to access the source and allow the container user to read it. Cards stay out of the build context and image, and the server never downloads them.
 
 Updating from a checkout that previously tracked the deck? Before switching branches or pulling the update, copy the deck outside the checkout and verify the copy (for example, with `diff -qr`). Point PartyHub at that copy or restore the files to the ignored path after updating.
 
 At the bottom of the modal, **Official rules** opens the original English Red/Blue PDF separately, leaving the game open. Without a local copy it opens the [original rulebook mirror](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf) from #36; the legacy publisher URL now redirects to the word game.
 
-For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` in your PartyHub checkout. For Docker or TrueNAS, mount the file read-only at `/app/local-rules/codenames-pictures-rules-en.pdf`. The app serves it on the LAN without extra configuration. The PDF is not tracked in Git or included in the Docker image.
+For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` in your PartyHub checkout. `npm run docker:run` mounts the file read-only if present. For TrueNAS or a manual launch, mount it read-only at `/app/local-rules/codenames-pictures-rules-en.pdf`. The PDF is not tracked in Git or included in the Docker image.
 
 ## Publish to Docker Hub and install on TrueNAS
 
@@ -86,7 +86,7 @@ docker login -u denistimofijuk
 npm run docker:publish
 ```
 
-`docker:publish` builds the versioned image, starts a temporary container without publishing host ports, checks HTTP pages and the Socket.IO transport handshake, stops that container and pushes the image only if the checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
+`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for both games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
 
 After a successful push, install the matching image in TrueNAS Custom App: repository `denistimofijuk/partyhub`, tag `0.1.0` for the first release (use the actual published version thereafter), container port `3000/TCP`, and an available host port, e.g. `3000`. No persistent volumes or privileged access are needed. For private images configure pull credentials in TrueNAS. Open the host's LAN IP and mapped port in the browser; set `PARTYHUB_JOIN_ORIGIN` only if needed. Publication and real-device acceptance are separate steps.
 
@@ -101,7 +101,15 @@ npm test
 npm start
 ```
 
-`npm test` builds the app and runs focused Node.js tests, including live Socket.IO clients. `npm start` serves the build on port 3000 by default; set `PORT` to override it.
+`npm test` builds the app and runs all Node.js tests, including live Socket.IO clients. After `npm run build`, run just the tests you need:
+
+```sh
+node --test tests/platform/*.test.mjs
+node --test tests/micro-racing/*.test.mjs
+node --test tests/codenames-pictures/*.test.mjs
+```
+
+`npm start` serves the build on port 3000 by default; set `PORT` to override it.
 
 - [Architecture and initial roadmap](ARCHITECTURE.md)
 - [Development and agent instructions](AGENTS.md)
