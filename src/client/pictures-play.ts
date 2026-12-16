@@ -72,6 +72,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
 
   function render() {
     panel.hidden = !state;
+    if (state && state.stage !== 'finished') document.body.dataset.pictureTurnTeam = state.activeTeam;
+    else delete document.body.dataset.pictureTurnTeam;
     const map = player?.role === 'spymaster' && state ? key : undefined;
     drawKey?.(map);
     const marks = new Map<number, string[]>();
