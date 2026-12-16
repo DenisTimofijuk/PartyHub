@@ -34,6 +34,9 @@
   outline: 1px solid var(--line);
   cursor: crosshair;
 }
+.sketch-clock, .sketch-score { font-weight: 800; font-variant-numeric: tabular-nums; }
+.sketch-clock { color: var(--accent); margin: .55rem 0; }
+.sketch-score { font-size: 1.25rem; }
 .sketch-tip { font-size: .9rem; }
 .sketch-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .sketch-actions button { width: auto; margin: 0; }
