@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { createPicturesAssets } from '../games/codenames-pictures/server/pictures-assets.js';
 import { attachPicturesSetup } from '../games/codenames-pictures/server/pictures-setup.js';
 import { attachRaceSession } from '../games/micro-racing/server/race-session.js';
-import { attachSketchRounds } from '../games/split-sketch/server/sketch-rounds.js';
+import { attachSketchRounds, type SketchDurations } from '../games/split-sketch/server/sketch-rounds.js';
 import { loadSketchTargets } from '../games/split-sketch/server/sketch-content.js';
 import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
@@ -18,6 +18,7 @@ export function createApp(
   hostAbsentMs?: number,
   rulebookFile?: URL,
   picturesDirectory?: string,
+  sketchDurations?: SketchDurations,
 ) {
   const sketchTargets = loadSketchTargets();
   const pictures = createPicturesAssets(rulebookFile, picturesDirectory);
@@ -74,7 +75,7 @@ export function createApp(
   const rooms = createRooms(io, {
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
-    'split-sketch': (watchers, roster) => attachSketchRounds(io, watchers, roster, sketchTargets),
+    'split-sketch': (watchers, roster) => attachSketchRounds(io, watchers, roster, sketchTargets, sketchDurations),
   }, hostAbsentMs);
   return { server, io };
 }

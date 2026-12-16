@@ -6,8 +6,8 @@ import { createApp } from '../../dist/server/server/app.js';
 
 // Test rooms default to an empty deck regardless of an operator's local installation.
 const emptyDeck = fileURLToPath(new URL('../fixtures/empty-deck', import.meta.url));
-export async function fixture(t, origin, idleMs, rulebook, picturesDirectory = emptyDeck) {
-  const { server, io } = createApp(origin, idleMs, rulebook, picturesDirectory);
+export async function fixture(t, origin, idleMs, rulebook, picturesDirectory = emptyDeck, sketchDurations) {
+  const { server, io } = createApp(origin, idleMs, rulebook, picturesDirectory, sketchDurations);
   const clients = [];
   t.after(async () => {
     clients.forEach(socket => socket.disconnect());

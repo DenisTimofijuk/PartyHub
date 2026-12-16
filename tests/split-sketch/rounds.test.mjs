@@ -9,6 +9,12 @@ const auth = ({ id, hostToken }, host = false) => ({ auth: { game: 'split-sketch
 const ack = socket => socket.timeout(1500);
 const stage = (socket, phase) => until(socket, 'sketch:state', state => state.phase === phase);
 const submit = (socket, roundId, strokes) => ack(socket).emitWithAck('sketch:submit', { roundId, strokes });
+const answer = (socket, roundId, text) => ack(socket).emitWithAck('sketch:answer', { roundId, text });
+const untimed = ({ remainingMs, ...state }) => {
+  assert.ok(remainingMs > 0);
+  return state;
+};
+const gameFields = ({ gameId, number, totalRounds, score }) => ({ gameId, number, totalRounds, score });
 const within = ({ bounds: [x, y] }, offset = 0) => [[[x + 5, y + 6 + offset], [x + 18, y + 15 + offset]]];
 
 async function authored(name) {
@@ -22,8 +28,8 @@ async function authored(name) {
   }));
 }
 
-async function setup(t, count) {
-  const { url, io, client, createRoom } = await fixture(t, '');
+async function setup(t, count, durations) {
+  const { url, io, client, createRoom } = await fixture(t, '', undefined, undefined, undefined, durations);
   const room = await createRoom(api);
   const host = await client(auth(room, true));
   const display = await client(auth(room));
@@ -40,7 +46,8 @@ async function setup(t, count) {
   const players = [];
   for (let i = 0; i < count; i++) players.push(await addPlayer('Player ' + (i + 1), i === 1 ? { transports: ['polling'] } : {}));
   async function begin(active = players, id) {
-    const roles = active.map(({ socket }) => signal(socket, 'sketch:role'));
+    const roles = active.map(({ socket }) => until(socket, 'sketch:role', role =>
+      role?.role === 'guesser' && role.phase === 'drawing' || role?.role === 'drawer' && !role.submitted));
     const drawing = stage(display, 'drawing');
     assert.deepEqual(await (id ? ack(host).emitWithAck('sketch:next', id) : ack(host).emitWithAck('sketch:start')), { ok: true });
     const state = await drawing;
@@ -48,8 +55,8 @@ async function setup(t, count) {
     const guessers = assignments.map((role, index) => ({ role, index })).filter(({ role }) => role.role === 'guesser');
     assert.equal(guessers.length, 1);
     const [{ index, role }] = guessers;
-    assert.deepEqual(role, { role: 'guesser', roundId: state.roundId, revealed: false });
-    assert.deepEqual(state, { phase: 'drawing', roundId: role.roundId, guesser: active[index].identity.nickname,
+    assert.deepEqual(untimed(role), { role: 'guesser', roundId: state.roundId, phase: 'drawing' });
+    assert.deepEqual(untimed(state), { ...gameFields(state), phase: 'drawing', roundId: role.roundId, guesser: active[index].identity.nickname,
       total: active.length - 1, submitted: 0, offline: 0 });
     const drawers = assignments.flatMap((entry, i) => entry.role === 'drawer' ? [{ role: entry, socket: active[i].socket }] : []);
     const target = await authored(drawers[0].role.target);
@@ -65,33 +72,45 @@ async function setup(t, count) {
     }
     return { guesser: active[index], drawers, state, target };
   }
-  async function finish({ guesser, drawers, state, target }, makeDrawing = within) {
-    const privateReveal = signal(guesser.socket, 'sketch:role');
-    const publicReveal = stage(display, 'revealed');
+  async function reveal({ guesser, drawers, state, target }, makeDrawing = within) {
+    const privateReveal = until(guesser.socket, 'sketch:role', role => role?.role === 'guesser' && role.phase === 'guessing');
+    const publicReveal = stage(display, 'guessing');
     const replacement = new Map();
     for (const [i, { role, socket }] of drawers.entries()) {
       const strokes = makeDrawing(role, i);
       replacement.set(role.component, { strokes });
       assert.deepEqual(await submit(socket, role.roundId, strokes), { ok: true });
     }
-    assert.deepEqual(await privateReveal, { role:'guesser', roundId:state.roundId, revealed:true });
+    assert.deepEqual(untimed(await privateReveal), { role:'guesser', roundId:state.roundId, phase:'guessing' });
     const reveal = await publicReveal;
-    assert.deepEqual(reveal, { phase:'revealed', roundId:state.roundId, guesser:state.guesser,
+    assert.deepEqual(untimed(reveal), { ...gameFields(state), phase:'guessing', roundId:state.roundId, guesser:state.guesser,
       layers:target.map(part => replacement.get(part.id) ?? part.original) });
     return reveal;
   }
-  return { url, io, client, createRoom, room, host, display, players, addPlayer, begin, finish };
+  async function solve(turn) {
+    const result = stage(display, 'result');
+    const correct = turn.drawers[0].role.target;
+    assert.deepEqual(await answer(turn.guesser.socket, turn.state.roundId, `  ${correct.toUpperCase()}  `), { ok:true, correct:true });
+    const final = await result;
+    assert.equal(final.answer,correct);
+    assert.equal(final.outcome,'correct');
+    assert.equal(final.score,turn.state.score + 1);
+    return final;
+  }
+  return { url, io, client, createRoom, room, host, display, players, addPlayer, begin, reveal, solve };
 }
 
-test('two-player rounds protect roles, enforce drawing bounds and rotate after the reveal', async t => {
-  const { url, client, room, host, display, players, begin, finish } = await setup(t, 2);
+test('two-player game validates private answers, scores once, and replays without reconnecting', async t => {
+  const { url, client, room, host, display, players, begin, reveal, solve } = await setup(t, 2);
   const spectator = [];
   display.onAny((event, data) => { if (event.startsWith('sketch:')) spectator.push([event, data]); });
   assert.equal((await ack(display).emitWithAck('sketch:start')).ok, false);
   const turn = await begin();
+  assert.ok(turn.state.remainingMs > 89_000 && turn.state.remainingMs <= 90_000);
   const [{ role }] = turn.drawers;
   assert.equal((await submit(display, role.roundId, within(role))).ok, false);
   assert.equal((await submit(turn.guesser.socket, role.roundId, within(role))).ok, false);
+  assert.equal((await answer(turn.guesser.socket, role.roundId, role.target)).ok, false);
   assert.equal((await ack(host).emitWithAck('sketch:next', role.roundId)).ok, false);
   assert.equal((await submit(players[1].socket, role.roundId, [[[0,0]]])).ok, false);
   await sleep(175);
@@ -102,35 +121,69 @@ test('two-player rounds protect roles, enforce drawing bounds and rotate after t
   assert.deepEqual(spectator, [['sketch:state', turn.state]]);
 
   const strokes = [Array.from({ length: 950 }, (_, i) => [role.bounds[0]+i%36, role.bounds[1]+i%34])];
-  const composite = await finish(turn, () => strokes);
+  const composite = await reveal(turn, () => strokes);
+  assert.ok(composite.remainingMs > 29_000 && composite.remainingMs <= 30_000);
   assert.deepEqual(await submit(players[1].socket, role.roundId, within(role)), { ok: true });
   assert.equal((await ack(display).emitWithAck('sketch:next', role.roundId)).ok, false);
 
   const publicDisplay = await client(auth(room));
-  const recovered = stage(publicDisplay, 'revealed');
+  const recovered = stage(publicDisplay, 'guessing');
   await watch(publicDisplay);
-  assert.deepEqual(await recovered, composite);
+  assert.deepEqual(untimed(await recovered), untimed(composite));
   for (const { player, expected } of [
-    { player: players[0], expected: { role:'guesser', roundId:role.roundId, revealed:true } },
-    { player: players[1], expected: { ...role, submitted:true } },
+    { player: players[0], expected: { role:'guesser', roundId:role.roundId, phase:'guessing' } },
+    { player: players[1], expected: { role:'drawer-waiting', roundId:role.roundId } },
   ]) {
     player.socket.disconnect();
     player.socket = await client(auth(room));
     const restored = signal(player.socket, 'sketch:role');
     assert.deepEqual(await ack(player.socket).emitWithAck('player:resume', { token:player.identity.token }), player.identity);
-    assert.deepEqual(await restored, expected);
+    const current = await restored;
+    assert.deepEqual('remainingMs' in current ? untimed(current) : current, expected);
   }
 
+  assert.equal((await answer(display,role.roundId,role.target)).ok,false);
+  assert.equal((await answer(players[1].socket,role.roundId,role.target)).ok,false);
+  assert.equal((await answer(players[0].socket,role.roundId,{})).ok,false);
+  await sleep(275);
+  assert.equal((await answer(players[0].socket,role.roundId,'a'.repeat(81))).ok,false);
+  await sleep(275);
+  assert.deepEqual(await answer(players[0].socket,role.roundId,'not an animal'),{ok:true,correct:false});
+  assert.equal((await answer(players[0].socket,role.roundId,role.target)).ok,false); // Rate limited.
+  await sleep(275);
+  const ownResult = signal(players[0].socket,'sketch:role');
+  const firstResult = stage(display,'result');
+  const competing = await Promise.all([
+    answer(players[0].socket,role.roundId,'  '+role.target.toUpperCase()+'  '),
+    answer(players[0].socket,role.roundId,role.target),
+  ]);
+  assert.equal(competing.filter(reply=>reply.ok && reply.correct).length,1);
+  const result = await firstResult;
+  assert.equal(result.score,1);
+  assert.deepEqual(result.layers,composite.layers);
+  assert.deepEqual(await ownResult,{...gameFields(result), role:'result', roundId:role.roundId, outcome:'correct',answer:role.target});
   const next = await begin(players, role.roundId);
   assert.notEqual(next.guesser, turn.guesser);
   assert.equal((await submit(next.drawers[0].socket, role.roundId, within(next.drawers[0].role))).ok, false);
-  await finish(next);
+  assert.equal((await answer(next.guesser.socket,role.roundId,role.target)).ok,false);
+  await reveal(next);
+  const final = await solve(next);
+  assert.deepEqual(gameFields(final),{gameId:result.gameId,number:2,totalRounds:2,score:2});
+  assert.equal((await ack(host).emitWithAck('sketch:next', next.state.roundId)).ok,false);
+  const lobby = stage(display,'lobby');
+  assert.equal((await ack(host).emitWithAck('sketch:lobby',final.gameId)).ok,true);
+  assert.deepEqual(await lobby,{phase:'lobby'});
+  const replay = await begin();
+  assert.equal(replay.guesser, turn.guesser);
+  assert.notEqual(replay.state.gameId,final.gameId);
+  assert.equal(replay.state.score,0);
+  assert.equal(replay.state.number,1);
   assert.equal(spectator.some(([event]) => event === 'sketch:role'), false);
   assert.equal((await fetch(url+'/src/games/split-sketch/server/content/horse.svg')).status, 404);
 });
 
 test('three-player rounds freeze participants, skip offline guessers and reset without consuming a turn', async t => {
-  const { client, io, createRoom, room, host, display, players, addPlayer, begin, finish } = await setup(t, 3);
+  const { client, io, createRoom, room, host, display, players, addPlayer, begin, reveal, solve } = await setup(t, 3);
   const turn = await begin();
   const late = await addPlayer('Late arrival');
   assert.equal((await submit(late.socket, turn.state.roundId, within(turn.drawers[0].role))).ok, false);
@@ -152,7 +205,7 @@ test('three-player rounds freeze participants, skip offline guessers and reset w
   players[1].socket = await client(auth(room));
   const roleRestored = signal(players[1].socket, 'sketch:role');
   await ack(players[1].socket).emitWithAck('player:resume', { token:players[1].identity.token });
-  assert.deepEqual(await roleRestored, originalRole);
+  assert.deepEqual(untimed(await roleRestored), untimed(originalRole));
 
   const cleared = signal(turn.guesser.socket, 'sketch:role');
   assert.equal((await ack(host).emitWithAck('sketch:reset', turn.state.roundId)).ok, true);
@@ -162,7 +215,8 @@ test('three-player rounds freeze participants, skip offline guessers and reset w
   await lateGone;
   const restarted = await begin();
   assert.equal(restarted.guesser, turn.guesser);
-  await finish(restarted);
+  await reveal(restarted);
+  await solve(restarted);
 
   const missed = until(display, 'lobby:state', state => state.count === 2);
   players[1].socket.disconnect();
@@ -174,7 +228,8 @@ test('three-player rounds freeze participants, skip offline guessers and reset w
   const next = await begin([players[0], players[2], late], restarted.state.roundId);
   assert.equal(next.guesser, players[2]);
   assert.ok(next.drawers.some(drawer => drawer.socket === late.socket));
-  await finish(next);
+  await reveal(next);
+  await solve(next);
 
   const closed = signal(late.socket, 'room:closed');
   assert.equal((await ack(host).emitWithAck('room:end')).ok, true);
@@ -184,7 +239,7 @@ test('three-player rounds freeze participants, skip offline guessers and reset w
 });
 
 test('eight players each guess once before anyone repeats and replace all seven parts', async t => {
-  const { host, display, players, addPlayer, begin, finish } = await setup(t, 1);
+  const { host, display, players, addPlayer, begin, reveal, solve } = await setup(t, 1);
   assert.equal((await ack(host).emitWithAck('sketch:start')).ok, false);
   for (let i = 2; i <= 8; i++) players.push(await addPlayer('Player ' + (i === 2 ? 1 : i))); // Duplicate nickname, different identity.
   const extra = await addPlayer('Player 9');
@@ -199,12 +254,97 @@ test('eight players each guess once before anyone repeats and replace all seven 
     const turn = await begin(players, roundId);
     assert.ok(!seen.has(turn.guesser.identity.token));
     seen.add(turn.guesser.identity.token);
-    const reveal = await finish(turn);
-    assert.equal(reveal.layers.length, 7);
-    assert.ok(reveal.layers.every(layer => 'strokes' in layer));
-    roundId = reveal.roundId;
+    const composite = await reveal(turn);
+    assert.equal(composite.layers.length, 7);
+    assert.ok(composite.layers.every(layer => 'strokes' in layer));
+    await solve(turn);
+    roundId = composite.roundId;
   }
   assert.equal(seen.size, 8);
-  const repeated = await begin(players, roundId);
-  assert.equal(repeated.guesser, players[0]);
+  assert.equal((await ack(host).emitWithAck('sketch:next', roundId)).ok,false);
+});
+
+test('drawing and guessing deadlines count as failures; all three guessers rotate', async t => {
+  const { host, display, players, begin, reveal, solve } = await setup(t, 3, { drawing: 500, guessing: 350 });
+  const first = await begin();
+  assert.ok(first.state.remainingMs <= 500);
+  const drawingTimeout = stage(display,'result');
+  const [submitted, late] = first.drawers;
+  assert.deepEqual(await submit(submitted.socket,submitted.role.roundId,within(submitted.role)),{ok:true});
+  const result1 = await drawingTimeout;
+  assert.equal(result1.outcome,'drawing-timeout');
+  assert.equal(result1.answer,submitted.role.target);
+  assert.equal(result1.layers,undefined); // No unfinished composite or original substitutes.
+  assert.equal(result1.score,0);
+  assert.equal((await submit(late.socket,late.role.roundId,within(late.role))).ok,false);
+
+  const second = await begin(players,result1.roundId);
+  assert.equal(second.guesser,players[1]);
+  const guessingTimeout = stage(display,'result');
+  const composite = await reveal(second);
+  assert.ok(composite.remainingMs <= 350);
+  const result2 = await guessingTimeout;
+  assert.equal(result2.outcome,'guessing-timeout');
+  assert.equal(result2.score,0);
+  assert.deepEqual(result2.layers,composite.layers);
+  assert.equal((await answer(second.guesser.socket,result2.roundId,result2.answer)).ok,false);
+
+  const third = await begin(players,result2.roundId);
+  assert.equal(third.guesser,players[2]);
+  await reveal(third);
+  const final = await solve(third);
+  assert.deepEqual(gameFields(final),{gameId:result1.gameId,number:3,totalRounds:3,score:1});
+  assert.equal((await ack(host).emitWithAck('sketch:next',final.roundId)).ok,false);
+});
+
+test('cancel and end clear live deadlines without affecting another room', async t => {
+  const { io, client, createRoom, host, display, players, begin, reveal, solve } = await setup(t, 2,
+    { drawing: 500, guessing: 850 });
+  const turn = await begin();
+  const oldGuessing = await reveal(turn);
+  const oldDeadline = performance.now() + oldGuessing.remainingMs;
+  const canceled = stage(display,'lobby');
+  assert.equal((await ack(host).emitWithAck('sketch:reset',turn.state.roundId)).ok,true);
+  assert.deepEqual(await canceled,{phase:'lobby',resume:gameFields(turn.state)});
+  await sleep(250);
+  const restarted = await begin();
+  assert.equal(restarted.guesser,turn.guesser);
+  await reveal(restarted);
+  await sleep(Math.max(0, oldDeadline + 30 - performance.now()));
+  const scored = await solve(restarted);
+  assert.equal(scored.score,1);
+  const second = await begin(players,restarted.state.roundId);
+  const active = stage(display,'lobby');
+  assert.equal((await ack(host).emitWithAck('sketch:reset',second.state.roundId)).ok,true);
+  assert.deepEqual((await active).resume,{...gameFields(second.state),score:1});
+  const fresh = await begin();
+  assert.equal(fresh.guesser,second.guesser);
+  await reveal(fresh);
+
+  const otherRoom = await createRoom(api);
+  const otherHost = await client(auth(otherRoom,true));
+  await watch(otherHost);
+  for (const nickname of ['Other A','Other B']) {
+    const other = await client(auth(otherRoom));
+    assert.equal((await ack(other).emitWithAck('player:join',{nickname})).ok,true);
+  }
+
+  const otherDrawing = stage(otherHost,'drawing');
+  assert.equal((await ack(otherHost).emitWithAck('sketch:start')).ok,true);
+  const otherRound = await otherDrawing;
+  const reset = stage(display,'lobby');
+  assert.equal((await ack(host).emitWithAck('sketch:lobby',fresh.state.gameId)).ok,true);
+  assert.deepEqual(await reset,{phase:'lobby'});
+  const replay = await begin();
+  assert.equal(replay.state.score,0);
+  assert.equal(replay.guesser,players[0]);
+  assert.equal((await ack(host).emitWithAck('sketch:lobby',fresh.state.gameId)).ok,false);
+  const ourId = io.sockets.sockets.get(host.id).data.roomId;
+  const closed = signal(display,'room:closed');
+  const otherResult = stage(otherHost,'result');
+  assert.equal((await ack(host).emitWithAck('room:end')).ok,true);
+  await closed;
+  assert.equal((await otherResult).roundId,otherRound.roundId);
+  assert.ok(otherHost.connected);
+  assert.ok(!io.sockets.adapter.rooms.has(`watch:${ourId}`));
 });

@@ -62,11 +62,11 @@ For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` 
 
 ### Split Sketch
 
-Host Split Sketch on the shared screen, have 2–8 players join by QR, and choose **Start round**. One phone tells its player to wait and guess; the others get private drawing prompts. Draw toward the connection dots, then tap **Submit**. Once all drawers submit, the shared screen shows the combined picture and the guesser answers out loud.
+Host Split Sketch on the shared screen, have 2–8 players join by QR, and choose **Start game**. Each round, all but one player have **90 seconds** to draw and submit their private assignments. Once everyone submits, the TV reveals the picture and the guesser has **30 seconds** to type an answer on their phone. Wrong guesses can be retried. A correct answer earns one point for the group; either timeout earns zero.
 
-Use **Next round** to rotate the guesser without rejoining. Late arrivals wait for the next round. Refreshing a phone restores the current role and submission status, but not unsubmitted strokes. If a drawer can’t reconnect, the host can **Cancel round** without using up the guesser’s turn.
+The host advances after each result. A game has one round per player present at the start; late arrivals wait for the next round, and disconnected players are skipped when choosing the next guesser. The host can cancel and restart an unfinished round without losing points or a turn, or end the game without closing the room. After the final score, return to the lobby and play again without rejoining. Refreshing a phone restores its role, time and submission status, but not unsubmitted strokes.
 
-The game picks randomly between Horse and Elephant; repeats are possible. There is no timer, typed answer or scoring yet. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the two modular illustrations.
+The game picks randomly between Horse and Elephant; repeats are possible. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the two modular illustrations.
 
 ## Publish to Docker Hub and install on TrueNAS
 
