@@ -1,36 +1,42 @@
+import QRCode from 'qrcode';
+import { isPhoneOrigin } from '../shared/join-origin.js';
 import { io, type Socket } from 'socket.io-client';
-import { RACING_PATH, ROOM_ID, ROOMS_API, roomPath, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
+import { ROOM_GAMES, ROOM_ID, roomPath, type RoomGame, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
 
-const hostKey = (id: string) => `partyhub:room-host:${id}`;
-const playerKey = 'partyhub:micro-racing:room-tokens';
+// Keep existing Racing host and player credentials across the upgrade.
+const hostPrefix = (game: RoomGame) => game === 'micro-racing' ? 'partyhub:room-host:' : `partyhub:${game}:room-host:`;
+const hostKey = (game: RoomGame, id: string) => `${hostPrefix(game)}${id}`;
+const playerKey = (game: RoomGame) => `partyhub:${game}:room-tokens`;
 const maxSavedTokens = 16;
 
-function playerTokens(): Array<[string, string]> {
+function playerTokens(game: RoomGame): Array<[string, string]> {
   try {
-    const entries: unknown = JSON.parse(localStorage.getItem(playerKey) ?? '[]');
+    const entries: unknown = JSON.parse(localStorage.getItem(playerKey(game)) ?? '[]');
     return Array.isArray(entries) ? entries.filter((row): row is [string, string] => Array.isArray(row)
       && row.length === 2 && typeof row[0] === 'string' && typeof row[1] === 'string') : [];
   } catch { return []; }
 }
 
-export function readPlayerToken(id: string) {
-  return playerTokens().find(([room]) => room === id)?.[1] ?? null;
+export function readPlayerToken(game: RoomGame, id: string) {
+  return playerTokens(game).find(([room]) => room === id)?.[1] ?? null;
 }
 
-export function savePlayerToken(id: string, token: string | null) {
+export function savePlayerToken(game: RoomGame, id: string, token: string | null) {
   try {
-    const entries = playerTokens().filter(([room]) => room !== id);
+    const entries = playerTokens(game).filter(([room]) => room !== id);
     if (token) entries.unshift([id, token]);
-    localStorage.setItem(playerKey, JSON.stringify(entries.slice(0, maxSavedTokens)));
+    localStorage.setItem(playerKey(game), JSON.stringify(entries.slice(0, maxSavedTokens)));
   } catch { /* Private browsing may disable storage. */ }
 }
 
-export function mountRoomDirectory(app: HTMLElement) {
+export function mountRoomDirectory(app: HTMLElement, game: RoomGame) {
+  const { name, api } = ROOM_GAMES[game];
+  const racing = game === 'micro-racing';
   app.innerHTML = `
     <a class="back" href="/">← All games</a>
-    <p class="eyebrow">Micro Racing</p>
-    <h1>Race rooms</h1>
-    <p class="lead">Host a new race on this screen, or join an existing room.</p>
+    <p class="eyebrow">${name}</p>
+    <h1>${racing ? 'Race rooms' : 'Picture rooms'}</h1>
+    <p class="lead">Host a new ${racing ? 'race' : 'room'} on this screen, or join an existing room.</p>
     <button class="room-button" type="button" id="create-room">Host room</button>
     <p id="directory-message" class="status" role="status"></p>
     <section class="panel room-directory" aria-label="Hosted rooms">
@@ -47,13 +53,13 @@ export function mountRoomDirectory(app: HTMLElement) {
     if (loading || document.hidden) return;
     loading = true;
     try {
-      const response = await fetch(ROOMS_API, { signal: AbortSignal.timeout(4000) });
+      const response = await fetch(api, { signal: AbortSignal.timeout(4000) });
       if (!response.ok) throw new Error();
       const rooms: RoomInfo[] = await response.json();
       try {
-        const currentRooms = new Set(rooms.map(room => hostKey(room.id)));
+        const currentRooms = new Set(rooms.map(room => hostKey(game, room.id)));
         for (const key of Object.keys(sessionStorage)) {
-          if (key.startsWith('partyhub:room-host:') && !currentRooms.has(key) && !create.disabled) sessionStorage.removeItem(key);
+          if (key.startsWith(hostPrefix(game)) && !currentRooms.has(key) && !create.disabled) sessionStorage.removeItem(key);
         }
       } catch { /* Storage is optional for viewers. */ }
       const next = JSON.stringify(rooms);
@@ -65,10 +71,10 @@ export function mountRoomDirectory(app: HTMLElement) {
         const label = document.createElement('strong');
         label.textContent = `Room ${room.id.toUpperCase()} · ${room.players} connected`;
         const display = document.createElement('a');
-        display.href = roomPath(room.id);
+        display.href = roomPath(game, room.id);
         display.textContent = 'Open display';
         const phone = document.createElement('a');
-        phone.href = roomPath(room.id, true);
+        phone.href = roomPath(game, room.id, true);
         phone.textContent = 'Join as player';
         row.append(label, display, phone);
         return row;
@@ -97,12 +103,12 @@ export function mountRoomDirectory(app: HTMLElement) {
       // Hosting requires tab storage so the private credential never goes in the URL.
       sessionStorage.setItem('partyhub:room-storage-check', '1');
       sessionStorage.removeItem('partyhub:room-storage-check');
-      const response = await fetch(ROOMS_API, { method: 'POST', signal: AbortSignal.timeout(5000) });
+      const response = await fetch(api, { method: 'POST', signal: AbortSignal.timeout(5000) });
       if (!response.ok) throw new Error(await response.text());
       const room: CreatedRoom = await response.json();
       if (!ROOM_ID.test(room.id)) throw new Error('Invalid room response.');
-      sessionStorage.setItem(hostKey(room.id), room.hostToken);
-      location.assign(roomPath(room.id));
+      sessionStorage.setItem(hostKey(game, room.id), room.hostToken);
+      location.assign(roomPath(game, room.id));
     } catch (error) {
       message.textContent = error instanceof Error ? error.message : 'Could not host a room.';
       create.disabled = false;
@@ -123,17 +129,17 @@ export function mountRoomDirectory(app: HTMLElement) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 }
 
-export function connectRoom(id: string, phone = false): Socket<ServerEvents, ClientEvents> {
+export function connectRoom(game: RoomGame, id: string, phone = false): Socket<ServerEvents, ClientEvents> {
   let hostToken: string | null = null;
-  try { if (!phone) hostToken = sessionStorage.getItem(hostKey(id)); } catch { /* View-only. */ }
-  const socket: Socket<ServerEvents, ClientEvents> = io({ auth: { roomId: id, hostToken } });
+  try { if (!phone) hostToken = sessionStorage.getItem(hostKey(game, id)); } catch { /* View-only. */ }
+  const socket: Socket<ServerEvents, ClientEvents> = io({ auth: { game, roomId: id, hostToken } });
   let leaving = false;
   function onClosed() {
     if (leaving) return;
     leaving = true;
-    try { sessionStorage.removeItem(hostKey(id)); } catch { /* Storage is optional for viewers. */ }
-    savePlayerToken(id, null);
-    location.replace(`${RACING_PATH}?closed`);
+    try { sessionStorage.removeItem(hostKey(game, id)); } catch { /* Storage is optional for viewers. */ }
+    savePlayerToken(game, id, null);
+    location.replace(`${ROOM_GAMES[game].path}?closed`);
   }
   socket.on('room:closed', onClosed);
   socket.on('connect_error', error => { if (error.message === 'ROOM_CLOSED') onClosed(); });
@@ -141,4 +147,55 @@ export function connectRoom(id: string, phone = false): Socket<ServerEvents, Cli
   window.addEventListener('pagehide', () => socket.disconnect());
   window.addEventListener('pageshow', event => { if (event.persisted && !leaving) socket.connect(); });
   return socket;
+}
+
+export function mountEndRoom(app: HTMLElement, socket: ReturnType<typeof connectRoom>) {
+  const endButtons = [...app.querySelectorAll<HTMLButtonElement>('[data-end-room]')];
+  let isHost = false;
+  let ending = false;
+  function updateEndButtons() {
+    endButtons.forEach(button => { button.hidden = !isHost; button.disabled = !socket.connected || ending; });
+  }
+  socket.on('room:role', host => { isHost = host; updateEndButtons(); });
+  socket.on('disconnect', updateEndButtons);
+  endButtons.forEach(button => button.addEventListener('click', async () => {
+    if (ending || !socket.connected || !isHost || !window.confirm('End this room and disconnect everyone in it?')) return;
+    ending = true;
+    updateEndButtons();
+    try {
+      const result = await socket.timeout(4000).emitWithAck('room:end');
+      if (!result.ok) window.alert(result.message);
+    } catch {
+      if (socket.connected) window.alert('Could not end the room. Try again.');
+    } finally {
+      ending = false;
+      updateEndButtons();
+    }
+  }));
+}
+
+export async function showJoinLink(game: RoomGame, id: string) {
+  const hint = document.querySelector<HTMLElement>('#qr-status')!;
+  const qr = document.querySelector<HTMLImageElement>('#qr')!;
+  const link = document.querySelector<HTMLAnchorElement>('#join-link')!;
+  try {
+    const response = await fetch('/config.json');
+    if (!response.ok) throw new Error('Configuration not available');
+    const config: { joinOrigin: string | null } = await response.json();
+    const origin = config.joinOrigin ?? window.location.origin;
+    if (!isPhoneOrigin(origin)) {
+      hint.textContent = 'Open this lobby using the server’s LAN address, or configure PARTYHUB_JOIN_ORIGIN.';
+      return;
+    }
+    const join = new URL(roomPath(game, id, true), origin).href;
+    link.href = join;
+    link.textContent = join;
+    link.hidden = false;
+    qr.src = await QRCode.toDataURL(join, { width: 320, margin: 4 });
+    qr.hidden = false;
+    hint.hidden = true;
+  } catch {
+    hint.textContent = link.hidden ? 'Could not load the join link. Refresh to try again.'
+      : 'Could not generate the QR code. Open the link below.';
+  }
 }

@@ -125,3 +125,17 @@ body.tv-racing { overflow: hidden; }
 .phone-driving .player-page { position: relative; }
 .phone-driving .phone-room-back { position: absolute; top: .8rem; right: 1.15rem; margin: 0; font-size: .82rem; }
 .phone-driving #driver { padding-right: 6rem; }
+
+.game-card + .game-card { margin-top: .8rem; }
+.pictures-mark { flex: 0 0 clamp(2.25rem, 10vw, 3.75rem); text-align: center; color: #dec8ff; font-size: 2rem; }
+.pictures-page { padding-block: clamp(1.25rem, 4vw, 2.75rem); }
+.pictures-page h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: 1.15rem; }
+.pictures-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 17rem); gap: 1rem; }
+.pictures-sidebar { display: grid; align-content: start; gap: .75rem; }
+.pictures-sidebar .panel { padding: .9rem; }
+.pictures-sidebar h2 { font-size: 1.25rem; }
+.pictures-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(.25rem, 1vw, .65rem); margin: 0; padding: 0; list-style: none; }
+.pictures-board li { aspect-ratio: 1.2; display: grid; place-items: center; border: 1px solid #625477; border-radius: .55rem; background: #2b2540; color: #f0e5ff; font-size: clamp(.85rem, 2.5vw, 1.65rem); font-weight: 750; font-variant-numeric: tabular-nums; }
+.pictures-page #player-status:first-child { margin-top: 0; }
+.pictures-page #pictures-player { margin-top: .75rem; }
+@media (max-width: 46rem) { .pictures-layout { grid-template-columns: minmax(0, 1fr); } }

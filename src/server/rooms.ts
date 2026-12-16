@@ -1,12 +1,14 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
+import { ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type RoomGame, type ServerEvents } from '../shared/lobby.js';
 import { createLobby, type SocketData } from './lobby.js';
+import { attachRaceSession } from './race-session.js';
 
 type RoomIO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type RoomSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Room = {
   id: string;
+  game: RoomGame;
   hostToken: string;
   hostAbsentSince: number | null;
   sockets: Set<RoomSocket>;
@@ -42,9 +44,9 @@ export function createRooms(io: RoomIO, idleMs = DEFAULT_IDLE_MS) {
   });
 
   io.use((socket, next) => {
-    const { roomId, hostToken } = socket.handshake.auth;
+    const { roomId, hostToken, game = 'micro-racing' } = socket.handshake.auth;
     const room = typeof roomId === 'string' && ROOM_ID.test(roomId) ? rooms.get(roomId) : undefined;
-    if (!room) return next(new Error('ROOM_CLOSED'));
+    if (!room || game !== room.game) return next(new Error('ROOM_CLOSED'));
     if (io.sockets.sockets.size >= MAX_CONNECTIONS) return next(new Error('PartyHub is busy.'));
     socket.data.roomId = room.id;
     socket.data.host = typeof hostToken === 'string' && TOKEN.test(hostToken)
@@ -78,18 +80,19 @@ export function createRooms(io: RoomIO, idleMs = DEFAULT_IDLE_MS) {
   });
 
   return {
-    create(): CreatedRoom | null {
+    create(game: RoomGame): CreatedRoom | null {
       if (rooms.size >= MAX_ROOMS) return null;
       let id: string;
       do { id = randomBytes(4).toString('hex'); } while (rooms.has(id));
       const hostToken = randomBytes(32).toString('base64url');
-      rooms.set(id, {
-        id, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby: createLobby(io, `watch:${id}`),
-      });
+      const watchers = `watch:${id}`;
+      const lobby = createLobby(io, watchers,
+        game === 'micro-racing' ? roster => attachRaceSession(io, watchers, roster) : undefined);
+      rooms.set(id, { id, game, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby });
       return { id, hostToken };
     },
-    list(): RoomInfo[] {
-      return [...rooms.values()].map(({ id, lobby }) => ({ id, players: lobby.count() }));
+    list(game: RoomGame): RoomInfo[] {
+      return [...rooms.values()].filter(room => room.game === game).map(({ id, lobby }) => ({ id, players: lobby.count() }));
     },
   };
 }

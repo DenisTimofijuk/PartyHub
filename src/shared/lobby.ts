@@ -1,15 +1,25 @@
 import type { DriveInput, DriverState, RaceReply, RaceSnapshot } from './racing.js';
 
-export const RACING_PATH = '/micro-racing';
-export const JOIN_PATH = '/micro-racing/join';
-export const ROOMS_API = '/api/racing-rooms';
+export const ROOM_GAMES = {
+  'micro-racing': { path: '/micro-racing', api: '/api/racing-rooms', name: 'Micro Racing' },
+  'codenames-pictures': { path: '/codenames-pictures', api: '/api/codenames-rooms', name: 'Codenames: Pictures' },
+} as const;
+export type RoomGame = keyof typeof ROOM_GAMES;
+export const roomGames = Object.keys(ROOM_GAMES) as RoomGame[];
+
 export const ROOM_ID = /^[a-f0-9]{8}$/;
-export function roomPath(id: string, phone = false) {
-  return `${RACING_PATH}/${id}${phone ? '/join' : ''}`;
+export function roomPath(game: RoomGame, id: string, phone = false) {
+  return `${ROOM_GAMES[game].path}/${id}${phone ? '/join' : ''}`;
 }
 export function readRoomPath(path: string) {
-  const match = /^\/micro-racing\/([a-f0-9]{8})(\/join)?$/.exec(path);
-  return match ? { id: match[1], phone: Boolean(match[2]) } : null;
+  const match = /^\/([^/]+)\/([a-f0-9]{8})(\/join)?$/.exec(path);
+  if (!match) return null;
+  const [, slug, id, join] = match;
+  const game = roomGames.find(candidate => candidate === slug);
+  return game ? { game, id, phone: Boolean(join) } : null;
+}
+export function readDirectoryPath(path: string | undefined) {
+  return roomGames.find(game => path === ROOM_GAMES[game].path || path === `${ROOM_GAMES[game].path}/join`);
 }
 export interface RoomInfo { id: string; players: number }
 export interface CreatedRoom { id: string; hostToken: string }
@@ -33,7 +43,7 @@ export interface ServerEvents {
 }
 
 export interface ClientEvents {
-  'room:end': (reply: (result: RaceReply) => void) => void;
+  'room:end': (reply: (result: { ok: true } | { ok: false; message: string }) => void) => void;
   'race:drive': (intent: DriveInput) => void;
   'race:ready': (ready: boolean, reply: (result: RaceReply) => void) => void;
   'race:laps': (laps: number, reply: (result: RaceReply) => void) => void;
