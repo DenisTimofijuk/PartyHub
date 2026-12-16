@@ -112,16 +112,17 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     const playing = setup?.phase === 'playing';
     controls.hidden = playing;
     joinFields.hidden = playing;
-    playStatus.hidden = !playing;
+    playStatus.hidden = !playing || online;
     playerStatus.hidden = playing && !online;
-    playStatus.textContent = !playing ? '' : online ? 'Teams and roles are locked until the host returns to the lobby.'
-      : 'Game in progress. This room is closed to new players.';
+    playStatus.textContent = playStatus.hidden ? '' : 'Game in progress. This room is closed to new players.';
     feedback.hidden = playing;
     const disabled = playing || !online || pending || !me || !setup;
     const spy = me && setup?.[me.team].players.find(player => player.role === 'spymaster');
     const isSpy = me?.role === 'spymaster';
     renderPlay(online ? me : undefined, online && playing && isSpy ? privateKey : undefined);
     assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Spymaster' : 'Operative'}` : '';
+    if (me) assignment.setAttribute('data-picture-team', me.team);
+    else assignment.removeAttribute('data-picture-team');
     for (const button of teamButtons) button.disabled = disabled || button.dataset.pictureTeam === me?.team;
     spymaster.disabled = disabled || Boolean(!isSpy && spy?.connected);
     spymaster.textContent = isSpy ? 'Step down as spymaster'

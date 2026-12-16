@@ -7,7 +7,15 @@ export const setupPanel = `
   <div class="picture-setup">
     <p id="picture-readiness" class="muted" role="status">Waiting for team setup…</p>
     <div class="picture-setup-actions">
-      <button id="picture-randomize" class="room-button" type="button" disabled hidden>Randomize Teams &amp; Spymasters</button>
+      <div class="picture-randomize" hidden>
+        <span id="picture-randomize-label">Randomize Teams &amp; Spymasters</span>
+        <button id="picture-randomize" class="room-button" type="button" aria-labelledby="picture-randomize-label" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 5h2c5 0 9 14 14 14h2m-4-4 4 4-4 4M3 19h2c1.7 0 3.2-1.6 4.7-3.8M14.3 8.8C15.8 6.6 17.3 5 19 5h2m-4-4 4 4-4 4"/>
+          </svg>
+        </button>
+      </div>
       <button id="picture-start" class="room-button" type="button" disabled hidden>Start Game</button>
     </div>
     <p id="picture-deck-status" class="muted" hidden></p>
@@ -24,6 +32,7 @@ export const setupPanel = `
 
 export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof connectRoom>) {
   const start = app.querySelector<HTMLButtonElement>('#picture-start')!;
+  const randomizeControl = app.querySelector<HTMLElement>('.picture-randomize')!;
   const randomize = app.querySelector<HTMLButtonElement>('#picture-randomize')!;
   const feedback = app.querySelector<HTMLElement>('#picture-setup-feedback')!;
   const deckStatus = app.querySelector<HTMLElement>('#picture-deck-status')!;
@@ -32,7 +41,7 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   let latest: PictureSetup | undefined;
 
   function renderActions() {
-    start.hidden = randomize.hidden = !isHost || latest?.phase !== 'setup';
+    start.hidden = randomizeControl.hidden = !isHost || latest?.phase !== 'setup';
     const setup = latest;
     const connected = setup ? PICTURE_TEAMS.reduce((count, team) =>
       count + setup[team].players.filter(player => player.connected).length, 0) : 0;
@@ -83,7 +92,7 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
   async function act(button: HTMLButtonElement, event: 'pictures:start' | 'pictures:randomize') {
-    if (button.disabled || button.hidden || !latest) return;
+    if (button.disabled || !latest) return;
     const roundId = latest.roundId;
     const connection = socket.id;
     pending = true;

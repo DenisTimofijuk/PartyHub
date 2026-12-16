@@ -65,7 +65,7 @@ Stop it with `npm run docker:stop`. To also remove the local image for the curre
 
 Select **Rules** on the room directory, shared display or any phone. The in-game guide works offline and doesn't leave the room or pause play. It summarizes the standard Red/Blue rules from Czech Games Edition's original English rulebook, as referenced in [#36](https://github.com/DenisTimofijuk/PartyHub/issues/36), and explains PartyHub's voting and countdown. Once the result is shown, the host can select **Return to Lobby** to adjust teams or spymasters and start another game in the same room. Players don't need to rejoin.
 
-With four or more connected players, the host can select **Randomize Teams & Spymasters**. The phones update immediately; players can still change their assignments before the host selects **Start Game**.
+With four or more connected players, the host can use the shuffle button beside **Randomize Teams & Spymasters**. The phones update immediately; players can still change their assignments before the host selects **Start Game**.
 
 For picture play, copy JPG/JPEG, PNG or WebP files you have permission to use directly into `local-assets/codenames-pictures/cards/`, then restart PartyHub. No import or conversion is needed. The game skips exact duplicate files and deals 20 distinct pictures on the shared display and operative phones. Spymaster phones keep the numbered private key. With fewer than 20 usable files, the room uses numbered placeholders.
 

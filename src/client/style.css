@@ -177,7 +177,12 @@ body[data-picture-turn-team="blue"] [data-picture-turn] { color: var(--team-blue
 .picture-setup { margin-top: .75rem; }
 .picture-setup-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .picture-setup-actions button { max-width: 100%; }
-.picture-setup-actions:has(button:not([hidden])) { margin-bottom: .65rem; }
+.picture-setup-actions:has(> :not([hidden])) { margin-bottom: .65rem; }
+.picture-randomize { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .85rem; }
+.picture-randomize .room-button {
+  display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0;
+  background: #222c41; color: var(--accent); border: 1px solid var(--line); flex-shrink: 0;
+}
 .picture-setup p { margin: 0 0 .45rem; }
 .picture-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .picture-team { padding: .6rem; border: 1px solid var(--line); border-top: 3px solid; border-radius: .55rem; }
@@ -186,8 +191,11 @@ body[data-picture-turn-team="blue"] [data-picture-turn] { color: var(--team-blue
 .picture-team h3 { margin: 0 0 .35rem; }
 .picture-team .roster li { font-size: .95rem; }
 .picture-team .readiness-badge { font-size: .75rem; }
-.picture-controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
-.picture-controls .room-button { padding-inline: .7rem; }
+.picture-controls { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: .35rem; margin-top: .65rem; }
+.picture-controls .room-button { min-height: 2.75rem; padding: .35rem .45rem; font-size: .8rem; }
+.picture-controls [data-picture-team] { white-space: nowrap; }
+#picture-assignment[data-picture-team="red"] { color: var(--team-red); }
+#picture-assignment[data-picture-team="blue"] { color: var(--team-blue); }
 .picture-controls [data-picture-team="red"] { background: var(--team-red); }
 .picture-controls [data-picture-team="blue"] { background: var(--team-blue); }
 .picture-controls [data-picture-team]:disabled { opacity: .7; }
@@ -215,7 +223,12 @@ body[data-picture-turn-team="blue"] [data-picture-turn] { color: var(--team-blue
 .picture-play > p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
 .picture-play .picture-clue { font-size: clamp(1.35rem, 3vw, 2.2rem); font-weight: 850; }
 .picture-countdown { font-size: 1.3rem; font-weight: 850; color: var(--accent); }
-.picture-clue-form { margin: .65rem 0; }
+.player-page .picture-countdown { min-height: 1.5em; line-height: 1.5; }
+.picture-clue-form { grid-template-columns: minmax(0, 1fr) 3.5rem; gap: .5rem; margin: .65rem 0; }
+.picture-clue-form label { display: grid; gap: .25rem; min-width: 0; }
+.picture-clue-form input[name="count"] { appearance: textfield; padding-inline: .25rem; text-align: center; }
+.picture-clue-form input[name="count"]::-webkit-inner-spin-button { appearance: none; }
+.picture-clue-form button { grid-column: 1 / -1; }
 .picture-card-face { font-weight: 800; }
 .pictures-board li { position: relative; }
 .picture-card-action {
