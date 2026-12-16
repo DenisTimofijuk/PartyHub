@@ -1,5 +1,7 @@
+import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
 import { ROOM_GAMES } from '../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from './player-join.js';
+import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
 import { connectRoom, mountEndRoom, showJoinLink } from './rooms.js';
 
 const game = 'codenames-pictures';
@@ -29,36 +31,25 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
           </div>
           <a id="join-link" class="join-link" hidden></a>
         </section>
-        <section class="panel">
+        <section class="panel picture-display-roster" aria-label="Team rosters">
           <p class="eyebrow" id="pictures-status" role="status">Connecting to lobby…</p>
           <h2><span id="pictures-count">—</span> connected</h2>
-          <p class="muted" id="pictures-empty" hidden>No players yet. Scan to join.</p>
-          <ul class="roster" id="pictures-roster" aria-label="Connected nicknames"></ul>
+          ${setupPanel}
         </section>
       </aside>
     </div>`;
   const status = app.querySelector('#pictures-status')!;
   const count = app.querySelector('#pictures-count')!;
-  const empty = app.querySelector<HTMLElement>('#pictures-empty')!;
-  const roster = app.querySelector('#pictures-roster')!;
   const socket = connectRoom(game, id);
   mountEndRoom(app, socket);
-  socket.on('connect', () => socket.emit('lobby:watch'));
+  mountPicturesSetup(app, socket);
   socket.on('lobby:state', state => {
     status.textContent = 'Live roster';
     count.textContent = String(state.count);
-    empty.hidden = state.count !== 0;
-    roster.replaceChildren(...state.players.map(nickname => {
-      const row = document.createElement('li');
-      row.textContent = nickname;
-      return row;
-    }));
   });
   const offline = () => {
     status.textContent = 'Lobby offline. Reconnecting…';
     count.textContent = '—';
-    empty.hidden = true;
-    roster.replaceChildren();
   };
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
@@ -73,15 +64,85 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
     <section class="panel">
-      ${joinForm('Scout')}
+      ${joinForm('Scout', `
+        <label for="picture-join-team">Team</label>
+        <select id="picture-join-team" required>
+          <option value="">Choose Red or Blue</option>
+          ${PICTURE_TEAMS.map(team => `<option value="${team}">${teamName[team]}</option>`).join('')}
+        </select>`)}
       <p class="status" id="player-status" role="status">Connecting…</p>
       <div id="waiting" hidden>
         <h2 id="pictures-player"></h2>
+        <p id="picture-assignment" class="eyebrow" role="status"></p>
+        <div class="picture-controls">
+          <button type="button" class="room-button" data-picture-team="red" disabled>Join Red</button>
+          <button type="button" class="room-button" data-picture-team="blue" disabled>Join Blue</button>
+          <button type="button" class="room-button" id="picture-spymaster" disabled>Become spymaster</button>
+        </div>
+        <p id="picture-feedback" class="muted" role="status"></p>
         ${board}
+        ${setupPanel}
       </div>
     </section>`;
   const socket = connectRoom(game, id, true);
+  const joinTeam = app.querySelector<HTMLSelectElement>('#picture-join-team')!;
+  const teamButtons = [...app.querySelectorAll<HTMLButtonElement>('[data-picture-team]')];
+  const spymaster = app.querySelector<HTMLButtonElement>('#picture-spymaster')!;
+  const feedback = app.querySelector('#picture-feedback')!;
+  const assignment = app.querySelector('#picture-assignment')!;
+  let me: PictureAssignment | undefined;
+  let setup: PictureSetup | undefined;
+  let online = false;
+  let pending = false;
+
+  function render() {
+    const disabled = !online || pending || !me || !setup;
+    const spy = me && setup?.[me.team].players.find(player => player.role === 'spymaster');
+    const isSpy = me?.role === 'spymaster';
+    assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Spymaster' : 'Operative'}` : '';
+    for (const button of teamButtons) button.disabled = disabled || button.dataset.pictureTeam === me?.team;
+    spymaster.disabled = disabled || Boolean(!isSpy && spy?.connected);
+    spymaster.textContent = isSpy ? 'Step down as spymaster'
+      : spy?.connected ? 'Spymaster assigned' : spy ? 'Replace offline spymaster' : 'Become spymaster';
+  }
+
+  async function act(request: () => Promise<PictureReply>) {
+    if (!online || pending) return;
+    const connection = socket.id;
+    pending = true;
+    feedback.textContent = '';
+    render();
+    try {
+      const reply = await request();
+      if (socket.id === connection && !reply.ok) feedback.textContent = reply.message;
+    } catch {
+      if (socket.id === connection) feedback.textContent = 'The lobby did not respond. Try again.';
+    } finally {
+      if (socket.id === connection) {
+        pending = false;
+        render();
+      }
+    }
+  }
+
+  teamButtons.forEach(button => button.addEventListener('click', () => {
+    const team = button.dataset.pictureTeam;
+    if (isPictureTeam(team)) void act(() => socket.timeout(4000).emitWithAck('pictures:team', team));
+  }));
+  spymaster.addEventListener('click', () => {
+    const claim = me?.role !== 'spymaster';
+    void act(() => socket.timeout(4000).emitWithAck('pictures:spymaster', claim));
+  });
+  socket.on('pictures:assignment', next => { me = next; render(); });
+  mountPicturesSetup(app, socket, next => { setup = next; render(); });
   mountPlayerJoin(game, id, socket, nickname => {
     app.querySelector('#pictures-player')!.textContent = nickname;
-  });
+    online = true;
+    render();
+  }, () => {
+    online = pending = false;
+    me = undefined;
+    feedback.textContent = '';
+    render();
+  }, undefined, nickname => ({ nickname, team: isPictureTeam(joinTeam.value) ? joinTeam.value : undefined }));
 }

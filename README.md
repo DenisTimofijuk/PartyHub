@@ -15,7 +15,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Game | Concept |
 | --- | --- |
 | Micro Racing | Top-down multiplayer racing, with steering and acceleration on phones. |
-| Codenames: Pictures | Room and matching 20-card placeholder boards; no guesses yet. |
+| Codenames: Pictures | Matching 20-card placeholder boards, Red/Blue setup and spymaster selection; no guesses yet. |
 | Spaceship Crew | One shared ship; different players operate flight, navigation, engineering and other stations. |
 | Defuse Together | Cooperative fictional puzzle device; players exchange private clues and instructions under time pressure. |
 | Blind Driver | A driver has incomplete information; navigators communicate the route and hazards. |

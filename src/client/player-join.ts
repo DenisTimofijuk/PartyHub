@@ -1,18 +1,18 @@
-import { MAX_NICKNAME, type RoomGame } from '../shared/lobby.js';
+import { MAX_NICKNAME, type JoinRequest, type RoomGame } from '../shared/lobby.js';
 import { type connectRoom, readPlayerToken, savePlayerToken } from './rooms.js';
 
-export function joinForm(example: string) {
+export function joinForm(example: string, extraFields = '') {
   return `
       <form id="join-form">
         <label for="nickname">Nickname</label>
         <input id="nickname" name="nickname" autocomplete="nickname" placeholder="e.g. ${example}"
-          maxlength="${MAX_NICKNAME}" required>
+          maxlength="${MAX_NICKNAME}" required>${extraFields}
         <button type="submit" disabled>Join lobby</button>
       </form>`;
 }
 
 export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<typeof connectRoom>,
-  onJoined: (nickname: string) => void, onOffline?: () => void, onReset?: () => void) {
+  onJoined: (nickname: string) => void, onOffline?: () => void, onReset?: () => void, joinRequest: (nickname: string) => JoinRequest = nickname => ({ nickname })) {
   const form = document.querySelector<HTMLFormElement>('#join-form')!;
   const input = document.querySelector<HTMLInputElement>('#nickname')!;
   const button = form.querySelector('button')!;
@@ -73,7 +73,7 @@ export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<t
     button.disabled = true;
     status.textContent = 'Joining…';
     try {
-      const result = await socket.timeout(4000).emitWithAck('player:join', { nickname: input.value });
+      const result = await socket.timeout(4000).emitWithAck('player:join', joinRequest(input.value));
       if (socket.id !== connection) return;
       if (result.ok) return connected(result.nickname, result.token);
       status.textContent = result.message;
