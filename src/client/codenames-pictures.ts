@@ -1,7 +1,7 @@
 import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
 import { ROOM_GAMES } from '../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from './player-join.js';
-import { pictureRules } from './pictures-rules.js';
+import { mountPictureRules, pictureRules } from './pictures-rules.js';
 import { keyPanel } from './pictures-key.js';
 import { mountPicturesPlay, pictureBoard, playPanel } from './pictures-play.js';
 import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
@@ -37,6 +37,7 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
         </section>
       </aside>
     </div>`;
+  mountPictureRules(app);
   const status = app.querySelector('#pictures-status')!;
   const count = app.querySelector('#pictures-count')!;
   const socket = connectRoom(game, id);
@@ -86,6 +87,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
         ${pictureBoard(true)}
       </div>
     </section>`;
+  mountPictureRules(app);
   const socket = connectRoom(game, id, true);
   const joinTeam = app.querySelector<HTMLSelectElement>('#picture-join-team')!;
   const joinFields = app.querySelector<HTMLElement>('#picture-join-fields')!;

@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join as joinPath } from 'node:path';
 import { once } from 'node:events';
 import test from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
 
-async function fixture(t, origin, idleMs, rulebook) {
-  const { server, io } = createApp(origin, idleMs, rulebook);
+async function fixture(t, origin, idleMs) {
+  const { server, io } = createApp(origin, idleMs);
   const clients = [];
   t.after(async () => {
     clients.forEach(socket => socket.disconnect());
@@ -961,27 +958,4 @@ test('Codenames sockets synchronize reveals and voluntary end-turn, cancelling o
   await new Promise(resolve => setTimeout(resolve, 3200));
   assert.deepEqual(broadcastsAfterClose, []);
   assert.ok(remoteDisplay.connected);
-});
-
-test('serves the supplied Codenames rulebook unchanged or redirects to the publisher', async t => {
-  const dir = await mkdtemp(joinPath(tmpdir(), 'partyhub-rules-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const rulebook = joinPath(dir, 'manual.pdf');
-  const bytes = Buffer.from('%PDF-1.7\nlocal rulebook fixture');
-  await writeFile(rulebook, bytes);
-  const { url } = await fixture(t, '', undefined, rulebook);
-  const path = url + '/codenames-pictures/rulebook.pdf';
-  const pdf = await fetch(path + '?file=ignored');
-  assert.equal(pdf.status, 200);
-  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-  assert.match(pdf.headers.get('content-disposition'), /^inline/);
-  assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), bytes);
-  const head = await fetch(path, { method: 'HEAD' });
-  assert.equal(head.status, 200);
-  assert.equal(head.headers.get('content-length'), String(bytes.length));
-  assert.equal(await head.text(), '');
-  await rm(rulebook);
-  const fallback = await fetch(path, { redirect: 'manual' });
-  assert.equal(fallback.status, 302);
-  assert.match(fallback.headers.get('location'), /^https:\/\/filemanager\.czechgames\.com\//);
 });

@@ -1,13 +1,38 @@
-export const pictureRules = `<details class="picture-rules">
-  <summary>
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M12 5v15M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Z"/>
-    </svg>
-    Rules
-  </summary>
-  <div class="panel">
-    <strong>How it works in PartyHub</strong>
-    <p>All connected operatives on the active team must pick the same card. After your first guess, you can all pick End turn instead. Agreement starts a three-second countdown. Tap your choice again or pick something else to cancel.</p>
-    <a href="/codenames-pictures/rulebook.pdf" target="_blank" rel="noopener noreferrer">Open official rulebook (new tab)</a>
-  </div>
-</details>`;
+export const pictureRules = `<button class="room-button picture-rules-button" type="button"
+  aria-haspopup="dialog" aria-controls="picture-rules-dialog">
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M12 5v15M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Z"/>
+  </svg>
+  Rules
+</button>`;
+
+export function mountPictureRules(app: HTMLElement) {
+  app.insertAdjacentHTML('beforeend', `<dialog id="picture-rules-dialog" class="picture-rules-dialog"
+    aria-labelledby="picture-rules-title">
+    <header>
+      <h2 id="picture-rules-title">Codenames: Pictures rules</h2>
+      <form method="dialog"><button class="room-button" autofocus>Close</button></form>
+    </header>
+    <div class="picture-rules-content" tabindex="0" role="region" aria-label="Game rules">
+      <h3>Set up</h3>
+      <p>Join Red or Blue. Each team needs a spymaster and at least one operative. Only the two spymasters see the secret key for the 20 cards. The starting team has eight agents to find; the other has seven. The board also hides four bystanders and one assassin.</p>
+
+      <h3>Give one clue</h3>
+      <p>The active spymaster gives one word and a number: how many of their team's cards the word describes. Clues are about what's in the pictures, not their positions, numbers or shading. Don't give extra hints. Card numbers are only placeholders for testing.</p>
+
+      <h3>Guess together</h3>
+      <p>Operatives must make at least one guess. A clue of 2 allows up to 3 guesses; you can use any of them to follow up on an earlier clue. You don't get another clue in the same turn.</p>
+      <p>In PartyHub, all connected operatives on the active team must pick the same card. Agreement starts a three-second countdown. Tap your choice again or pick another to cancel that guess. After a committed guess, you can all choose <strong>End turn</strong> instead, with the same countdown.</p>
+
+      <h3>Reveal cards and win</h3>
+      <ul>
+        <li><strong>Your agent:</strong> Keep guessing if you have guesses left, or end the turn.</li>
+        <li><strong>Bystander or other team's agent:</strong> The turn ends. An opposing agent counts for that team.</li>
+        <li><strong>Assassin:</strong> Your team loses immediately.</li>
+      </ul>
+      <p>Reveals stay on the board. The turn passes when guesses run out. The first team to find all its agents wins, even if the other team reveals its final agent.</p>
+    </div>
+  </dialog>`);
+  const dialog = app.querySelector<HTMLDialogElement>('#picture-rules-dialog')!;
+  app.querySelector('.picture-rules-button')!.addEventListener('click', () => dialog.showModal());
+}

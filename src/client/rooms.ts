@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { pictureRules } from './pictures-rules.js';
+import { mountPictureRules, pictureRules } from './pictures-rules.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { io, type Socket } from 'socket.io-client';
 import { ROOM_GAMES, ROOM_ID, roomPath, type RoomGame, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
@@ -45,6 +45,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame) {
       <h2>Hosted rooms</h2>
       <ul class="roster" id="room-list"></ul>
     </section>`;
+  if (!racing) mountPictureRules(app);
   const create = document.querySelector<HTMLButtonElement>('#create-room')!;
   const message = document.querySelector('#directory-message')!;
   const list = document.querySelector('#room-list')!;
