@@ -208,3 +208,33 @@ body.tv-racing { overflow: hidden; }
 }
 .pictures-board li[data-picture-revealed] { box-shadow: inset 0 0 0 2px currentColor; }
 .pictures-display .pictures-board li[data-picture-cell] { min-height: 0; }
+
+.picture-nav-actions { display: flex; align-items: center; gap: .65rem; }
+.picture-rules-button {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+  padding: .3rem .7rem; border: 1px solid var(--line); color: var(--accent); background: var(--panel);
+}
+.picture-rules-dialog {
+  width: min(35rem, calc(100% - 1.5rem)); max-width: none; max-height: min(42rem, calc(100dvh - 1.5rem));
+  padding: 0; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); color: inherit;
+  overflow: hidden;
+}
+.picture-rules-dialog[open] { display: flex; flex-direction: column; }
+.picture-rules-dialog::backdrop { background: #080c15b8; }
+body:has(.picture-rules-dialog[open]) { overflow: hidden; }
+.picture-rules-dialog header {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .85rem 1rem; border-bottom: 1px solid var(--line);
+}
+.picture-rules-dialog h2 { margin: 0; font-size: clamp(1.05rem, 3.8vw, 1.55rem); }
+.picture-rules-dialog .room-button { min-height: 2.75rem; padding: .45rem .7rem; }
+.picture-rules-content { overflow-y: auto; overscroll-behavior: contain; padding: .85rem 1rem; }
+.picture-rules-content:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.picture-rules-content h3 { margin: 0 0 .25rem; font-size: 1rem; color: var(--accent); }
+.picture-rules-content p, .picture-rules-content ul { margin: 0 0 .85rem; line-height: 1.5; }
+.picture-rules-content ul { padding-inline-start: 1.25rem; }
+.picture-agents { display: flex; flex-wrap: wrap; gap: .2rem .75rem; }
+.picture-agents [data-agents-red] { color: var(--team-red); }
+.picture-agents [data-agents-blue] { color: var(--team-blue); }
+.picture-end-turn { border: 1px solid var(--line); background: #222c41; color: inherit; margin: .25rem 0; }
+.picture-end-turn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }

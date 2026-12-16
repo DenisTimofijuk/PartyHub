@@ -762,7 +762,7 @@ test('Codenames sends one stable room key only to authenticated spymaster socket
           break;
         case 'pictures:play':
           assert.deepEqual(Object.keys(payload).sort(),
-            ['activeTeam', 'clue', 'countdown', 'guessesLeft', 'revealed', 'stage', 'step', 'turn', 'votes', 'winner']);
+            ['activeTeam', 'canEndTurn', 'clue', 'countdown', 'guessesLeft', 'remainingAgents', 'revealed', 'stage', 'step', 'turn', 'votes', 'winner']);
           assert.deepEqual(payload.revealed, []);
           assert.equal(payload.clue, null);
           break;
@@ -782,7 +782,7 @@ test('Codenames sends one stable room key only to authenticated spymaster socket
   }
 });
 
-test('Codenames sockets coordinate live votes, cancel on membership changes and publish one reveal', async t => {
+test('Codenames sockets synchronize reveals and voluntary end-turn, cancelling on membership changes', async t => {
   const { client, createRoom, io } = await fixture(t, '');
   const api = '/api/codenames-rooms';
   const room = await createRoom(api);
@@ -831,8 +831,8 @@ test('Codenames sockets coordinate live votes, cancel on membership changes and 
   const secondCard = 1 + key.cells.indexOf(initial.activeTeam, firstCard);
   const clue = { turn: initial.turn, word: 'Ocean', count: 2 };
   const submit = socket => ack(socket).emitWithAck('pictures:clue', clue);
-  const action = (player, card) => ({
-    card, step: current.step, revision: current.votes.find(v => v.id === player.id)?.revision ?? 0,
+  const action = (player, choice) => ({
+    choice, step: current.step, revision: current.votes.find(v => v.id === player.id)?.revision ?? 0,
   });
   const select = (player, card) => ack(player.socket).emitWithAck('pictures:select', action(player, card));
   const change = async (send, predicate) => {
@@ -850,10 +850,11 @@ test('Codenames sockets coordinate live votes, cancel on membership changes and 
   assert.equal((await select(active.spy, firstCard)).ok, false);
   assert.equal((await select(inactive.voters[0], firstCard)).ok, false);
   assert.equal((await select(a, 21)).ok, false);
-  await change(() => select(a, firstCard), s => s.votes.some(v => v.id === a.id && v.card === firstCard));
-  await change(() => select(b, secondCard), s => s.votes.every(v => v.card !== null));
+  assert.match((await select(a, 'end-turn')).message, /at least one guess/);
+  await change(() => select(a, firstCard), s => s.votes.some(v => v.id === a.id && v.choice === firstCard));
+  await change(() => select(b, secondCard), s => s.votes.every(v => v.choice !== null));
   assert.equal(current.countdown, null);
-  await change(() => select(b, firstCard), s => s.countdown?.card === firstCard);
+  await change(() => select(b, firstCard), s => s.countdown?.choice === firstCard);
   assert.equal(current.countdown.seconds, 3);
 
   // The same identity on a second socket does not add a vote or cancel unanimity.
@@ -864,19 +865,19 @@ test('Codenames sockets coordinate live votes, cancel on membership changes and 
   assert.equal((await ack(duplicate).emitWithAck('player:resume', { token: a.token })).ok, true);
   duplicate.disconnect();
   const stale = action(a, firstCard);
-  await change(() => select(a, firstCard), s => !s.countdown && s.votes.some(v => v.id === a.id && v.card === null));
+  await change(() => select(a, firstCard), s => !s.countdown && s.votes.some(v => v.id === a.id && v.choice === null));
   assert.equal((await ack(a.socket).emitWithAck('pictures:select', stale)).ok, false);
   await change(() => select(a, firstCard), s => Boolean(s.countdown));
 
   const dropped = until(display, 'pictures:play', s => s.votes.length === 1);
   b.socket.disconnect();
-  assert.ok((await dropped).votes.every(v => v.card === null));
+  assert.ok((await dropped).votes.every(v => v.choice === null));
   assert.equal(current.countdown, null);
   await change(() => select(a, firstCard), s => Boolean(s.countdown));
   b.socket = await open(room);
   const restored = await change(() => ack(b.socket).emitWithAck('player:resume', { token: b.token }).then(r => ({ ok: r.ok })),
     s => s.votes.length === 2);
-  assert.ok(restored.votes.every(v => v.card === null));
+  assert.ok(restored.votes.every(v => v.choice === null));
   assert.equal(restored.countdown, null);
   assert.equal(restored.revealed.length, 0);
   const watched = signal(b.socket, 'pictures:play');
@@ -886,7 +887,7 @@ test('Codenames sockets coordinate live votes, cancel on membership changes and 
   const observed = [];
   const observer = state => { if (state.countdown) observed.push(state.countdown.seconds); };
   display.on('pictures:play', observer);
-  await change(() => select(a, firstCard), s => s.votes.some(v => v.card === firstCard));
+  await change(() => select(a, firstCard), s => s.votes.some(v => v.choice === firstCard));
   const reveal = until(display, 'pictures:play', s => s.revealed.length > 0, 5500);
   const agreedAt = performance.now();
   await change(() => select(b, firstCard), s => Boolean(s.countdown));
@@ -902,8 +903,48 @@ test('Codenames sockets coordinate live votes, cancel on membership changes and 
   assert.equal(publicKeys, 0);
   assert.equal(remoteEvents, 0);
 
-  await change(() => select(a, secondCard), s => s.votes.some(v => v.card === secondCard));
-  await change(() => select(b, secondCard), s => Boolean(s.countdown));
+  assert.equal(current.canEndTurn, true);
+  assert.deepEqual(current.remainingAgents, { red: 7, blue: 7 });
+  const endChoice = 'end-turn';
+  for (const unauthorized of [{ socket: host }, { socket: display }, active.spy, inactive.spy, inactive.voters[0]]) {
+    assert.equal((await select(unauthorized, endChoice)).ok, false);
+  }
+  await change(() => select(a, endChoice), s => s.votes.some(v => v.choice === endChoice));
+  await change(() => select(b, secondCard), s => s.votes.every(v => v.choice !== null));
+  assert.equal(current.countdown, null);
+  await change(() => select(b, endChoice), s => s.countdown?.choice === endChoice);
+  const droppedEnd = until(display, 'pictures:play', s => s.votes.length === 1);
+  b.socket.disconnect();
+  assert.equal((await droppedEnd).countdown, null);
+  assert.equal(current.turn, initial.turn);
+  await change(() => select(a, endChoice), s => s.countdown?.choice === endChoice);
+  b.socket = await open(room);
+  const rejoined = await change(() => ack(b.socket).emitWithAck('player:resume', { token: b.token }).then(r => ({ ok: r.ok })),
+    s => s.votes.length === 2);
+  assert.equal(rejoined.countdown, null);
+  assert.ok(rejoined.votes.every(v => v.choice === null));
+  assert.equal(rejoined.canEndTurn, true);
+
+  const switched = until(display, 'pictures:play', s => s.turn === initial.turn + 1, 5500);
+  await change(() => select(a, endChoice), s => s.votes.some(v => v.choice === endChoice));
+  await change(() => select(b, endChoice), s => s.countdown?.choice === endChoice);
+  const staleEnd = action(a, endChoice);
+  const next = await switched;
+  assert.equal(next.stage, 'clue');
+  assert.notEqual(next.activeTeam, initial.activeTeam);
+  assert.deepEqual(next.revealed, [{ card: firstCard, role: initial.activeTeam }]);
+  assert.equal(next.revealed.length, 1);
+  assert.deepEqual(next.remainingAgents, { red: 7, blue: 7 });
+  assert.equal(next.countdown, null);
+  assert.equal(next.canEndTurn, false);
+  assert.equal((await ack(a.socket).emitWithAck('pictures:select', staleEnd)).ok, false);
+
+  const nextSpy = inactive.spy.socket;
+  await change(() => ack(nextSpy).emitWithAck('pictures:clue', { ...clue, turn: next.turn }), s => s.stage === 'guess');
+  for (const player of inactive.voters) {
+    await change(() => select(player, secondCard), s => s.votes.some(v => v.id === player.id && v.choice === secondCard));
+  }
+  assert.ok(current.countdown);
   const end = signal(display, 'room:closed');
   const broadcastsAfterClose = [];
   const adapter = io.sockets.adapter;

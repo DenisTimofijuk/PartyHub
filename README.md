@@ -61,6 +61,10 @@ Use a hostname that resolves on your network, or substitute the server’s LAN I
 
 Stop it with `npm run docker:stop`. To also remove the local image for the current package version, use `npm run docker:clean`. This removes the PartyHub test container and image only, preserving shared build cache and other projects.
 
+### Codenames: Pictures rules
+
+Select **Rules** on the room directory, shared display or any phone. The in-game guide works offline and doesn't leave the room or pause play. It summarizes the standard Red/Blue rules from Czech Games Edition's original English rulebook, as referenced in [#36](https://github.com/DenisTimofijuk/PartyHub/issues/36), and explains PartyHub's voting and countdown.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):

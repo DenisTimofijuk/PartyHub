@@ -152,7 +152,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         if (typeof reply !== 'function') return;
         const member = currentMember();
         if (!round || socket.data.host || !member || role(member) !== 'operative' || member.team !== round.activeTeam) {
-          return reply(fail('Only active-team operatives can select cards.'));
+          return reply(fail('Only active-team operatives can make a choice.'));
         }
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         const error = round.select(member.player.id, intent, performance.now());

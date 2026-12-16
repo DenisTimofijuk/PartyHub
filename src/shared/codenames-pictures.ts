@@ -35,12 +35,13 @@ export type PictureReply = { ok: true } | { ok: false; message: string };
 
 export interface PictureClue { word: string; count: number }
 export interface PictureClueIntent extends PictureClue { turn: number }
-export interface PictureSelectIntent { card: number; step: number; revision: number }
+export type PictureChoice = number | 'end-turn';
+export interface PictureSelectIntent { choice: PictureChoice; step: number; revision: number }
 
 export interface PictureVote {
   id: string;
   nickname: string;
-  card: number | null;
+  choice: PictureChoice | null;
   revision: number;
 }
 export interface PictureReveal { card: number; role: PictureCell }
@@ -52,8 +53,10 @@ export interface PicturePlay {
   stage: 'clue' | 'guess' | 'finished';
   clue: PictureClue | null;
   guessesLeft: number;
+  canEndTurn: boolean;
+  remainingAgents: Record<PictureTeam, number>;
   votes: PictureVote[];
-  countdown: { card: number; seconds: number } | null;
+  countdown: { choice: PictureChoice; seconds: number } | null;
   revealed: PictureReveal[];
   winner: PictureTeam | null;
 }
