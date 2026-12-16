@@ -14,6 +14,7 @@ export function isPictureTeam(value: unknown): value is PictureTeam {
 }
 
 export interface PictureAssignment {
+  id: string;
   team: PictureTeam;
   role: 'spymaster' | 'operative';
 }
@@ -31,3 +32,28 @@ export function picturesReady(setup: PictureSetup) {
 }
 
 export type PictureReply = { ok: true } | { ok: false; message: string };
+
+export interface PictureClue { word: string; count: number }
+export interface PictureClueIntent extends PictureClue { turn: number }
+export interface PictureSelectIntent { card: number; step: number; revision: number }
+
+export interface PictureVote {
+  id: string;
+  nickname: string;
+  card: number | null;
+  revision: number;
+}
+export interface PictureReveal { card: number; role: PictureCell }
+
+export interface PicturePlay {
+  turn: number;
+  step: number;
+  activeTeam: PictureTeam;
+  stage: 'clue' | 'guess' | 'finished';
+  clue: PictureClue | null;
+  guessesLeft: number;
+  votes: PictureVote[];
+  countdown: { card: number; seconds: number } | null;
+  revealed: PictureReveal[];
+  winner: PictureTeam | null;
+}

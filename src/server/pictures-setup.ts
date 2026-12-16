@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import { isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
 import type { ClientEvents, JoinRequest, ServerEvents } from '../shared/lobby.js';
 import type { LobbyPlayer, SocketData } from './lobby.js';
+import { PicturesRound } from './pictures-round.js';
 import { generatePictureKey } from './pictures-key.js';
 
 type SetupSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
@@ -10,11 +11,13 @@ type Member = { player: LobbyPlayer; team: PictureTeam };
 export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
   let phase: PicturePhase = 'setup';
   let key: PictureKey | undefined;
+  let round: PicturesRound | undefined;
+  let clock: ReturnType<typeof setTimeout> | undefined;
   const members = new Map<string, Member>();
   const spymaster: Record<PictureTeam, string | undefined> = { red: undefined, blue: undefined };
 
   const role = ({ player, team }: Member): PictureAssignment['role'] => spymaster[team] === player.id ? 'spymaster' : 'operative';
-  const assignment = (member: Member): PictureAssignment => ({ team: member.team, role: role(member) });
+  const assignment = (member: Member): PictureAssignment => ({ id: member.player.id, team: member.team, role: role(member) });
   const fail = (message: string): PictureReply => ({ ok: false, message });
 
   function snapshot(): PictureSetup {
@@ -36,6 +39,34 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
 
   function publish() {
     io.to(watchers).emit('pictures:setup', snapshot());
+  }
+
+  function syncOperatives() {
+    if (!round) return false;
+    const team = round.activeTeam;
+    const voters = [...members.values()]
+      .filter(member => member.team === team && role(member) === 'operative'
+        && [...member.player.sockets].some(id => io.sockets.sockets.get(id)?.data.host === false))
+      .map(({ player: { id, nickname } }) => ({ id, nickname }));
+    return round.setOperatives(voters);
+  }
+
+  function publishPlay() {
+    clearTimeout(clock);
+    clock = undefined;
+    if (!round) return;
+    const now = performance.now();
+    io.to(watchers).emit('pictures:play', round.snapshot(now));
+    const deadline = round.deadline;
+    if (deadline === null) return;
+    const remaining = deadline - now;
+    const next = remaining <= 0 ? 1 : remaining - (Math.ceil(remaining / 1000) - 1) * 1000;
+    clock = setTimeout(() => {
+      if (!round) return;
+      syncOperatives(); // Revalidate the electorate against current room membership.
+      if (round.commitDue(performance.now())) syncOperatives(); // The active team may have changed.
+      publishPlay();
+    }, Math.max(1, Math.ceil(next))).unref();
   }
 
   // Never send the key through the public watchers room or include it in a snapshot/ack.
@@ -97,9 +128,36 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         if (!picturesReady(snapshot())) return reply(fail('Both teams must be ready before starting.'));
         key = generatePictureKey();
+        round = new PicturesRound(key);
         phase = 'playing';
         publish();
         sendStartingKeys();
+        syncOperatives();
+        publishPlay();
+        reply({ ok: true });
+      });
+      socket.on('pictures:clue', (intent, reply) => {
+        if (typeof reply !== 'function') return;
+        const member = currentMember();
+        if (!round || socket.data.host || !member || role(member) !== 'spymaster' || member.team !== round.activeTeam) {
+          return reply(fail('Only the active spymaster can give a clue.'));
+        }
+        if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
+        const error = round.submitClue(intent);
+        if (error) return reply(fail(error));
+        publishPlay();
+        reply({ ok: true });
+      });
+      socket.on('pictures:select', (intent, reply) => {
+        if (typeof reply !== 'function') return;
+        const member = currentMember();
+        if (!round || socket.data.host || !member || role(member) !== 'operative' || member.team !== round.activeTeam) {
+          return reply(fail('Only active-team operatives can select cards.'));
+        }
+        if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
+        const error = round.select(member.player.id, intent, performance.now());
+        if (error) return reply(fail(error));
+        publishPlay();
         reply({ ok: true });
       });
       socket.on('pictures:team', (team, reply) => {
@@ -137,15 +195,18 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     },
     watch(socket: SetupSocket) {
       socket.emit('pictures:setup', snapshot());
+      if (round) socket.emit('pictures:play', round.snapshot(performance.now()));
     },
     joined(socket: SetupSocket, player: LobbyPlayer, wasOffline: boolean) {
       const member = members.get(player.id)!;
       socket.emit('pictures:assignment', assignment(member));
       sendKey(socket, member);
       if (wasOffline) publish();
+      if (syncOperatives()) publishPlay();
     },
     disconnected(_socket: SetupSocket, player: LobbyPlayer) {
       if (!player.sockets.size) publish();
+      if (syncOperatives()) publishPlay();
     },
     canForgetPlayers: () => phase === 'setup',
     forgetPlayer(id: string) {
@@ -154,6 +215,8 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
       members.delete(id);
     },
     dispose() {
+      clearTimeout(clock);
+      round = undefined;
       key = undefined;
       members.clear();
       spymaster.red = spymaster.blue = undefined;

@@ -1,4 +1,4 @@
-import type { PictureAssignment, PictureKey, PictureReply, PictureSetup, PictureTeam } from './codenames-pictures.js';
+import type { PictureAssignment, PictureClueIntent, PictureKey, PicturePlay, PictureReply, PictureSelectIntent, PictureSetup, PictureTeam } from './codenames-pictures.js';
 import type { DriveInput, DriverState, RaceReply, RaceSnapshot } from './racing.js';
 
 export const ROOM_GAMES = {
@@ -42,6 +42,7 @@ export interface ServerEvents {
   'room:closed': () => void;
   'race:state': (snapshot: RaceSnapshot) => void;
   'race:driver': (state: DriverState) => void;
+  'pictures:play': (state: PicturePlay) => void;
   'pictures:key': (key: PictureKey) => void;
   'pictures:setup': (setup: PictureSetup) => void;
   'pictures:assignment': (assignment: PictureAssignment) => void;
@@ -54,6 +55,8 @@ export interface ClientEvents {
   'race:ready': (ready: boolean, reply: (result: RaceReply) => void) => void;
   'race:laps': (laps: number, reply: (result: RaceReply) => void) => void;
   'race:lobby': (reply: (result: RaceReply) => void) => void;
+  'pictures:clue': (intent: PictureClueIntent, reply: (result: PictureReply) => void) => void;
+  'pictures:select': (intent: PictureSelectIntent, reply: (result: PictureReply) => void) => void;
   'pictures:start': (reply: (result: PictureReply) => void) => void;
   'pictures:team': (team: PictureTeam, reply: (result: PictureReply) => void) => void;
   'pictures:spymaster': (claim: boolean, reply: (result: PictureReply) => void) => void;
