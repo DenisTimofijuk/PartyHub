@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { MAX_NICKNAME, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import { MAX_NICKNAME, type ClientEvents, type JoinRequest, type ServerEvents } from '../shared/lobby.js';
 
 const MAX_IDENTITIES = 128;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -14,7 +14,8 @@ export interface LobbyPlayer { id: string; nickname: string; sockets: Set<string
 interface LobbyGame {
   attach(socket: LobbySocket, player: () => LobbyPlayer | undefined): void;
   watch(socket: LobbySocket): void;
-  joined(socket: LobbySocket, player: LobbyPlayer): void;
+  register?(player: LobbyPlayer, payload: JoinRequest): string | undefined;
+  joined(socket: LobbySocket, player: LobbyPlayer, wasOffline: boolean): void;
   disconnected(socket: LobbySocket, player: LobbyPlayer): void;
   canForgetPlayers(): boolean;
   forgetPlayer(id: string): void;
@@ -55,7 +56,7 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       player.sockets.add(socket.id);
       socket.data.token = token;
       if (wasOffline) publish();
-      game?.joined(socket, player);
+      game?.joined(socket, player, wasOffline);
       return { ok: true as const, nickname: player.nickname, token };
     };
 
@@ -68,16 +69,21 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       if (!nickname || /[\p{Cc}\p{Cf}]/u.test(nickname)) {
         return reply({ ok: false, message: 'Enter a nickname of 1–24 characters without control characters.' });
       }
-      if (identities.size >= MAX_IDENTITIES) {
-        const old = [...identities].find(([, player]) => player.sockets.size === 0);
-        // Keep reconnect tokens when practical, but never let historic guests fill a room forever.
-        // Do not reclaim an identity during a round in which that driver might still resume.
-        if (!old || (game && !game.canForgetPlayers())) return reply({ ok: false, message: 'This room is full.' });
+      const atCapacity = identities.size >= MAX_IDENTITIES;
+      const old = atCapacity ? [...identities].find(([, player]) => player.sockets.size === 0) : undefined;
+      // Do not reclaim an identity during a round in which that driver might still resume.
+      if (atCapacity && (!old || (game && !game.canForgetPlayers()))) {
+        return reply({ ok: false, message: 'This room is full.' });
+      }
+      const player: LobbyPlayer = { id: randomUUID(), nickname, sockets: new Set() };
+      const rejection = game?.register?.(player, payload);
+      if (rejection) return reply({ ok: false, message: rejection });
+      if (old) {
         identities.delete(old[0]);
         game?.forgetPlayer(old[1].id);
       }
       const token = randomBytes(32).toString('base64url');
-      identities.set(token, { id: randomUUID(), nickname, sockets: new Set() });
+      identities.set(token, player);
       reply(connect(token));
     });
 

@@ -367,7 +367,7 @@ test('Picture rooms reuse membership and authorization without joining the Racin
   assert.deepEqual(await watch(displayA), { count: 0, players: [] });
   const onHost = signal(hostA, 'lobby:state');
   const onPublicDisplay = signal(displayA, 'lobby:state');
-  const identity = await ack(phoneA).emitWithAck('player:join', { nickname: 'Scout' });
+  const identity = await ack(phoneA).emitWithAck('player:join', { nickname: 'Scout', team: 'red' });
   assert.equal(identity.ok, true);
   assert.deepEqual(await onHost, { count: 1, players: ['Scout'] });
   assert.deepEqual(await onPublicDisplay, { count: 1, players: ['Scout'] });
@@ -383,7 +383,7 @@ test('Picture rooms reuse membership and authorization without joining the Racin
   const wrongRoom = await client(inRoom(second));
   assert.equal((await ack(wrongRoom).emitWithAck('player:resume', { token: identity.token })).ok, false);
   const switched = await client(inRoom(second));
-  assert.equal((await ack(switched).emitWithAck('player:join', { nickname: 'Other room' })).ok, true);
+  assert.equal((await ack(switched).emitWithAck('player:join', { nickname: 'Other room', team: 'blue' })).ok, true);
   const fresh = await client(inRoom(first));
   const resumed = signal(displayA, 'lobby:state');
   assert.deepEqual(await ack(fresh).emitWithAck('player:resume', { token: identity.token }), identity);
@@ -415,4 +415,119 @@ test('a Picture room expires when its host leaves even while a public display wa
   await closed;
   assert.ok(!io.sockets.adapter.rooms.has(`watch:${id}`));
   assert.deepEqual(await (await fetch(url + api)).json(), []);
+});
+
+test('Codenames setup authorizes atomic self-claims, readiness, role changes and offline replacement', async t => {
+  const { client, createRoom } = await fixture(t, '');
+  const api = '/api/codenames-rooms';
+  const room = await createRoom(api);
+  const other = await createRoom(api);
+  const open = target => client({ auth: { game: 'codenames-pictures', roomId: target.id } });
+  const ack = socket => socket.timeout(1000);
+  const display = await open(room);
+  const remote = await open(other);
+  const redA = await open(room);
+  const redB = await open(room);
+  const blueA = await open(room);
+  const blueB = await open(room);
+
+  const mine = [];
+  display.on('pictures:assignment', value => mine.push(value));
+  let state;
+  display.on('pictures:setup', setup => { state = setup; });
+  let remoteUpdates = 0;
+  remote.on('pictures:setup', () => remoteUpdates++);
+  await watch(display);
+  await watch(remote);
+  await flushDisplay(remote);
+
+  async function flushDisplay(socket) {
+    // A round trip on the display drains previous packets without changing its state.
+    await ack(socket).emitWithAck('pictures:team', 'red');
+  }
+  assert.equal(remoteUpdates, 1);
+  assert.equal((await ack(display).emitWithAck('pictures:spymaster', true)).ok, false);
+  assert.equal((await ack(display).emitWithAck('pictures:team', 'blue')).ok, false);
+  assert.equal((await ack(display).emitWithAck('player:join', { nickname: 'No team' })).ok, false);
+  assert.equal((await ack(redA).emitWithAck('pictures:spymaster', true)).ok, false);
+
+  async function join(socket, nickname, team) {
+    const own = signal(socket, 'pictures:assignment');
+    const result = await ack(socket).emitWithAck('player:join', { nickname, team });
+    assert.equal(result.ok, true);
+    assert.deepEqual(await own, { team, role: 'operative' });
+    return { socket, nickname, token: result.token };
+  }
+  const a = await join(redA, 'Red A', 'red');
+  const b = await join(redB, 'Red B', 'red');
+  await join(blueA, 'Blue A', 'blue');
+  await join(blueB, 'Blue B', 'blue');
+
+  const redClaimed = until(display, 'pictures:setup', s => s.red.ready);
+  const claims = await Promise.all([a, b].map(({socket}) => ack(socket).emitWithAck('pictures:spymaster', true)));
+  assert.equal(claims.filter(result => result.ok).length, 1);
+  assert.match(claims.find(result => !result.ok).message, /already has a connected spymaster/);
+  const [winner, otherRed] = claims[0].ok ? [a, b] : [b, a];
+  const redBefore = await redClaimed;
+  assert.equal(redBefore.red.players.filter(p => p.role === 'spymaster').length, 1);
+  assert.equal(redBefore.blue.ready, false);
+
+  // There is no client-supplied target or team for role actions.
+  assert.equal((await ack(blueB).emitWithAck('pictures:spymaster', { team: 'red', claim: true })).ok, false);
+  assert.equal((await ack(blueB).emitWithAck('pictures:team', 'green')).ok, false);
+  const ready = until(display, 'pictures:setup', s => s.red.ready && s.blue.ready);
+  assert.deepEqual(await ack(blueA).emitWithAck('pictures:spymaster', true), { ok: true });
+  const publicSetup = await ready;
+  assert.deepEqual(Object.keys(publicSetup).sort(), ['blue', 'red']);
+  assert.deepEqual(Object.keys(publicSetup.red.players[0]).sort(), ['connected', 'nickname', 'role']);
+
+  async function resume(player, role) {
+    const socket = await open(room);
+    const own = signal(socket, 'pictures:assignment');
+    assert.equal((await ack(socket).emitWithAck('player:resume', { token: player.token })).ok, true);
+    assert.deepEqual(await own, { team: 'red', role });
+    return socket;
+  }
+  const duplicate = await resume(winner, 'spymaster');
+  winner.socket.disconnect();
+  await flushDisplay(display);
+  assert.equal(state.red.players.length, 2);
+  assert.equal(state.red.ready, true);
+
+  const dropped = until(display, 'pictures:setup', s => s.red.players.some(p => p.role === 'spymaster' && !p.connected));
+  duplicate.disconnect();
+  assert.equal((await dropped).red.ready, false);
+  const returning = until(display, 'pictures:setup', s => s.red.ready);
+  const restored = await resume(winner, 'spymaster');
+  assert.equal((await returning).red.players.filter(p => p.role === 'spymaster').length, 1);
+  const droppedAgain = until(display, 'pictures:setup', s => !s.red.ready);
+  restored.disconnect();
+  await droppedAgain;
+
+  const replaced = until(display, 'pictures:setup', s => s.red.players.some(p => p.nickname === otherRed.nickname && p.role === 'spymaster'));
+  assert.equal((await ack(otherRed.socket).emitWithAck('pictures:spymaster', true)).ok, true);
+  assert.equal((await replaced).red.ready, false);
+  const restaffed = until(display, 'pictures:setup', s => s.red.ready);
+  const former = await resume(winner, 'operative');
+  assert.equal((await restaffed).red.players.filter(p => p.role === 'spymaster').length, 1);
+  assert.equal((await ack(former).emitWithAck('pictures:spymaster', false)).ok, true); // cannot release the current spy
+  await flushDisplay(display);
+  assert.equal(state.red.ready, true);
+
+  const steppedDown = until(display, 'pictures:setup', s => !s.red.ready && s.red.players.every(p => p.role === 'operative'));
+  assert.equal((await ack(otherRed.socket).emitWithAck('pictures:spymaster', false)).ok, true);
+  await steppedDown;
+  const claimed = until(display, 'pictures:setup', s => s.red.ready);
+  assert.equal((await ack(former).emitWithAck('pictures:spymaster', true)).ok, true);
+  await claimed;
+  const switched = until(display, 'pictures:setup', s => s.blue.players.some(p => p.nickname === winner.nickname));
+  const own = signal(former, 'pictures:assignment');
+  assert.equal((await ack(former).emitWithAck('pictures:team', 'blue')).ok, true);
+  assert.deepEqual(await own, { team: 'blue', role: 'operative' });
+  assert.equal((await switched).red.ready, false);
+  assert.ok(state.blue.ready);
+  assert.equal(state.blue.players.filter(p => p.role === 'spymaster').length, 1);
+  assert.equal((await ack(remote).emitWithAck('player:resume', { token: winner.token })).ok, false);
+  assert.equal(remoteUpdates, 1);
+  assert.deepEqual(mine, []);
 });

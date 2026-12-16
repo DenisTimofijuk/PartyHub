@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type RoomGame, type ServerEvents } from '../shared/lobby.js';
 import { createLobby, type SocketData } from './lobby.js';
+import { attachPicturesSetup } from './pictures-setup.js';
 import { attachRaceSession } from './race-session.js';
 
 type RoomIO = Server<ClientEvents, ServerEvents, never, SocketData>;
@@ -87,7 +88,7 @@ export function createRooms(io: RoomIO, idleMs = DEFAULT_IDLE_MS) {
       const hostToken = randomBytes(32).toString('base64url');
       const watchers = `watch:${id}`;
       const lobby = createLobby(io, watchers,
-        game === 'micro-racing' ? roster => attachRaceSession(io, watchers, roster) : undefined);
+        game === 'micro-racing' ? roster => attachRaceSession(io, watchers, roster) : () => attachPicturesSetup(io, watchers));
       rooms.set(id, { id, game, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby });
       return { id, hostToken };
     },
