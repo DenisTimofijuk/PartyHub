@@ -35,7 +35,7 @@ export interface JoinRequest { nickname: string; team?: PictureTeam }
 
 type JoinReply =
   | { ok: true; nickname: string; token: string }
-  | { ok: false; message: string };
+  | { ok: false; message: string; retryable?: true };
 
 export interface ServerEvents {
   'room:role': (host: boolean) => void;

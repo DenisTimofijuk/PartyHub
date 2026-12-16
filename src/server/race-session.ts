@@ -90,6 +90,16 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
       readiness.clear();
       lastSent.clear();
     },
+    admit(player?: OnlineDriver) {
+      const occupied = new Set(roster().map(driver => driver.id));
+      // Drivers in an active round retain their slots even while offline.
+      if (race.currentPhase === 'countdown' || race.currentPhase === 'racing') {
+        for (const id of race.driverIds()) occupied.add(id);
+      }
+      if (occupied.size < MAX_DRIVERS || (player && occupied.has(player.id))) return;
+      return `This racing room is full (${MAX_DRIVERS} drivers). ${player
+        ? 'Refresh to reconnect when a spot opens' : 'Try again when a spot opens'}, or choose another room.`;
+    },
     canForgetPlayers: () => race.currentPhase === 'lobby',
     forgetPlayer: (id: string) => lastSent.delete(id),
     watch(socket: LobbySocket) {
@@ -121,7 +131,6 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
         const player = driver();
         if (!player || typeof ready !== 'boolean') return reply(fail('Join as a driver to set readiness.'));
         if (race.currentPhase !== 'lobby') return reply(fail('This round has already started.'));
-        if (ready && roster().length > MAX_DRIVERS) return reply(fail(`This race supports up to ${MAX_DRIVERS} drivers.`));
         if (ready === readiness.has(player.id)) return reply({ ok: true });
         if (ready) readiness.add(player.id);
         else readiness.delete(player.id);

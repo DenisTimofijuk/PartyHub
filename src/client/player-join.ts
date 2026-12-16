@@ -44,14 +44,17 @@ export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<t
       const result = await socket.timeout(4000).emitWithAck('player:resume', { token });
       if (socket.id !== connection) return;
       if (result.ok) return connected(result.nickname, result.token);
-      token = null;
       joined = false;
-      savePlayerToken(game, id, null);
-      form.hidden = false;
+      // A full room can be temporary; keep the saved identity for a later retry.
+      if (!result.retryable) {
+        token = null;
+        savePlayerToken(game, id, null);
+      }
+      form.hidden = Boolean(result.retryable);
       onReset?.();
       waiting.hidden = true;
       status.textContent = result.message;
-      button.disabled = false;
+      button.disabled = Boolean(result.retryable);
     } catch {
       if (socket.id === connection) status.textContent = 'The lobby did not respond. Refresh to retry.';
     }
