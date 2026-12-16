@@ -1,0 +1,15 @@
+{
+  "id": "cow",
+  "name": "Cow",
+  "category": "animals",
+  "acceptedAnswers": ["cow"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [129, 147, 32, 49], "anchors": [[140, 155],[153, 155]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [179, 147, 33, 51], "anchors": [[187, 155],[204, 155]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw a slender tail that hangs down and ends in a rounded tuft.", "bounds": [238, 91, 37, 77], "anchors": [[246, 99],[252, 111]]},
+    {"id": "body", "weight": 9, "instruction": "Draw a broad back, low belly and a shallow rounded udder.", "bounds": [95, 77, 165, 94], "anchors": [[133, 86],[246, 99],[252, 111],[234, 151],[216, 155],[204, 155],[187, 155],[153, 155],[140, 155],[129, 155],[106, 150],[104, 135]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [98, 142, 39, 68], "anchors": [[106, 150],[129, 155]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [208, 143, 42, 67], "anchors": [[216, 155],[234, 151]]},
+    {"id": "head-neck", "weight": 10, "instruction": "Draw a wide muzzle, two ears and short horns on a low head.", "bounds": [39, 46, 103, 97], "anchors": [[133, 86],[104, 135]]}
+  ]
+}

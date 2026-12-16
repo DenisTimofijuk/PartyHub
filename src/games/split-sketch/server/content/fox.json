@@ -1,0 +1,15 @@
+{
+  "id": "fox",
+  "name": "Fox",
+  "category": "animals",
+  "acceptedAnswers": ["fox", "red fox"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg and its flat paw.", "bounds": [126, 150, 34, 47], "anchors": [[139, 158],[152, 158]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Draw a bent far hind leg and a flat paw.", "bounds": [166, 150, 43, 48], "anchors": [[174, 158],[192, 158]]},
+    {"id": "tail", "weight": 9, "instruction": "Draw a large swept brush tail, narrowing to a soft tip.", "bounds": [222, 109, 87, 65], "anchors": [[230, 117],[238, 129]]},
+    {"id": "body", "weight": 8, "instruction": "Draw a slim, low back and a gently lifted belly.", "bounds": [98, 99, 149, 67], "anchors": [[135, 109],[230, 117],[238, 129],[220, 153],[202, 158],[192, 158],[174, 158],[152, 158],[139, 158],[127, 158],[109, 153],[107, 145]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the near front leg ending in a rounded paw.", "bounds": [92, 145, 43, 62], "anchors": [[109, 153],[127, 158]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Draw a bent hind leg with a rounded paw.", "bounds": [194, 145, 46, 61], "anchors": [[202, 158],[220, 153]]},
+    {"id": "head-neck", "weight": 10, "instruction": "Draw two tall pointed ears and a narrow wedge-shaped muzzle.", "bounds": [39, 56, 104, 97], "anchors": [[135, 109],[107, 145]]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "crocodile",
+  "name": "Crocodile",
+  "category": "animals",
+  "acceptedAnswers": ["crocodile", "croc"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a small bent front leg reaching forward.", "bounds": [106, 166, 43, 30], "anchors": [[127, 174],[141, 174]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Draw a small bent hind leg reaching sideways.", "bounds": [137, 166, 41, 33], "anchors": [[153, 174],[169, 174]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw a long tapering tail that bends slightly upwards.", "bounds": [209, 101, 95, 74], "anchors": [[217, 140],[217, 165]]},
+    {"id": "body", "weight": 9, "instruction": "Draw a long low torso with a few broad ridges along the back.", "bounds": [86, 113, 139, 69], "anchors": [[115, 126],[217, 140],[217, 165],[201, 170],[182, 174],[169, 174],[153, 174],[141, 174],[127, 174],[118, 174],[102, 170],[94, 160]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the bent near front leg with a small foot.", "bounds": [68, 162, 58, 39], "anchors": [[102, 170],[118, 174]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Draw the bent near hind leg with its foot trailing behind.", "bounds": [174, 162, 50, 45], "anchors": [[182, 174],[201, 170]]},
+    {"id": "head-jaws", "weight": 10, "instruction": "Draw a long blunt snout, one raised eye and a zigzag mouth.", "bounds": [16, 103, 107, 65], "anchors": [[115, 126],[94, 160]]}
+  ]
+}

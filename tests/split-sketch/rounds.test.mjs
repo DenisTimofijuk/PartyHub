@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { fixture, signal, watch, until } from '../support/rooms.mjs';
+import { loadSketchTargets } from '../../dist/server/games/split-sketch/server/sketch-content.js';
 
 const api = '/api/split-sketch-rooms';
 const auth = ({ id, hostToken }, host = false) => ({ auth: { game: 'split-sketch', roomId: id, hostToken: host ? hostToken : undefined } });
@@ -18,7 +19,7 @@ const gameFields = ({ gameId, number, totalRounds, score }) => ({ gameId, number
 const within = ({ bounds: [x, y] }, offset = 0) => [[[x + 5, y + 6 + offset], [x + 18, y + 15 + offset]]];
 
 async function authored(name) {
-  const root = new URL(`../../dist/server/games/split-sketch/server/content/${name.toLowerCase()}`, import.meta.url);
+  const root = new URL(`../../dist/server/games/split-sketch/server/content/${name.toLowerCase().replaceAll(' ', '-')}`, import.meta.url);
   const { parts } = JSON.parse(await readFile(new URL(root.href + '.json'), 'utf8'));
   const svg = await readFile(new URL(root.href + '.svg'), 'utf8');
   return parts.map(part => ({
@@ -100,6 +101,25 @@ async function setup(t, count, durations) {
   return { url, io, client, createRoom, room, host, display, players, addPlayer, begin, reveal, solve };
 }
 
+test('built animal pack loads all approved targets with enough parts for every group size', async () => {
+  const targets = loadSketchTargets();
+  assert.deepEqual(targets.map(target => target.name).sort(), [
+    'Camel', 'Cow', 'Crocodile', 'Deer', 'Dog', 'Donkey', 'Elephant', 'Fox', 'Giraffe', 'Goat',
+    'Hippopotamus', 'Horse', 'Kangaroo', 'Llama', 'Monitor lizard', 'Rabbit', 'Rhinoceros', 'Sheep', 'Wolf',
+  ].sort());
+  for (const target of targets) {
+    const parts = await authored(target.name);
+    assert.deepEqual(target.parts.map(part => ({ id: part.id, paths: part.paths })),
+      parts.map(part => ({ id: part.id, paths: part.original.paths })));
+    assert.equal(new Set(parts.map(part => part.id)).size, parts.length);
+  }
+  for (let players = 2; players <= 8; players++) {
+    assert.equal(targets.filter(target => target.parts.length >= players - 1).length, 19);
+  }
+  assert.ok(targets.find(target => target.name === 'Rhinoceros').answers.has('rhino'));
+  assert.ok(!targets.find(target => target.name === 'Donkey').answers.has('horse'));
+});
+
 test('two-player game validates private answers, scores once, and replays without reconnecting', async t => {
   const { url, client, room, host, display, players, begin, reveal, solve } = await setup(t, 2);
   const spectator = [];
@@ -164,6 +184,7 @@ test('two-player game validates private answers, scores once, and replays withou
   assert.deepEqual(await ownResult,{...gameFields(result), role:'result', roundId:role.roundId, outcome:'correct',answer:role.target});
   const next = await begin(players, role.roundId);
   assert.notEqual(next.guesser, turn.guesser);
+  assert.notEqual(next.drawers[0].role.target, turn.drawers[0].role.target);
   assert.equal((await submit(next.drawers[0].socket, role.roundId, within(next.drawers[0].role))).ok, false);
   assert.equal((await answer(next.guesser.socket,role.roundId,role.target)).ok,false);
   await reveal(next);
@@ -179,7 +200,9 @@ test('two-player game validates private answers, scores once, and replays withou
   assert.equal(replay.state.score,0);
   assert.equal(replay.state.number,1);
   assert.equal(spectator.some(([event]) => event === 'sketch:role'), false);
-  assert.equal((await fetch(url+'/src/games/split-sketch/server/content/horse.svg')).status, 404);
+  for (const path of ['server/content/horse.svg', 'server/content/monitor-lizard.json', 'preview/']) {
+    assert.equal((await fetch(url+'/src/games/split-sketch/' + path)).status, 404);
+  }
 });
 
 test('three-player rounds freeze participants, skip offline guessers and reset without consuming a turn', async t => {
@@ -238,7 +261,7 @@ test('three-player rounds freeze participants, skip offline guessers and reset w
   assert.ok(otherHost.connected && outsider.connected);
 });
 
-test('eight players each guess once before anyone repeats and replace all seven parts', async t => {
+test('eight players each guess once, replace all seven parts, and see eight distinct animals', async t => {
   const { host, display, players, addPlayer, begin, reveal, solve } = await setup(t, 1);
   assert.equal((await ack(host).emitWithAck('sketch:start')).ok, false);
   for (let i = 2; i <= 8; i++) players.push(await addPlayer('Player ' + (i === 2 ? 1 : i))); // Duplicate nickname, different identity.
@@ -249,11 +272,13 @@ test('eight players each guess once before anyone repeats and replace all seven 
   await dropped;
 
   const seen = new Set();
+  const animals = new Set();
   let roundId;
   for (let i = 0; i < players.length; i++) {
     const turn = await begin(players, roundId);
     assert.ok(!seen.has(turn.guesser.identity.token));
     seen.add(turn.guesser.identity.token);
+    animals.add(turn.drawers[0].role.target);
     const composite = await reveal(turn);
     assert.equal(composite.layers.length, 7);
     assert.ok(composite.layers.every(layer => 'strokes' in layer));
@@ -261,6 +286,7 @@ test('eight players each guess once before anyone repeats and replace all seven 
     roundId = composite.roundId;
   }
   assert.equal(seen.size, 8);
+  assert.equal(animals.size, 8);
   assert.equal((await ack(host).emitWithAck('sketch:next', roundId)).ok,false);
 });
 
@@ -352,6 +378,7 @@ test('cancel and end clear live deadlines without affecting another room', async
   await sleep(250);
   const restarted = await begin();
   assert.equal(restarted.guesser,turn.guesser);
+  assert.notEqual(restarted.drawers[0].role.target, turn.drawers[0].role.target);
   await reveal(restarted);
   await sleep(Math.max(0, oldDeadline + 30 - performance.now()));
   const scored = await solve(restarted);

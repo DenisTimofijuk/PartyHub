@@ -1,16 +1,14 @@
-import horse from '../server/content/horse.json';
-import horseSvg from '../server/content/horse.svg?raw';
-import elephant from '../server/content/elephant.json';
-import elephantSvg from '../server/content/elephant.svg?raw';
-
 // Only this loopback development page imports the complete source illustrations.
+const metadata = import.meta.glob('../server/content/*.json', { eager: true, import: 'default' });
+const artwork = import.meta.glob('../server/content/*.svg', { eager: true, import: 'default', query: '?raw' });
 const svgElement = (name, attributes) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
   for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
   return node;
 };
 
-for (const [target, art] of [[horse, horseSvg], [elephant, elephantSvg]]) {
+for (const target of Object.values(metadata).sort((a, b) => a.name.localeCompare(b.name))) {
+  const art = artwork[`../server/content/${target.id}.svg`];
   const title = id => id.replaceAll('-', ' ');
   const article = document.createElement('article');
   article.innerHTML = `

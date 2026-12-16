@@ -12,7 +12,7 @@ type Step = { phase: 'drawing'; due: number }
   | { phase: 'guessing'; due: number; layers: CompositeLayer[]; usedDrafts: boolean; nextAnswerAt: number }
   | { phase: 'result'; outcome: SketchOutcome; layers: CompositeLayer[] };
 type Round = { id: string; number: number; target: Target; guesser: LobbyPlayer; drawers: Drawer[]; step: Step };
-type Game = { id: string; length: number; counted: number; score: number; lastGuessed: Map<string, number> };
+type Game = { id: string; length: number; counted: number; score: number; lastGuessed: Map<string, number>; seen: Set<Target>; lastTarget?: Target };
 export type SketchDurations = { drawing: number; guessing: number };
 const defaultDurations: SketchDurations = { drawing: 90_000, guessing: 30_000 };
 
@@ -121,8 +121,11 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
     }
     const candidates = targets.filter(target => target.parts.length >= players.length - 1);
     if (!candidates.length) return fail('No target has enough parts for this group.');
-    const target = candidates[randomInt(candidates.length)];
-    game ??= { id: randomUUID(), length: players.length, counted: 0, score: 0, lastGuessed: new Map() };
+    game ??= { id: randomUUID(), length: players.length, counted: 0, score: 0, lastGuessed: new Map(), seen: new Set() };
+    const unused = candidates.filter(target => !game!.seen.has(target));
+    const notLast = candidates.filter(target => target !== game!.lastTarget);
+    const pool = unused.length ? unused : notLast.length ? notLast : candidates;
+    const target = pool[randomInt(pool.length)];
     const lastGuessed = game.lastGuessed;
     // Least recently completed turn wins, using the stable room roster for ties.
     const guesser = players.reduce((oldest, player) =>
@@ -145,6 +148,10 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
   }
 
   function beginGuessing(current: Round, usedDrafts: boolean) {
+    // Canceling before a reveal doesn't spend a target. Once shown, don't
+    // show it again this game just because the host restarts the round.
+    game!.seen.add(current.target);
+    game!.lastTarget = current.target;
     const replaced = new Map(current.drawers.map(drawer => {
       // Nothing drawn means a blank part, never the original identifying piece.
       const strokes = drawer.strokes ?? drawer.draft ?? [];
