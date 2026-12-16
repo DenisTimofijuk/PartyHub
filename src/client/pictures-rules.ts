@@ -31,6 +31,7 @@ export function mountPictureRules(app: HTMLElement) {
         <li><strong>Assassin:</strong> Your team loses immediately.</li>
       </ul>
       <p>Reveals stay on the board. The turn passes when guesses run out. The first team to find all its agents wins, even if the other team reveals its final agent.</p>
+      <p><a href="/codenames-pictures/rulebook.pdf" target="_blank" rel="noopener noreferrer">Official rules (PDF, opens separately)</a></p>
     </div>
   </dialog>`);
   const dialog = app.querySelector<HTMLDialogElement>('#picture-rules-dialog')!;
