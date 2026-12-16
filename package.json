@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.server.json && vite build",
+    "build": "tsc -p tsconfig.server.json && cp -R src/games/split-sketch/server/content dist/server/games/split-sketch/server/ && vite build",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server/server/index.js",
     "test": "npm run build && node --test",
