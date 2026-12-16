@@ -96,6 +96,8 @@ export class MicroRace {
 
   get currentPhase() { return this.phase; }
 
+  driverIds() { return this.cars.keys(); }
+
   setLaps(laps: number) {
     if (this.phase !== 'lobby' || !Number.isInteger(laps) || laps < 1 || laps > MAX_LAPS) return false;
     this.laps = laps;

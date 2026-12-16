@@ -14,6 +14,7 @@ export interface LobbyPlayer { id: string; nickname: string; sockets: Set<string
 interface LobbyGame {
   attach(socket: LobbySocket, player: () => LobbyPlayer | undefined): void;
   watch(socket: LobbySocket): void;
+  admit?(player?: LobbyPlayer): string | undefined;
   register?(player: LobbyPlayer, payload: JoinRequest): string | undefined;
   joined(socket: LobbySocket, player: LobbyPlayer, wasOffline: boolean): void;
   disconnected(socket: LobbySocket, player: LobbyPlayer): void;
@@ -69,6 +70,8 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       if (!nickname || /[\p{Cc}\p{Cf}]/u.test(nickname)) {
         return reply({ ok: false, message: 'Enter a nickname of 1–24 characters without control characters.' });
       }
+      const admission = game?.admit?.();
+      if (admission) return reply({ ok: false, message: admission });
       const atCapacity = identities.size >= MAX_IDENTITIES;
       const old = atCapacity ? [...identities].find(([, player]) => player.sockets.size === 0) : undefined;
       // Do not reclaim an identity during a round in which that driver might still resume.
@@ -91,9 +94,13 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       if (typeof reply !== 'function') return;
       if (socket.data.token) return reply(connect(socket.data.token));
       if (!canAttempt()) return reply({ ok: false, message: 'Please wait a moment and try again.' });
-      const token = payload?.token;
-      if (typeof token !== 'string' || !TOKEN_PATTERN.test(token) || !identities.has(token)) {
-        return reply({ ok: false, message: 'Your previous spot is gone. Join again with your nickname.' });
+      const value = payload?.token;
+      const token = typeof value === 'string' && TOKEN_PATTERN.test(value) ? value : '';
+      const player = identities.get(token);
+      if (!player) return reply({ ok: false, message: 'Your previous spot is gone. Join again with your nickname.' });
+      if (!player.sockets.size) {
+        const admission = game?.admit?.(player);
+        if (admission) return reply({ ok: false, message: admission, retryable: true });
       }
       reply(connect(token));
     });

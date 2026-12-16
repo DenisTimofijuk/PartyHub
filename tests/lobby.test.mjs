@@ -10,6 +10,7 @@ import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
 import { loadPicturesDeck } from '../dist/server/server/pictures-deck.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
+import { MAX_DRIVERS } from '../dist/server/shared/racing.js';
 
 // Test rooms default to an empty deck regardless of an operator's local installation.
 const emptyDeck = fileURLToPath(new URL('./fixtures/empty-deck', import.meta.url));
@@ -183,6 +184,85 @@ function until(socket, event, predicate, timeout = 2500) {
     socket.on(event, receive);
   });
 }
+
+test('Racing admits at most eight identities, but allows extra displays and sockets for an existing driver', async t => {
+  const { client, createRoom } = await fixture(t, '');
+  const join = (socket, nickname) => socket.timeout(1000).emitWithAck('player:join', { nickname });
+  const resume = (socket, token) => socket.timeout(1000).emitWithAck('player:resume', { token });
+  const display = await client({ host: true });
+  await watch(display);
+  const drivers = await Promise.all(Array.from({ length: MAX_DRIVERS - 1 }, () => client()));
+  const results = await Promise.all(drivers.map((socket, index) => join(socket, `Driver ${index + 1}`)));
+  assert.ok(results.every(result => result.ok));
+
+  const [eighth, ninth] = await Promise.all([client(), client()]);
+  const contenders = await Promise.all([join(eighth, 'Guest A'), join(ninth, 'Guest B')]);
+  assert.equal(contenders.filter(result => result.ok).length, 1);
+  assert.match(contenders.find(result => !result.ok).message, /full.*8 drivers.*another room/);
+  const duplicate = await client();
+  assert.deepEqual(await resume(duplicate, results[0].token), results[0]);
+  const visitor = await client();
+  assert.equal((await watch(visitor)).count, MAX_DRIVERS);
+
+  // The slot belongs to the identity, not to whichever socket arrived first.
+  drivers[0].disconnect();
+  assert.match((await join(await client(), 'Still full')).message, /full/);
+  const released = until(display, 'lobby:state', state => state.count === MAX_DRIVERS - 1);
+  duplicate.disconnect();
+  await released;
+  const replacement = await client();
+  assert.equal((await join(replacement, 'Replacement')).ok, true);
+  const rejected = await resume(await client(), results[0].token);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.retryable, true);
+  assert.match(rejected.message, /full.*Refresh to reconnect/);
+
+  const otherRoom = await createRoom();
+  assert.equal((await join(await client({ roomId: otherRoom.id }), 'Other room')).ok, true);
+  const nextSlot = until(display, 'lobby:state', state => state.count === MAX_DRIVERS - 1);
+  replacement.disconnect();
+  await nextSlot;
+  assert.deepEqual(await resume(await client(), results[0].token), results[0]);
+});
+
+test('Racing reserves disconnected cars through countdown and racing but admits late players into spare slots', async t => {
+  const { client } = await fixture(t, '');
+  const ack = socket => socket.timeout(1000);
+  const join = (socket, nickname) => ack(socket).emitWithAck('player:join', { nickname });
+  const resume = (socket, token) => ack(socket).emitWithAck('player:resume', { token });
+  const display = await client({ host: true });
+  await watch(display);
+  const drivers = await Promise.all(Array.from({ length: MAX_DRIVERS - 1 }, () => client()));
+  const results = await Promise.all(drivers.map((socket, index) => join(socket, `Driver ${index + 1}`)));
+  assert.ok(results.every(result => result.ok));
+
+  const onGrid = until(display, 'race:state', state => state.phase === 'countdown', 5000);
+  const running = until(display, 'race:state', state => state.phase === 'racing', 8500);
+  assert.ok((await Promise.all(drivers.map(socket => ack(socket).emitWithAck('race:ready', true)))).every(result => result.ok));
+  const grid = await onGrid;
+  const car = grid.cars.find(entry => entry.nickname === results[0].nickname);
+  assert.equal(grid.cars.length, MAX_DRIVERS - 1);
+  const offline = until(display, 'race:state', state => state.cars.some(entry => entry.id === car.id && !entry.connected));
+  drivers[0].disconnect();
+  await offline;
+  const late = await client();
+  const waiting = until(late, 'race:driver', state => state.phase !== 'lobby');
+  const lateIdentity = await join(late, 'Late player');
+  assert.equal(lateIdentity.ok, true);
+  assert.equal((await waiting).status, 'waiting');
+  assert.match((await join(await client(), 'No slot')).message, /full/);
+  const observer = await client();
+  assert.equal((await watch(observer)).count, MAX_DRIVERS - 1);
+
+  await running;
+  assert.match((await join(await client(), 'Still no slot')).message, /full/);
+  const returning = await client();
+  const restored = until(returning, 'race:driver', state => state.phase === 'racing');
+  const connectedCar = until(observer, 'race:state', state => state.cars.some(entry => entry.id === car.id && entry.connected));
+  assert.deepEqual(await resume(returning, results[0].token), results[0]);
+  assert.equal((await restored).status, 'driving');
+  assert.deepEqual((await connectedCar).cars.map(entry => entry.id), grid.cars.map(entry => entry.id));
+});
 
 test('all connected phones ready up before the countdown; laps, driving and reconnect stay scoped', async t => {
   const { client } = await fixture(t, '');
