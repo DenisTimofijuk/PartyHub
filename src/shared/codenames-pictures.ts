@@ -1,5 +1,13 @@
 export const PICTURE_TEAMS = ['red', 'blue'] as const;
 export type PictureTeam = typeof PICTURE_TEAMS[number];
+export const PICTURE_CARD_COUNT = 20;
+export type PictureCell = PictureTeam | 'neutral' | 'assassin';
+
+export interface PictureKey {
+  startingTeam: PictureTeam;
+  /** Row-major order, from placeholder 01 to 20. */
+  cells: readonly PictureCell[];
+}
 
 export function isPictureTeam(value: unknown): value is PictureTeam {
   return value === 'red' || value === 'blue';

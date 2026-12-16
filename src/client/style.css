@@ -173,3 +173,18 @@ body.tv-racing { overflow: hidden; }
 #picture-feedback:empty { display: none; }
 .picture-controls ~ .pictures-board { margin-top: .75rem; }
 #picture-join-team { background: #111622; color: inherit; border: 1px solid var(--line); border-radius: .6rem; min-height: 3rem; padding: .65rem; font: inherit; }
+
+.picture-key { margin-top: .75rem; }
+.picture-key-legend { display: flex; flex-wrap: wrap; gap: .25rem .65rem; margin: .35rem 0 0; font-size: .85rem; }
+.pictures-board li[data-picture-cell] {
+  align-content: center;
+  aspect-ratio: auto;
+  min-height: 3rem;
+  gap: .1rem;
+  color: #141721;
+}
+.pictures-board li[data-picture-cell="red"] { background: var(--team-red); }
+.pictures-board li[data-picture-cell="blue"] { background: var(--team-blue); }
+.pictures-board li[data-picture-cell="neutral"] { background: #e8ddc1; }
+.pictures-board li[data-picture-cell="assassin"] { background: #201827; color: #fff; border-color: #b49ac7; }
+.picture-cell-mark { font-size: .75rem; line-height: 1; }
