@@ -1,12 +1,9 @@
 import QRCode from 'qrcode';
-import { mountPictureRules, pictureRules } from '../games/codenames-pictures/client/pictures-rules.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { io, type Socket } from 'socket.io-client';
 import { ROOM_GAMES, ROOM_ID, roomPath, type RoomGame, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
 
-// Keep existing Racing host and player credentials across the upgrade.
-const hostPrefix = (game: RoomGame) => game === 'micro-racing' ? 'partyhub:room-host:' : `partyhub:${game}:room-host:`;
-const hostKey = (game: RoomGame, id: string) => `${hostPrefix(game)}${id}`;
+const hostKey = (game: RoomGame, id: string) => `${ROOM_GAMES[game].hostPrefix}${id}`;
 const playerKey = (game: RoomGame) => `partyhub:${game}:room-tokens`;
 const maxSavedTokens = 16;
 
@@ -30,22 +27,27 @@ export function savePlayerToken(game: RoomGame, id: string, token: string | null
   } catch { /* Private browsing may disable storage. */ }
 }
 
-export function mountRoomDirectory(app: HTMLElement, game: RoomGame) {
-  const { name, api } = ROOM_GAMES[game];
-  const racing = game === 'micro-racing';
+export interface DirectoryView {
+  title: string;
+  lead: string;
+  actions?: { markup: string; mount: (app: HTMLElement) => void };
+}
+
+export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, lead, actions }: DirectoryView) {
+  const { name, api, hostPrefix } = ROOM_GAMES[game];
+  const back = '<a class="back" href="/">← All games</a>';
   app.innerHTML = `
-    ${racing ? '<a class="back" href="/">← All games</a>'
-      : `<nav class="room-nav"><a class="back" href="/">← All games</a>${pictureRules}</nav>`}
+    ${actions ? `<nav class="room-nav">${back}${actions.markup}</nav>` : back}
     <p class="eyebrow">${name}</p>
-    <h1>${racing ? 'Race rooms' : 'Picture rooms'}</h1>
-    <p class="lead">Host a new ${racing ? 'race' : 'room'} on this screen, or join an existing room.</p>
+    <h1>${title}</h1>
+    <p class="lead">${lead}</p>
     <button class="room-button" type="button" id="create-room">Host room</button>
     <p id="directory-message" class="status" role="status"></p>
     <section class="panel room-directory" aria-label="Hosted rooms">
       <h2>Hosted rooms</h2>
       <ul class="roster" id="room-list"></ul>
     </section>`;
-  if (!racing) mountPictureRules(app);
+  actions?.mount(app);
   const create = document.querySelector<HTMLButtonElement>('#create-room')!;
   const message = document.querySelector('#directory-message')!;
   const list = document.querySelector('#room-list')!;
@@ -62,7 +64,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame) {
       try {
         const currentRooms = new Set(rooms.map(room => hostKey(game, room.id)));
         for (const key of Object.keys(sessionStorage)) {
-          if (key.startsWith(hostPrefix(game)) && !currentRooms.has(key) && !create.disabled) sessionStorage.removeItem(key);
+          if (key.startsWith(hostPrefix) && !currentRooms.has(key) && !create.disabled) sessionStorage.removeItem(key);
         }
       } catch { /* Storage is optional for viewers. */ }
       const next = JSON.stringify(rooms);

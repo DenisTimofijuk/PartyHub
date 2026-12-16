@@ -40,3 +40,15 @@ export interface DriverState {
   place: number | null;
 }
 export type RaceReply = { ok: true } | { ok: false; message: string };
+
+export interface RacingClientEvents {
+  'race:drive': (intent: DriveInput) => void;
+  'race:ready': (ready: boolean, reply: (result: RaceReply) => void) => void;
+  'race:laps': (laps: number, reply: (result: RaceReply) => void) => void;
+  'race:lobby': (reply: (result: RaceReply) => void) => void;
+}
+
+export interface RacingServerEvents {
+  'race:state': (snapshot: RaceSnapshot) => void;
+  'race:driver': (state: DriverState) => void;
+}

@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { PICTURE_MIN_PLAYERS, isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
-import type { ClientEvents, JoinRequest, ServerEvents } from '../../../shared/lobby.js';
+import { PICTURE_MIN_PLAYERS, isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam, type PicturesJoinOptions } from '../shared/codenames-pictures.js';
+import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyPlayer, SocketData } from '../../../server/lobby.js';
 import type { PicturesDeck } from './pictures-deck.js';
 import { PicturesRound } from './pictures-round.js';
@@ -117,7 +117,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
   }
 
   return {
-    register(player: LobbyPlayer, { team }: JoinRequest) {
+    register(player: LobbyPlayer, { team }: PicturesJoinOptions) {
       if (phase !== 'setup') return 'The game has already started. New players cannot join this round.';
       if (!isPictureTeam(team)) return 'Choose Red or Blue to join.';
       members.set(player.id, { player, team });
