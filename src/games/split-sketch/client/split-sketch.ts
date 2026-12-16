@@ -28,7 +28,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     </nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
-    <p class="lead">One player guesses. Everyone else draws a piece on their phone. Once all drawings are in, the guesser answers on their phone.</p>
+    <p class="lead">One player guesses. Everyone else draws a piece on their phone. When everyone submits or time is up, the guesser answers on their phone.</p>
     <div class="sketch-lobby">
       <section id="sketch-join" class="panel">
         <h2>Join with your phone</h2>
@@ -40,7 +40,6 @@ function showSketchLobby(app: HTMLElement, id: string) {
       </section>
       <section id="sketch-result" class="panel" hidden>
         <h2 id="sketch-result-title">Combined picture</h2>
-        <p id="sketch-no-picture" class="muted" hidden>Not all drawings were submitted, so there is no combined picture.</p>
         <canvas class="sketch-art" aria-label="Combined picture" role="img"></canvas>
       </section>
       <aside class="panel" aria-label="Live roster">
@@ -70,7 +69,6 @@ function showSketchLobby(app: HTMLElement, id: string) {
   const result = app.querySelector<HTMLElement>('#sketch-result')!;
   const composite = result.querySelector('canvas')!;
   const resultTitle = app.querySelector('#sketch-result-title')!;
-  const noPicture = app.querySelector<HTMLElement>('#sketch-no-picture')!;
   const start = app.querySelector<HTMLButtonElement>('#sketch-start')!;
   const next = app.querySelector<HTMLButtonElement>('#sketch-next')!;
   const reset = app.querySelector<HTMLButtonElement>('#sketch-reset')!;
@@ -101,7 +99,6 @@ function showSketchLobby(app: HTMLElement, id: string) {
     join.hidden = hasArt || state?.phase === 'result';
     result.hidden = !join.hidden;
     composite.hidden = !hasArt;
-    noPicture.hidden = hasArt || state?.phase !== 'result';
     resultTitle.textContent = final ? 'Game complete' : state?.phase === 'result' ? 'Round result' : 'Combined picture';
     guesser.hidden = !state || state.phase === 'lobby';
     guesser.textContent = state && state.phase !== 'lobby' ? `Guesser: ${state.guesser}` : '';
@@ -110,9 +107,10 @@ function showSketchLobby(app: HTMLElement, id: string) {
       : `Round ${current.number} of ${current.totalRounds} · Team score: ${current.score}`) : '';
     if (state?.phase === 'drawing') {
       progress.textContent = `${state.submitted} of ${state.total} drawings submitted.`
-        + (state.offline ? ' Waiting for a drawer to reconnect; the host can cancel.' : '');
+        + (state.offline ? ' If anyone stays offline, their latest draft will be used.' : '');
     } else if (state?.phase === 'guessing') {
-      progress.textContent = 'The guesser is answering on their phone.';
+      progress.textContent = state.usedDrafts
+        ? 'Time’s up. Drafts are in, and the guesser is answering.' : 'The guesser is answering on their phone.';
     } else if (state?.phase === 'result') {
       progress.textContent = `${sketchOutcomeText[state.outcome]}. The answer was ${state.answer}.`
         + (host && !final && !canStart && !pending ? ' Connect 2–8 players for the next round.' : '');
@@ -216,7 +214,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
           </form>
           <p id="sketch-answer-feedback" class="status" role="status"></p>
         </div>
-        <p class="muted" id="sketch-drawer-waiting" hidden>Drawing submitted. The guesser is answering now.</p>
+        <p class="muted" id="sketch-drawer-waiting" hidden>The picture is up. The guesser is answering now.</p>
         <div id="sketch-phone-result" hidden>
           <h2 id="sketch-phone-outcome"></h2>
           <p id="sketch-phone-score" aria-live="polite"></p>
@@ -232,7 +230,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
               <button type="button" id="sketch-clear">Clear</button>
               <button type="button" id="sketch-submit">Submit</button>
             </div>
-            <p class="muted sketch-tip">Dots mark joins. They won’t appear in the picture.</p>
+            <p class="muted sketch-tip">Dots mark joins. Your draft goes in automatically when time runs out.</p>
           </div>
           <p class="status" id="sketch-feedback" role="status"></p>
         </div>
@@ -269,7 +267,27 @@ function showSketchPlayer(app: HTMLElement, id: string) {
   let error = '';
   let answering: string | null = null;
   let answerError = '';
-  const canvas = mountSketchCanvas(tools.querySelector('canvas')!, updateControls);
+  let draftTimer: number | undefined;
+  let lastDraftSent = -Infinity;
+  const canvas = mountSketchCanvas(tools.querySelector('canvas')!, updateControls, queueDraft);
+
+  function stopDraftSync() {
+    window.clearTimeout(draftTimer);
+    draftTimer = undefined;
+    lastDraftSent = -Infinity;
+  }
+
+  function queueDraft() {
+    const task = assignment();
+    if (!online || !socket.connected || !task || task.submitted || draftTimer !== undefined) return;
+    draftTimer = window.setTimeout(() => {
+      draftTimer = undefined;
+      const current = assignment();
+      if (!online || !socket.connected || current?.roundId !== task.roundId || current.submitted) return;
+      lastDraftSent = performance.now();
+      socket.emit('sketch:draft', { roundId: task.roundId, strokes: canvas.strokes() });
+    }, Math.max(0, 100 - (performance.now() - lastDraftSent)));
+  }
 
   function canDraw() { return Boolean(online && role?.role === 'drawer' && !role.submitted && !sending && clock.active()); }
 
@@ -296,7 +314,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     const revealed = guess?.phase === 'guessing';
     guessPrompt.textContent = guess ? (revealed ? 'Guess the picture on the shared screen' : 'Wait for the drawings') : '';
     guessDetail.textContent = guess ? (revealed ? 'Type your answer below. Your guess stays private.'
-      : 'The picture appears when everyone has submitted.') : '';
+      : 'The picture appears when everyone submits or time runs out.') : '';
     answerForm.hidden = !revealed;
     answerInput.disabled = !revealed || !online || !clock.active();
     answerButton.disabled = !canAnswer();
@@ -319,15 +337,20 @@ function showSketchPlayer(app: HTMLElement, id: string) {
 
   mountPlayerJoin(game, id, socket, nickname => { player.textContent = nickname; }, () => {
     online = false;
+    stopDraftSync();
     clock.set('');
     render();
   }, () => {
     role = null;
+    stopDraftSync();
     clock.set('');
     render();
   });
   socket.on('sketch:role', next => {
+    const continuingDraft = !online && role?.role === 'drawer' && next?.role === 'drawer'
+      && role.roundId === next.roundId && !next.submitted;
     if (next?.roundId !== role?.roundId || next?.role !== role?.role) {
+      stopDraftSync();
       sending = answering = null;
       error = answerError = answerInput.value = '';
     }
@@ -336,6 +359,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     clock.set(next?.role === 'guesser' && next.phase === 'guessing' ? 'Guessing' : 'Drawing',
       next && 'remainingMs' in next ? next.remainingMs : undefined);
     render();
+    if (continuingDraft) queueDraft();
   });
 
   undo.addEventListener('click', () => { error = ''; canvas.undo(); });

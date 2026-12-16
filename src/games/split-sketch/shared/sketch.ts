@@ -22,17 +22,17 @@ export interface SketchAssignment {
   bounds: Bounds;
   anchors: Point[];
   submitted: boolean;
+  draft?: Strokes;
 }
 
 export type CompositeLayer = { paths: string[] } | { strokes: Strokes };
-export type SketchOutcome = 'correct' | 'drawing-timeout' | 'guessing-timeout';
+export type SketchOutcome = 'correct' | 'guessing-timeout';
 type GameProgress = { gameId: string; number: number; totalRounds: number; score: number };
 type RoundProgress = GameProgress & { roundId: string; guesser: string };
 type Result = GameProgress & { outcome: SketchOutcome; answer: string };
 
 export const sketchOutcomeText: Record<SketchOutcome, string> = {
   correct: 'Correct! +1 point',
-  'drawing-timeout': 'Drawing time ran out',
   'guessing-timeout': 'Guessing time ran out',
 };
 
@@ -44,8 +44,8 @@ export type SketchRole = SketchAssignment
 export type SketchState =
   | { phase: 'lobby'; resume?: GameProgress }
   | (RoundProgress & { phase: 'drawing'; remainingMs: number; total: number; submitted: number; offline: number })
-  | (RoundProgress & { phase: 'guessing'; remainingMs: number; layers: CompositeLayer[] })
-  | (RoundProgress & Result & { phase: 'result'; layers?: CompositeLayer[] });
+  | (RoundProgress & { phase: 'guessing'; remainingMs: number; usedDrafts: boolean; layers: CompositeLayer[] })
+  | (RoundProgress & Result & { phase: 'result'; layers: CompositeLayer[] });
 
 export type SketchReply = { ok: true } | { ok: false; message: string };
 export type SketchAnswerReply = { ok: true; correct: boolean } | Extract<SketchReply, { ok: false }>;
@@ -55,6 +55,7 @@ export interface SketchClientEvents {
   'sketch:next': (roundId: string, reply: (result: SketchReply) => void) => void;
   'sketch:reset': (roundId: string, reply: (result: SketchReply) => void) => void;
   'sketch:lobby': (gameId: string, reply: (result: SketchReply) => void) => void;
+  'sketch:draft': (payload: { roundId: string; strokes: Strokes }) => void;
   'sketch:submit': (payload: { roundId: string; strokes: Strokes }, reply: (result: SketchReply) => void) => void;
   'sketch:answer': (payload: { roundId: string; text: string }, reply: (result: SketchAnswerReply) => void) => void;
 }

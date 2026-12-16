@@ -38,7 +38,7 @@ export function paintComposite(canvas: HTMLCanvasElement, layers: CompositeLayer
   }
 }
 
-export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void) {
+export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void, inkChanged: () => void) {
   const ctx = canvas.getContext('2d')!;
   const strokes: Strokes = [];
   let assignment: SketchAssignment | null = null;
@@ -90,7 +90,10 @@ export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void
     if (active === undefined) return;
     pointer = undefined;
     if (canvas.hasPointerCapture(active)) canvas.releasePointerCapture(active);
-    if (cancel) pointCount -= strokes.pop()!.length;
+    if (cancel) {
+      pointCount -= strokes.pop()!.length;
+      inkChanged();
+    }
     refresh();
   }
 
@@ -104,6 +107,7 @@ export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void
     if (pointCount >= MAX_POINTS || distance < (final ? 1 : 2)) return;
     line.push(point);
     pointCount++;
+    inkChanged();
     redraw();
   }
 
@@ -116,6 +120,7 @@ export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void
     canvas.setPointerCapture(pointer);
     strokes.push([point]);
     pointCount++;
+    inkChanged();
     refresh();
   });
   canvas.addEventListener('pointermove', event => addPoint(event));
@@ -132,10 +137,11 @@ export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void
 
   return {
     show(next: SketchAssignment | null, draw: boolean) {
-      if (next?.roundId !== assignment?.roundId || !draw) finish(true);
+      if (next?.roundId !== assignment?.roundId || !draw) finish(false);
       if (next?.roundId !== assignment?.roundId) {
         strokes.length = 0;
-        pointCount = 0;
+        if (next?.draft) strokes.push(...next.draft);
+        pointCount = strokes.reduce((sum, line) => sum + line.length, 0);
         if (!next) canvas.width = 0; // Do not retain the old drawer bitmap on a guesser phone.
       }
       assignment = next;
@@ -145,11 +151,13 @@ export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void
     },
     undo() { if (enabled && pointer === undefined && strokes.length) {
       pointCount -= strokes.pop()!.length;
+      inkChanged();
       refresh();
     } },
     clear() { if (enabled && pointer === undefined) {
       strokes.length = 0;
       pointCount = 0;
+      inkChanged();
       refresh();
     } },
     ready: () => strokes.length > 0 && pointer === undefined,

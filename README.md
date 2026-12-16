@@ -62,9 +62,9 @@ For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` 
 
 ### Split Sketch
 
-Host Split Sketch on the shared screen, have 2–8 players join by QR, and choose **Start game**. Each round, all but one player have **90 seconds** to draw and submit their private assignments. Once everyone submits, the TV reveals the picture and the guesser has **30 seconds** to type an answer on their phone. Wrong guesses can be retried. A correct answer earns one point for the group; either timeout earns zero.
+Host Split Sketch on the shared screen, have 2–8 players join by QR, and choose **Start game**. Each round, all but one player have **90 seconds** to draw and submit their private assignments. If everyone submits early, the TV reveals the picture immediately. Otherwise the latest drafts are submitted automatically at the drawing deadline, and any part with no drawing stays blank. The guesser then has **30 seconds** to type an answer on their phone. Wrong guesses can be retried. A correct answer earns one group point; running out of guessing time earns zero.
 
-The host advances after each result. A game has one round per player present at the start; late arrivals wait for the next round, and disconnected players are skipped when choosing the next guesser. The host can cancel and restart an unfinished round without losing points or a turn, or end the game without closing the room. After the final score, return to the lobby and play again without rejoining. Refreshing a phone restores its role, time and submission status, but not unsubmitted strokes.
+The host advances after each result. A game has one round per player present at the start; late arrivals wait for the next round, and disconnected players are skipped when choosing the next guesser. The host can cancel and restart an unfinished round without losing points or a turn, or end the game without closing the room. After the final score, return to the lobby and play again without rejoining. Refreshing a phone restores its role, time, submission status, and the latest draft that reached the server.
 
 The game picks randomly between Horse and Elephant; repeats are possible. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the two modular illustrations.
 
