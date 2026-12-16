@@ -1,6 +1,7 @@
 export const PICTURE_TEAMS = ['red', 'blue'] as const;
 export type PictureTeam = typeof PICTURE_TEAMS[number];
 export const PICTURE_CARD_COUNT = 20;
+export const PICTURE_MIN_PLAYERS = 4;
 export type PictureCell = PictureTeam | 'neutral' | 'assassin';
 
 export interface PictureKey {

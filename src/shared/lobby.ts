@@ -57,6 +57,7 @@ export interface ClientEvents {
   'race:lobby': (reply: (result: RaceReply) => void) => void;
   'pictures:clue': (intent: PictureClueIntent, reply: (result: PictureReply) => void) => void;
   'pictures:select': (intent: PictureSelectIntent, reply: (result: PictureReply) => void) => void;
+  'pictures:randomize': (roundId: number, reply: (result: PictureReply) => void) => void;
   'pictures:start': (roundId: number, reply: (result: PictureReply) => void) => void;
   'pictures:lobby': (roundId: number, reply: (result: PictureReply) => void) => void;
   'pictures:team': (intent: { team: PictureTeam; roundId: number }, reply: (result: PictureReply) => void) => void;

@@ -1,4 +1,4 @@
-import { PICTURE_TEAMS, picturesReady, type PictureSetup } from '../shared/codenames-pictures.js';
+import { PICTURE_MIN_PLAYERS, PICTURE_TEAMS, picturesReady, type PictureSetup } from '../shared/codenames-pictures.js';
 import type { connectRoom } from './rooms.js';
 
 export const teamName = { red: 'Red', blue: 'Blue' } as const;
@@ -6,8 +6,11 @@ export const teamName = { red: 'Red', blue: 'Blue' } as const;
 export const setupPanel = `
   <div class="picture-setup">
     <p id="picture-readiness" class="muted" role="status">Waiting for team setup…</p>
-    <button id="picture-start" class="room-button" type="button" disabled hidden>Start Game</button>
-    <p id="picture-start-feedback" class="status" role="status" hidden></p>
+    <div class="picture-setup-actions">
+      <button id="picture-randomize" class="room-button" type="button" disabled hidden>Randomize Teams &amp; Spymasters</button>
+      <button id="picture-start" class="room-button" type="button" disabled hidden>Start Game</button>
+    </div>
+    <p id="picture-setup-feedback" class="status" role="status" hidden></p>
     <div class="picture-teams">
       ${PICTURE_TEAMS.map(team => `
         <section class="picture-team picture-team-${team}" aria-labelledby="picture-heading-${team}">
@@ -20,14 +23,20 @@ export const setupPanel = `
 
 export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof connectRoom>) {
   const start = app.querySelector<HTMLButtonElement>('#picture-start')!;
-  const feedback = app.querySelector<HTMLElement>('#picture-start-feedback')!;
+  const randomize = app.querySelector<HTMLButtonElement>('#picture-randomize')!;
+  const feedback = app.querySelector<HTMLElement>('#picture-setup-feedback')!;
   let isHost = false;
   let pending = false;
   let latest: PictureSetup | undefined;
 
-  function renderStart() {
-    start.hidden = !isHost || latest?.phase !== 'setup';
-    start.disabled = !socket.connected || pending || !latest || !picturesReady(latest) || latest.phase !== 'setup';
+  function renderActions() {
+    start.hidden = randomize.hidden = !isHost || latest?.phase !== 'setup';
+    const setup = latest;
+    const connected = setup ? PICTURE_TEAMS.reduce((count, team) =>
+      count + setup[team].players.filter(player => player.connected).length, 0) : 0;
+    const unavailable = start.hidden || !socket.connected || pending;
+    start.disabled = unavailable || !latest || !picturesReady(latest);
+    randomize.disabled = unavailable || connected < PICTURE_MIN_PLAYERS;
   }
   function showFeedback(message: string) {
     feedback.textContent = message;
@@ -36,7 +45,7 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
 
   function render(setup?: PictureSetup) {
     latest = setup;
-    renderStart();
+    renderActions();
     app.querySelector('#picture-readiness')!.textContent = !setup ? 'Waiting for team setup…'
       : setup.phase === 'playing' ? 'Game started. Teams and roles are locked.'
       : picturesReady(setup) ? 'Both teams are ready.'
@@ -61,7 +70,7 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   }
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('pictures:setup', render);
-  socket.on('room:role', host => { isHost = host; renderStart(); });
+  socket.on('room:role', host => { isHost = host; renderActions(); });
   const offline = () => {
     pending = false;
     showFeedback('');
@@ -69,23 +78,26 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   };
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
-  start.addEventListener('click', async () => {
-    if (start.disabled || start.hidden || !latest) return;
+  async function act(button: HTMLButtonElement, event: 'pictures:start' | 'pictures:randomize') {
+    if (button.disabled || button.hidden || !latest) return;
     const roundId = latest.roundId;
     const connection = socket.id;
     pending = true;
     showFeedback('');
-    renderStart();
+    renderActions();
     try {
-      const result = await socket.timeout(4000).emitWithAck('pictures:start', roundId);
+      const result = await socket.timeout(4000).emitWithAck(event, roundId);
       if (socket.id === connection && !result.ok) showFeedback(result.message);
     } catch {
-      if (socket.id === connection) showFeedback('Could not start the game. Try again.');
+      if (socket.id === connection) showFeedback(event === 'pictures:start'
+        ? 'Could not start the game. Try again.' : 'Could not randomize teams. Try again.');
     } finally {
       if (socket.id === connection) {
         pending = false;
-        renderStart();
+        renderActions();
       }
     }
-  });
+  }
+  start.addEventListener('click', () => void act(start, 'pictures:start'));
+  randomize.addEventListener('click', () => void act(randomize, 'pictures:randomize'));
 }
