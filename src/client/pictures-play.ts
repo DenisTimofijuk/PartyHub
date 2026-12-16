@@ -18,6 +18,7 @@ export function pictureBoard(phone = false) {
 export function playPanel(phone = false) {
   return `<section class="${phone ? '' : 'panel '}picture-play" aria-label="Turn" hidden>
     <p class="eyebrow" data-picture-turn role="status"></p>
+    <div class="picture-result" role="status" hidden><h2></h2><p></p></div>
     <p class="picture-agents">
       <strong data-agents-red></strong><strong data-agents-blue></strong>
     </p>
@@ -30,8 +31,9 @@ export function playPanel(phone = false) {
       <label>Count <input name="count" type="number" min="1" max="8" value="1" required></label>
       <button type="submit">Give clue</button>
     </form>
-    <button class="room-button picture-end-turn" type="button" aria-pressed="false" hidden>End turn</button>
-    <p class="status picture-play-feedback" role="status" hidden></p>` : ''}
+    <button class="room-button picture-end-turn" type="button" aria-pressed="false" hidden>End turn</button>`
+      : '<button class="room-button picture-return" type="button" hidden>Return to Lobby</button>'}
+    <p class="status picture-play-feedback" role="status" hidden></p>
   </section>`;
 }
 
@@ -45,7 +47,11 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   const clue = panel.querySelector<HTMLElement>('.picture-clue')!;
   const consensus = panel.querySelector<HTMLElement>('.picture-consensus')!;
   const countdown = panel.querySelector<HTMLElement>('.picture-countdown')!;
-  const feedback = panel.querySelector<HTMLElement>('.picture-play-feedback');
+  const feedback = panel.querySelector<HTMLElement>('.picture-play-feedback')!;
+  const result = panel.querySelector<HTMLElement>('.picture-result')!;
+  const winner = result.querySelector('h2')!;
+  const reason = result.querySelector('p')!;
+  const returnToLobby = panel.querySelector<HTMLButtonElement>('.picture-return');
   const form = panel.querySelector<HTMLFormElement>('.picture-clue-form');
   const drawKey = phone ? mountPictureKey(app) : undefined;
   const tiles = [...app.querySelectorAll<HTMLElement>('.pictures-board li')].map(tile => ({
@@ -59,6 +65,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   let player: PictureAssignment | undefined;
   let key: PictureKey | undefined;
   let pending = false;
+  let isHost = false;
   const ownVote = () => state?.votes.find(vote => vote.id === player?.id);
   const editableClue = () => state?.stage === 'clue' && player?.role === 'spymaster' && player.team === state.activeTeam;
   const editableVote = () => state?.stage === 'guess' && player?.role === 'operative' && player.team === state.activeTeam && ownVote();
@@ -114,15 +121,26 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       endTurn.disabled = pending;
       endTurn.setAttribute('aria-pressed', String(selected === 'end-turn'));
     }
-    if (!state) return;
+    if (returnToLobby) {
+      returnToLobby.hidden = !isHost || !state?.result;
+      returnToLobby.disabled = pending || !socket.connected;
+    }
+    if (!state) {
+      for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) element.textContent = '';
+      return;
+    }
     red.textContent = `Red agents: ${state.remainingAgents.red}`;
     blue.textContent = `Blue agents: ${state.remainingAgents.blue}`;
     guesses.hidden = state.stage !== 'guess';
     guesses.textContent = `Guesses left: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];
-    turn.textContent = state.winner ? `${teamName[state.winner]} wins.`
-      : state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
-    clue.hidden = !state.clue;
+    turn.hidden = Boolean(state.result);
+    turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
+    result.hidden = !state.result;
+    winner.textContent = state.result ? `${teamName[state.result.winner]} wins!` : '';
+    reason.textContent = state.result?.reason === 'agents' ? 'All their agents were found.'
+      : state.result?.reason === 'assassin' ? `${team} revealed the assassin.` : '';
+    clue.hidden = !state.clue || Boolean(state.result);
     clue.textContent = state.clue ? `${state.clue.word} · ${state.clue.count}` : '';
     consensus.hidden = state.stage !== 'guess';
     const agreeing = Math.max(ending.length, ...[...marks.values()].map(names => names.length));
@@ -140,24 +158,25 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   }
 
   function showFeedback(message = '') {
-    if (!feedback) return;
     feedback.textContent = message;
     feedback.hidden = !message;
   }
 
   async function act(request: () => Promise<PictureReply>) {
-    if (pending || !socket.connected) return;
+    if (pending || !socket.connected || !state) return;
     const connection = socket.id;
+    const roundId = state.roundId;
+    const stillCurrent = () => socket.id === connection && state?.roundId === roundId;
     pending = true;
     showFeedback();
     render();
     try {
       const result = await request();
-      if (socket.id === connection && !result.ok) showFeedback(result.message);
+      if (stillCurrent() && !result.ok) showFeedback(result.message);
     } catch {
-      if (socket.id === connection) showFeedback('The room did not respond. Try again.');
+      if (stillCurrent()) showFeedback('The room did not respond. Try again.');
     } finally {
-      if (socket.id === connection) {
+      if (stillCurrent()) {
         pending = false;
         render();
       }
@@ -168,19 +187,33 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     event.preventDefault();
     if (!state || !editableClue()) return;
     const values = new FormData(form);
-    const intent = { word: String(values.get('word') ?? ''), count: Number(values.get('count')), turn: state.turn };
+    const intent = { roundId: state.roundId, word: String(values.get('word') ?? ''), count: Number(values.get('count')), turn: state.turn };
     void act(() => socket.timeout(4000).emitWithAck('pictures:clue', intent));
   });
   function select(choice: PictureChoice) {
     const vote = editableVote();
     if (!state || !vote || (choice === 'end-turn' && !state.canEndTurn)) return;
-    const intent = { choice, step: state.step, revision: vote.revision };
+    const intent = { roundId: state.roundId, choice, step: state.step, revision: vote.revision };
     void act(() => socket.timeout(4000).emitWithAck('pictures:select', intent));
   }
   tiles.forEach(({ action }, index) => action?.addEventListener('click', () => select(index + 1)));
   endTurn?.addEventListener('click', () => select('end-turn'));
+  returnToLobby?.addEventListener('click', () => {
+    if (!state?.result || !isHost) return;
+    const roundId = state.roundId;
+    void act(() => socket.timeout(4000).emitWithAck('pictures:lobby', roundId));
+  });
+  socket.on('room:role', host => { isHost = host; render(); });
+  socket.on('pictures:setup', next => {
+    if (next.phase !== 'setup') return;
+    state = key = undefined;
+    pending = false;
+    showFeedback();
+    form?.reset();
+    render();
+  });
   socket.on('pictures:play', next => {
-    if (state?.turn !== next.turn || state?.stage !== next.stage) {
+    if (state?.roundId !== next.roundId || state.turn !== next.turn || state.stage !== next.stage) {
       showFeedback();
       form?.reset();
     }

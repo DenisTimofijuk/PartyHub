@@ -25,7 +25,7 @@ export interface PictureTeamSetup {
 }
 
 export type PicturePhase = 'setup' | 'playing';
-export type PictureSetup = Record<PictureTeam, PictureTeamSetup> & { phase: PicturePhase };
+export type PictureSetup = Record<PictureTeam, PictureTeamSetup> & { phase: PicturePhase; roundId: number };
 
 export function picturesReady(setup: PictureSetup) {
   return setup.red.ready && setup.blue.ready;
@@ -34,9 +34,9 @@ export function picturesReady(setup: PictureSetup) {
 export type PictureReply = { ok: true } | { ok: false; message: string };
 
 export interface PictureClue { word: string; count: number }
-export interface PictureClueIntent extends PictureClue { turn: number }
+export interface PictureClueIntent extends PictureClue { roundId: number; turn: number }
 export type PictureChoice = number | 'end-turn';
-export interface PictureSelectIntent { choice: PictureChoice; step: number; revision: number }
+export interface PictureSelectIntent { roundId: number; choice: PictureChoice; step: number; revision: number }
 
 export interface PictureVote {
   id: string;
@@ -46,7 +46,10 @@ export interface PictureVote {
 }
 export interface PictureReveal { card: number; role: PictureCell }
 
+export interface PictureResult { winner: PictureTeam; reason: 'agents' | 'assassin' }
+
 export interface PicturePlay {
+  roundId: number;
   turn: number;
   step: number;
   activeTeam: PictureTeam;
@@ -58,5 +61,5 @@ export interface PicturePlay {
   votes: PictureVote[];
   countdown: { choice: PictureChoice; seconds: number } | null;
   revealed: PictureReveal[];
-  winner: PictureTeam | null;
+  result: PictureResult | null;
 }

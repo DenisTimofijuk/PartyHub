@@ -70,13 +70,14 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
   start.addEventListener('click', async () => {
-    if (start.disabled || start.hidden) return;
+    if (start.disabled || start.hidden || !latest) return;
+    const roundId = latest.roundId;
     const connection = socket.id;
     pending = true;
     showFeedback('');
     renderStart();
     try {
-      const result = await socket.timeout(4000).emitWithAck('pictures:start');
+      const result = await socket.timeout(4000).emitWithAck('pictures:start', roundId);
       if (socket.id === connection && !result.ok) showFeedback(result.message);
     } catch {
       if (socket.id === connection) showFeedback('Could not start the game. Try again.');

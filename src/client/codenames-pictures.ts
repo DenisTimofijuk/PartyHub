@@ -111,7 +111,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     joinFields.hidden = playing;
     playStatus.hidden = !playing;
     playerStatus.hidden = playing && !online;
-    playStatus.textContent = !playing ? '' : online ? 'Game started. Your team and role are locked.'
+    playStatus.textContent = !playing ? '' : online ? 'Teams and roles are locked until the host returns to the lobby.'
       : 'Game in progress. This room is closed to new players.';
     feedback.hidden = playing;
     const disabled = playing || !online || pending || !me || !setup;
@@ -146,11 +146,14 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
 
   teamButtons.forEach(button => button.addEventListener('click', () => {
     const team = button.dataset.pictureTeam;
-    if (isPictureTeam(team)) void act(() => socket.timeout(4000).emitWithAck('pictures:team', team));
+    if (!setup || !isPictureTeam(team)) return;
+    const intent = { team, roundId: setup.roundId };
+    void act(() => socket.timeout(4000).emitWithAck('pictures:team', intent));
   }));
   spymaster.addEventListener('click', () => {
-    const claim = me?.role !== 'spymaster';
-    void act(() => socket.timeout(4000).emitWithAck('pictures:spymaster', claim));
+    if (!setup) return;
+    const intent = { claim: me?.role !== 'spymaster', roundId: setup.roundId };
+    void act(() => socket.timeout(4000).emitWithAck('pictures:spymaster', intent));
   });
   socket.on('pictures:assignment', next => {
     me = next;
@@ -170,7 +173,11 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   window.addEventListener('pagehide', clearKey);
   // Keep the live seat status for the phone controls without rendering the TV roster.
   socket.on('connect', () => socket.emit('lobby:watch'));
-  socket.on('pictures:setup', next => { setup = next; render(); });
+  socket.on('pictures:setup', next => {
+    setup = next;
+    if (next.phase === 'setup') privateKey = undefined;
+    render();
+  });
   mountPlayerJoin(game, id, socket, nickname => {
     app.querySelector('#pictures-player')!.textContent = nickname;
     online = true;

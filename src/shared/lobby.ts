@@ -57,9 +57,10 @@ export interface ClientEvents {
   'race:lobby': (reply: (result: RaceReply) => void) => void;
   'pictures:clue': (intent: PictureClueIntent, reply: (result: PictureReply) => void) => void;
   'pictures:select': (intent: PictureSelectIntent, reply: (result: PictureReply) => void) => void;
-  'pictures:start': (reply: (result: PictureReply) => void) => void;
-  'pictures:team': (team: PictureTeam, reply: (result: PictureReply) => void) => void;
-  'pictures:spymaster': (claim: boolean, reply: (result: PictureReply) => void) => void;
+  'pictures:start': (roundId: number, reply: (result: PictureReply) => void) => void;
+  'pictures:lobby': (roundId: number, reply: (result: PictureReply) => void) => void;
+  'pictures:team': (intent: { team: PictureTeam; roundId: number }, reply: (result: PictureReply) => void) => void;
+  'pictures:spymaster': (intent: { claim: boolean; roundId: number }, reply: (result: PictureReply) => void) => void;
   'lobby:watch': () => void;
   'player:join': (payload: JoinRequest, reply: (result: JoinReply) => void) => void;
   'player:resume': (payload: { token: string }, reply: (result: JoinReply) => void) => void;
