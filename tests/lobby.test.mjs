@@ -1023,20 +1023,27 @@ test('Codenames shares a fixed local picture board across roles and resamples on
     'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQwuq2sf+BiOh/AAA=',
     'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQxAYXsv+BiOh/AAA=',
   ];
-  const entries = await Promise.all(swatches.map(async encoded => {
-    const bytes = Buffer.from(encoded, 'base64');
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const id = 'p-' + sha256.slice(0, 24);
-    await writeFile(join(directory, id + '.webp'), bytes);
-    return { id, sha256, sources: [{ reference: 'private fixture metadata' }] };
+  const entries = swatches.map((encoded, i) => ({
+    file: `swatch-${i}.webp`, encoded, type: 'image/webp',
   }));
-  const missing = { id: 'p-' + '0'.repeat(24), sha256: '0'.repeat(64) };
-  const manifest = pictures => writeFile(join(directory, 'inventory.json'), JSON.stringify({ version: 1, pictures }));
-  await manifest([...entries.slice(0, 19), entries[0], missing, { id: '../inventory', sha256: missing.sha256 }]);
+  entries.push(
+    { file: 'sample.PNG', encoded: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNIs/QHAAH3AO8Jom4VAAAAAElFTkSuQmCC', type: 'image/png' },
+    { file: 'sample.JPEG', encoded: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDiKKKKs9M//9k=', type: 'image/jpeg' },
+  );
+  for (const entry of entries) {
+    entry.bytes = Buffer.from(entry.encoded, 'base64');
+    entry.sha256 = createHash('sha256').update(entry.bytes).digest('hex');
+    entry.id = 'p-' + entry.sha256;
+  }
+  const save = ({ file, bytes }) => writeFile(join(directory, file), bytes);
+  await Promise.all(entries.slice(0, 19).map(save));
+  await writeFile(join(directory, 'duplicate.webp'), entries[0].bytes);
+  await writeFile(join(directory, 'invalid.png'), 'Not a picture');
+  await writeFile(join(directory, 'ignore.txt'), entries[20].bytes);
   const undersized = loadPicturesDeck(directory);
   assert.equal(undersized.count, 19);
   assert.equal(undersized.draw(), null);
-  await manifest(entries);
+  await Promise.all(entries.slice(19).map(save));
   const { url, client, createRoom } = await fixture(t, '', undefined, undefined, directory);
   const { id, hostToken } = await createRoom('/api/codenames-rooms');
   const open = host => client({ auth: { game: 'codenames-pictures', roomId: id, hostToken: host } });
@@ -1058,8 +1065,14 @@ test('Codenames shares a fixed local picture board across roles and resamples on
   for (const socket of [host, secondHost, tv]) track(socket);
   const [{ roundId: firstId, pictureCount }] = await Promise.all([host, secondHost, tv].map(watchSetup));
   assert.equal(pictureCount, entries.length);
-  assert.equal((await fetch(url + '/local-pictures/inventory.json')).status, 404);
-  assert.equal((await fetch(url + '/codenames-pictures/art/' + missing.id + '.webp')).status, 404);
+  assert.equal((await fetch(url + '/local-assets/codenames-pictures/cards/sample.JPEG')).status, 404);
+  assert.equal((await fetch(url + '/codenames-pictures/art/p-' + '0'.repeat(64))).status, 404);
+  for (const { id, type, bytes } of entries) {
+    const response = await fetch(url + '/codenames-pictures/art/' + id);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), type);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
   const start = roundId => ack(host).emitWithAck('pictures:start', roundId);
   const toLobby = (socket, roundId) => ack(socket).emitWithAck('pictures:lobby', roundId);
   const spymaster = (socket, claim, roundId) => ack(socket).emitWithAck('pictures:spymaster', { claim, roundId });
@@ -1096,16 +1109,7 @@ test('Codenames shares a fixed local picture board across roles and resamples on
     assert.equal(new Set(state.pictures).size, 20);
     for (const phone of await Promise.all(phoneViews)) assert.deepEqual(phone, state);
     assert.deepEqual(Object.keys(key).sort(), ['cells', 'startingTeam']);
-    const pictures = await Promise.all(state.pictures.map(async id => {
-      const expected = entries.find(entry => entry.id === id);
-      assert.ok(expected);
-      const response = await fetch(url + '/codenames-pictures/art/' + id + '.webp');
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get('content-type'), 'image/webp');
-      assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), expected.sha256);
-      return id;
-    }));
-    assert.deepEqual(pictures, state.pictures);
+    assert.ok(state.pictures.every(id => entries.some(entry => entry.id === id)));
     assert.equal(state.turn, 1);
     assert.equal(state.clue, null);
     assert.equal(state.result, null);

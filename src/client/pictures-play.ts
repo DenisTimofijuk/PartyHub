@@ -75,7 +75,9 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
 
   function render() {
     panel.hidden = !state;
-    board.toggleAttribute('data-picture-images', Boolean(state?.pictures));
+    // Phone clients only request artwork for a confirmed operative assignment.
+    const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
+    board.toggleAttribute('data-picture-images', Boolean(pictures));
     if (state && state.stage !== 'finished') document.body.dataset.pictureTurnTeam = state.activeTeam;
     else delete document.body.dataset.pictureTurnTeam;
     const map = player?.role === 'spymaster' && state ? key : undefined;
@@ -95,26 +97,24 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     tiles.forEach(({ tile, art, face, votes, action }, index) => {
       const covered = revealed.get(index + 1);
       const role = covered ?? map?.cells[index];
-      const picture = state?.pictures?.[index];
-      const artPath = picture ? `/codenames-pictures/art/${picture}.webp` : null;
+      const picture = pictures?.[index];
+      const artPath = picture ? `/codenames-pictures/art/${picture}` : null;
       if (art.getAttribute('src') !== artPath) {
         if (artPath) art.src = artPath;
         else art.removeAttribute('src');
       }
-      const showArt = Boolean(artPath && (!covered || map) && (!art.complete || art.naturalWidth));
+      const showArt = Boolean(artPath && !covered && (!art.complete || art.naturalWidth));
       art.hidden = !showArt;
       tile.toggleAttribute('data-picture-art', showArt);
-      face.hidden = showArt && !map;
+      face.hidden = showArt;
       tile.toggleAttribute('data-picture-revealed', Boolean(covered));
       tile.toggleAttribute('data-picture-selected', selected === index + 1);
       const label = numberLabel(index);
       if (role) tile.dataset.pictureCell = role;
       else delete tile.dataset.pictureCell;
       const roleLabel = role ? cellLabels[role] : undefined;
-      // Keep artwork labels compact; position numbers remain accessible to the controls.
       face.textContent = !roleLabel ? label : map
-        ? `${showArt ? '' : label + ' '}${roleLabel.symbol}${covered ? ' ✓' : ''}`
-        : roleLabel.symbol;
+        ? `${label} ${roleLabel.symbol}${covered ? ' ✓' : ''}` : roleLabel.symbol;
       const accessible = roleLabel ? `Card ${label}: ${roleLabel.name}${covered ? ', revealed' : ''}` : `Card ${label}`;
       if (roleLabel) tile.setAttribute('aria-label', accessible);
       else tile.removeAttribute('aria-label');

@@ -67,19 +67,9 @@ Select **Rules** on the room directory, shared display or any phone. The in-game
 
 With four or more connected players, the host can select **Randomize Teams & Spymasters**. The phones update immediately; players can still change their assignments before the host selects **Start Game**.
 
-For picture play, import artwork you have permission to use. The importer runs separately from PartyHub and needs Python 3.10+ and Pillow (`python3 -m pip install Pillow` in a virtual environment):
+For picture play, copy JPG/JPEG, PNG or WebP files you have permission to use directly into `local-assets/codenames-pictures/cards/`, then restart PartyHub. No import or conversion is needed. The game skips exact duplicate files and deals 20 distinct pictures on the shared display and operative phones. Spymaster phones keep the numbered private key. With fewer than 20 usable files, the room uses numbered placeholders.
 
-```sh
-python3 scripts/pictures-inventory.py import /path/to/your/pictures \
-  --source my-deck --reference "Where the pictures came from" --rights "License or permission"
-python3 scripts/pictures-inventory.py sheet
-```
-
-Open `local-pictures-review.html` to review the accepted pictures. The importer preserves source identities and checks original and normalized SHA-256 hashes. It flags similar images rather than accepting them automatically. Compare a flagged input with the listed WebP files; re-run with `--allow-near relative/path.jpg` only if you confirmed it is a distinct picture. Leave duplicates out. Optional `concept` notes may be added to the private inventory. Images are fitted into 512×512 WebP without cropping.
-
-At startup PartyHub loads `local-pictures/inventory.json` and its verified images. For Docker or TrueNAS, mount the completed `local-pictures` directory read-only at `/app/local-pictures`; restart after changes. To use a different absolute directory, set `PARTYHUB_PICTURES_DIR`. The app needs neither internet access nor Python. Games use 20 distinct pictures from the deck if available, or numbered placeholders if fewer than 20 pass validation. The default local deck and review sheet are excluded from Git and Docker build context.
-
-[C07's repository lead](https://github.com/samdemaeyer/codenames-pictures/tree/a01b650ecc03fb3b9b535659dd046fcc9d4fd167/public/images/cards) contains 280 distinct, decodable card scans. The [gist](https://gist.github.com/leocaseiro/e0ab3f8bc8287d1e5203b00782e65a1c) points to the same set, not a second deck. These match the [publisher's 280-picture component count](https://www.czechgames.com/games/codenames-pictures). No artwork redistribution permission was verified, so none of those scans are supplied with PartyHub.
+For Docker or TrueNAS, mount the card directory read-only at `/app/local-assets/codenames-pictures/cards`; alternatively set `PARTYHUB_PICTURES_DIR` to an absolute directory inside the container. Cards stay out of the Docker build context and the server never downloads them. Use artwork only within its permissions; the draft's owner-supplied scans have no verified redistribution grant.
 
 At the bottom of the modal, **Official rules** opens the original English Red/Blue PDF separately, leaving the game open. Without a local copy it opens the [original rulebook mirror](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf) from #36; the legacy publisher URL now redirects to the word game.
 

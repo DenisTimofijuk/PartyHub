@@ -9,7 +9,7 @@ import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type ClientEven
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
-const localPictures = fileURLToPath(new URL('../../../local-pictures/', import.meta.url));
+const localPictures = fileURLToPath(new URL('../../../local-assets/codenames-pictures/cards/', import.meta.url));
 const localRulebook = new URL('../../../local-rules/codenames-pictures-rules-en.pdf', import.meta.url);
 // The legacy publisher URL redirects to the word game; use the original Red/Blue edition mirror in #36.
 const originalRulebook = 'https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf';
@@ -48,13 +48,13 @@ export function createApp(
       }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
-    const picture = path?.match(/^\/codenames-pictures\/art\/(p-[a-f0-9]{24})\.webp$/);
+    const picture = path?.match(/^\/codenames-pictures\/art\/(p-[a-f0-9]{64})$/);
     if (picture) {
-      const bytes = pictures.get(picture[1]);
-      if (!bytes) return send(404, 'text/plain', 'Picture not found');
+      const asset = pictures.get(picture[1]);
+      if (!asset) return send(404, 'text/plain', 'Picture not found');
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      res.setHeader('Content-Length', bytes.length);
-      return send(200, 'image/webp', bytes);
+      res.setHeader('Content-Length', asset.bytes.length);
+      return send(200, asset.type, asset.bytes);
     }
     if (path === '/codenames-pictures/rulebook.pdf') {
       res.setHeader('Cache-Control', 'no-store');
