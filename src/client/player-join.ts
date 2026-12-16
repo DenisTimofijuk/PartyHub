@@ -1,0 +1,85 @@
+import { MAX_NICKNAME, type RoomGame } from '../shared/lobby.js';
+import { type connectRoom, readPlayerToken, savePlayerToken } from './rooms.js';
+
+export function joinForm(example: string) {
+  return `
+      <form id="join-form">
+        <label for="nickname">Nickname</label>
+        <input id="nickname" name="nickname" autocomplete="nickname" placeholder="e.g. ${example}"
+          maxlength="${MAX_NICKNAME}" required>
+        <button type="submit" disabled>Join lobby</button>
+      </form>`;
+}
+
+export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<typeof connectRoom>,
+  onJoined: (nickname: string) => void, onOffline?: () => void, onReset?: () => void) {
+  const form = document.querySelector<HTMLFormElement>('#join-form')!;
+  const input = document.querySelector<HTMLInputElement>('#nickname')!;
+  const button = form.querySelector('button')!;
+  const waiting = document.querySelector<HTMLElement>('#waiting')!;
+  const status = document.querySelector('#player-status')!;
+  let token = readPlayerToken(game, id);
+  let joined = false;
+
+  function connected(nickname: string, credential: string) {
+    token = credential;
+    savePlayerToken(game, id, credential);
+    joined = true;
+    form.hidden = true;
+    waiting.hidden = false;
+    status.textContent = 'Connected';
+    onJoined(nickname);
+  }
+
+  socket.on('connect', async () => {
+    button.disabled = true;
+    if (!token) {
+      status.textContent = 'Choose a name to get started.';
+      button.disabled = false;
+      return;
+    }
+    const connection = socket.id;
+    status.textContent = 'Restoring your spot…';
+    try {
+      const result = await socket.timeout(4000).emitWithAck('player:resume', { token });
+      if (socket.id !== connection) return;
+      if (result.ok) return connected(result.nickname, result.token);
+      token = null;
+      joined = false;
+      savePlayerToken(game, id, null);
+      form.hidden = false;
+      onReset?.();
+      waiting.hidden = true;
+      status.textContent = result.message;
+      button.disabled = false;
+    } catch {
+      if (socket.id === connection) status.textContent = 'The lobby did not respond. Refresh to retry.';
+    }
+  });
+
+  const offline = () => {
+    onOffline?.();
+    button.disabled = true;
+    status.textContent = joined ? 'Disconnected. Restoring your spot when the connection returns…'
+      : 'Not connected. Waiting for the lobby…';
+  };
+  socket.on('disconnect', offline);
+  socket.on('connect_error', offline);
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!socket.connected || button.disabled) return;
+    const connection = socket.id;
+    button.disabled = true;
+    status.textContent = 'Joining…';
+    try {
+      const result = await socket.timeout(4000).emitWithAck('player:join', { nickname: input.value });
+      if (socket.id !== connection) return;
+      if (result.ok) return connected(result.nickname, result.token);
+      status.textContent = result.message;
+    } catch {
+      if (socket.id === connection) status.textContent = 'The lobby did not respond. Try again.';
+    }
+    if (socket.id === connection) button.disabled = false;
+  });
+}

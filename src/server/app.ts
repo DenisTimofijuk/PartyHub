@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
 import { createRooms } from './rooms.js';
-import { JOIN_PATH, RACING_PATH, ROOMS_API, readRoomPath, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
@@ -24,12 +24,13 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       });
       res.end(req.method === 'HEAD' ? undefined : body);
     };
-    if (path === ROOMS_API) {
+    const game = roomGames.find(candidate => path === ROOM_GAMES[candidate].api);
+    if (game) {
       res.setHeader('Cache-Control', 'no-store');
-      if (req.method === 'GET') return send(200, 'application/json', JSON.stringify(rooms.list()));
+      if (req.method === 'GET') return send(200, 'application/json', JSON.stringify(rooms.list(game)));
       if (req.method === 'POST') {
         if (!allowedOrigin(req.headers.origin, req.headers.host)) return send(403, 'text/plain', 'Forbidden');
-        const room = rooms.create();
+        const room = rooms.create(game);
         return room ? send(201, 'application/json', JSON.stringify(room))
           : send(503, 'text/plain', 'Too many active rooms. End one before creating another.');
       }
@@ -39,7 +40,7 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       res.setHeader('Cache-Control', 'no-store');
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
     }
-    const page = path === '/' || path === RACING_PATH || path === JOIN_PATH || Boolean(path && readRoomPath(path));
+    const page = path === '/' || Boolean(readDirectoryPath(path) || (path && readRoomPath(path)));
     const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {

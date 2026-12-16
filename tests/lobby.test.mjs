@@ -16,8 +16,8 @@ async function fixture(t, origin, idleMs) {
   server.listen(0, '127.0.0.1');
   await ready;
   const url = `http://127.0.0.1:${server.address().port}`;
-  async function createRoom() {
-    const response = await fetch(url + '/api/racing-rooms', { method: 'POST' });
+  async function createRoom(api = '/api/racing-rooms') {
+    const response = await fetch(url + api, { method: 'POST' });
     assert.equal(response.status, 201);
     return response.json();
   }
@@ -330,4 +330,89 @@ test('an abandoned room expires and releases connected viewers', async t => {
   await Promise.all([expired, disconnected]);
   const rooms = await (await fetch(url + '/api/racing-rooms')).json();
   assert.ok(!rooms.some(candidate => candidate.id === room.id));
+});
+
+test('Picture rooms reuse membership and authorization without joining the Racing game', async t => {
+  const { url, io, room, createRoom, client, open } = await fixture(t, '');
+  const api = '/api/codenames-rooms';
+  const directory = async (endpoint = api) => (await fetch(url + endpoint)).json();
+  const first = await createRoom(api);
+  const second = await createRoom(api);
+  const game = 'codenames-pictures';
+  const inRoom = (target, hostToken) => ({ auth: { game, roomId: target.id, hostToken } });
+  const ack = socket => socket.timeout(1000);
+  assert.equal(new Set([first.id, second.id, room.id]).size, 3);
+  for (const path of ['/codenames-pictures', `/codenames-pictures/${first.id}`, `/codenames-pictures/${first.id}/join`]) {
+    assert.equal((await fetch(url + path)).status, 200);
+  }
+  assert.equal((await fetch(url + api, { method: 'POST', headers: { Origin: 'https://elsewhere.test' } })).status, 403);
+  assert.equal((await signal(open(inRoom(room, room.hostToken)), 'connect_error')).message, 'ROOM_CLOSED');
+  assert.equal((await signal(open({ roomId: first.id, hostToken: first.hostToken }), 'connect_error')).message, 'ROOM_CLOSED');
+
+  const raceHost = await client({ host: true });
+  const hostA = await client(inRoom(first, first.hostToken));
+  const displayA = await client(inRoom(first));
+  const hostB = await client(inRoom(second, second.hostToken));
+  const wrongHost = await client(inRoom(second, first.hostToken));
+  const phoneA = await client(inRoom(first));
+  assert.deepEqual(await watch(hostB), { count: 0, players: [] });
+  assert.deepEqual(await watch(raceHost), { count: 0, players: [] });
+
+  const raceEvents = [];
+  hostA.onAny(event => { if (event.startsWith('race:')) raceEvents.push(event); });
+  phoneA.onAny(event => { if (event.startsWith('race:')) raceEvents.push(event); });
+  const seenA = signal(hostA, 'lobby:state');
+  hostA.emit('lobby:watch');
+  assert.deepEqual(await seenA, { count: 0, players: [] });
+  assert.deepEqual(await watch(displayA), { count: 0, players: [] });
+  const onHost = signal(hostA, 'lobby:state');
+  const onPublicDisplay = signal(displayA, 'lobby:state');
+  const identity = await ack(phoneA).emitWithAck('player:join', { nickname: 'Scout' });
+  assert.equal(identity.ok, true);
+  assert.deepEqual(await onHost, { count: 1, players: ['Scout'] });
+  assert.deepEqual(await onPublicDisplay, { count: 1, players: ['Scout'] });
+  await assert.rejects(hostA.timeout(100).emitWithAck('race:laps', 3), /timed out/);
+  assert.deepEqual(raceEvents, []);
+  assert.equal((await ack(raceHost).emitWithAck('race:laps', 3)).ok, true);
+  assert.equal((await ack(displayA).emitWithAck('room:end')).ok, false);
+  assert.equal((await ack(wrongHost).emitWithAck('room:end')).ok, false);
+
+  const dropped = signal(displayA, 'lobby:state');
+  phoneA.disconnect();
+  assert.deepEqual(await dropped, { count: 0, players: [] });
+  const wrongRoom = await client(inRoom(second));
+  assert.equal((await ack(wrongRoom).emitWithAck('player:resume', { token: identity.token })).ok, false);
+  const switched = await client(inRoom(second));
+  assert.equal((await ack(switched).emitWithAck('player:join', { nickname: 'Other room' })).ok, true);
+  const fresh = await client(inRoom(first));
+  const resumed = signal(displayA, 'lobby:state');
+  assert.deepEqual(await ack(fresh).emitWithAck('player:resume', { token: identity.token }), identity);
+  assert.deepEqual(await resumed, { count: 1, players: ['Scout'] });
+  assert.deepEqual(await directory(), [{ id: first.id, players: 1 }, { id: second.id, players: 1 }]);
+  assert.deepEqual(await directory('/api/racing-rooms'), [{ id: room.id, players: 0 }]);
+
+  const closed = [hostA, displayA, fresh].map(socket => Promise.all([
+    signal(socket, 'room:closed'), signal(socket, 'disconnect'),
+  ]));
+  assert.equal((await ack(hostA).emitWithAck('room:end')).ok, true);
+  await Promise.all(closed);
+  assert.ok(!io.sockets.adapter.rooms.has(`watch:${first.id}`));
+  assert.ok(hostB.connected && switched.connected && raceHost.connected);
+  assert.deepEqual(await directory(), [{ id: second.id, players: 1 }]);
+  assert.equal((await signal(open(inRoom(first)), 'connect_error')).message, 'ROOM_CLOSED');
+});
+
+test('a Picture room expires when its host leaves even while a public display watches', async t => {
+  const { url, io, client, createRoom } = await fixture(t, '', 350);
+  const api = '/api/codenames-rooms';
+  const { id, hostToken } = await createRoom(api);
+  const auth = { game: 'codenames-pictures', roomId: id };
+  const host = await client({ auth: { ...auth, hostToken } });
+  const display = await client({ auth });
+  await watch(display);
+  const closed = Promise.all([signal(display, 'room:closed'), signal(display, 'disconnect')]);
+  host.disconnect();
+  await closed;
+  assert.ok(!io.sockets.adapter.rooms.has(`watch:${id}`));
+  assert.deepEqual(await (await fetch(url + api)).json(), []);
 });

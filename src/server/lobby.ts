@@ -2,26 +2,39 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { MAX_NICKNAME, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 
-import { attachRaceSession } from './race-session.js';
-
 const MAX_IDENTITIES = 128;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export interface SocketData { token?: string; roomId: string; host: boolean }
 
-export function createLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
-  const identities = new Map<string, { id: string; nickname: string; sockets: Set<string> }>();
+type LobbySocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
+export interface LobbyPlayer { id: string; nickname: string; sockets: Set<string> }
+
+// Optional game hooks use room membership without owning it.
+interface LobbyGame {
+  attach(socket: LobbySocket, player: () => LobbyPlayer | undefined): void;
+  watch(socket: LobbySocket): void;
+  joined(socket: LobbySocket, player: LobbyPlayer): void;
+  disconnected(socket: LobbySocket, player: LobbyPlayer): void;
+  canForgetPlayers(): boolean;
+  forgetPlayer(id: string): void;
+  dispose(): void;
+}
+
+export function createLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string,
+  setupGame?: (roster: () => LobbyPlayer[]) => LobbyGame) {
+  const identities = new Map<string, LobbyPlayer>();
   const roster = () => [...identities.values()].filter(player => player.sockets.size > 0);
-  const race = attachRaceSession(io, watchers, roster);
+  const game = setupGame?.(roster);
   const snapshot = () => {
     const players = roster().map(p => p.nickname);
     return { count: players.length, players };
   };
   const publish = () => io.to(watchers).emit('lobby:state', snapshot());
 
-  function attach(socket: Socket<ClientEvents, ServerEvents, never, SocketData>) {
-    const driver = () => socket.data.token ? identities.get(socket.data.token) : undefined;
-    race.attach(socket, driver);
+  function attach(socket: LobbySocket) {
+    const member = () => socket.data.token ? identities.get(socket.data.token) : undefined;
+    game?.attach(socket, member);
     let lastAttempt = -Infinity;
     const canAttempt = () => {
       const now = performance.now();
@@ -32,7 +45,7 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
     const subscribe = () => {
       socket.join(watchers);
       socket.emit('lobby:state', snapshot());
-      race.watch(socket);
+      game?.watch(socket);
     };
     socket.once('lobby:watch', subscribe);
 
@@ -42,7 +55,7 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
       player.sockets.add(socket.id);
       socket.data.token = token;
       if (wasOffline) publish();
-      race.joined(socket, player);
+      game?.joined(socket, player);
       return { ok: true as const, nickname: player.nickname, token };
     };
 
@@ -59,9 +72,9 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
         const old = [...identities].find(([, player]) => player.sockets.size === 0);
         // Keep reconnect tokens when practical, but never let historic guests fill a room forever.
         // Do not reclaim an identity during a round in which that driver might still resume.
-        if (!old || !race.canForgetPlayers()) return reply({ ok: false, message: 'This room is full.' });
+        if (!old || (game && !game.canForgetPlayers())) return reply({ ok: false, message: 'This room is full.' });
         identities.delete(old[0]);
-        race.forgetPlayer(old[1].id);
+        game?.forgetPlayer(old[1].id);
       }
       const token = randomBytes(32).toString('base64url');
       identities.set(token, { id: randomUUID(), nickname, sockets: new Set() });
@@ -80,11 +93,11 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
     });
 
     socket.on('disconnect', () => {
-      const player = driver();
+      const player = member();
       if (!player) return;
       player.sockets.delete(socket.id);
       if (player.sockets.size === 0) publish();
-      race.disconnected(socket, player);
+      game?.disconnected(socket, player);
     });
   }
 
@@ -92,7 +105,7 @@ export function createLobby(io: Server<ClientEvents, ServerEvents, never, Socket
     attach,
     count: () => roster().length,
     dispose() {
-      race.dispose();
+      game?.dispose();
       identities.clear();
     },
   };
