@@ -9,11 +9,14 @@ const key = (startingTeam = 'red') => ({
 });
 const a = { id: 'a', nickname: 'Ada' };
 const b = { id: 'b', nickname: 'Bo' };
-const clue = (round, count = 2) => round.submitClue({ word: 'Ocean', count, turn: round.snapshot(0).turn });
+const clue = (round, count = 2) => {
+  const { turn, roundId } = round.snapshot(0);
+  return round.submitClue({ word: 'Ocean', count, roundId, turn });
+};
 
 function select(round, voter, card, now) {
-  const { step, votes } = round.snapshot(now);
-  return round.select(voter.id, { step, choice: card, revision: votes.find(v => v.id === voter.id).revision }, now);
+  const { step, votes, roundId } = round.snapshot(now);
+  return round.select(voter.id, { step, roundId, choice: card, revision: votes.find(v => v.id === voter.id).revision }, now);
 }
 
 function commitOne(round, card) {
@@ -25,15 +28,15 @@ function commitOne(round, card) {
 }
 
 test('consensus is unanimous, cancellable, identity-based and versioned for each guess', () => {
-  const round = new PicturesRound(key());
+  const round = new PicturesRound(key(), 1);
   round.setOperatives([a, b]);
   assert.match(select(round, a, 1, 0), /no longer current/);
   for (const [word, count] of [['two words', 1], ['12', 1], ['Ocean', 0], ['Ocean', 9], ['Ocean', 1.5], [null, 1]]) {
-    assert.match(round.submitClue({ word, count, turn: 1 }), /one word/);
+    assert.match(round.submitClue({ roundId: 1, word, count, turn: 1 }), /one word/);
   }
   assert.equal(clue(round), undefined);
   assert.match(clue(round), /not waiting/);
-  const old = { choice: 1, step: round.snapshot(0).step, revision: 0 };
+  const old = { roundId: 1, choice: 1, step: round.snapshot(0).step, revision: 0 };
   assert.equal(round.select(a.id, old, 0), undefined);
   assert.match(round.select(a.id, old, 10), /no longer current/);
   assert.equal(select(round, b, 2, 50), undefined);
@@ -71,7 +74,7 @@ test('consensus is unanimous, cancellable, identity-based and versioned for each
 });
 
 test('standard clue allowance, neutral, opponent and assassin rule transitions', () => {
-  const round = new PicturesRound(key());
+  const round = new PicturesRound(key(), 1);
   assert.equal(round.snapshot(0).activeTeam, 'red');
   assert.deepEqual(round.snapshot(0).remainingAgents, { red: 8, blue: 7 });
   assert.equal(clue(round, 1), undefined);
@@ -80,7 +83,7 @@ test('standard clue allowance, neutral, opponent and assassin rule transitions',
   assert.equal(state.activeTeam, 'blue');
   assert.equal(state.stage, 'clue');
   assert.equal(state.clue, null);
-  assert.match(round.submitClue({ word: 'Bridge', count: 2, turn: 1 }), /not waiting/);
+  assert.match(round.submitClue({ roundId: 1, word: 'Bridge', count: 2, turn: 1 }), /not waiting/);
   assert.equal(clue(round), undefined);
   state = commitOne(round, 16);
   assert.deepEqual(state.revealed.at(-1), { card: 16, role: 'neutral' });
@@ -94,25 +97,25 @@ test('standard clue allowance, neutral, opponent and assassin rule transitions',
   assert.equal(clue(round), undefined);
   state = commitOne(round, 20);
   assert.equal(state.stage, 'finished');
-  assert.equal(state.winner, 'red');
+  assert.deepEqual(state.result, { winner: 'red', reason: 'assassin' });
   assert.deepEqual(state.remainingAgents, { red: 6, blue: 6 });
   assert.equal(state.guessesLeft, 0);
   assert.equal(state.canEndTurn, false);
   assert.match(clue(round), /not waiting/);
-  assert.match(round.select(a.id, { choice: 'end-turn', step: state.step, revision: 0 }, 4000), /no longer current/);
+  assert.match(round.select(a.id, { roundId: 1, choice: 'end-turn', step: state.step, revision: 0 }, 4000), /no longer current/);
   assert.equal(round.setOperatives([b]), false);
   assert.deepEqual(round.snapshot(4000), state);
   assert.equal(round.commitDue(10000), false);
 });
 
 test('either team wins on its last agent before another guess or turn switch', () => {
-  const own = new PicturesRound(key());
+  const own = new PicturesRound(key(), 1);
   assert.equal(clue(own, 8), undefined);
   for (let card = 1; card <= 8; card++) commitOne(own, card);
-  assert.equal(own.snapshot(3000).winner, 'red');
+  assert.deepEqual(own.snapshot(3000).result, { winner: 'red', reason: 'agents' });
   assert.equal(own.snapshot(3000).turn, 1);
 
-  const opponent = new PicturesRound(key('blue'));
+  const opponent = new PicturesRound(key('blue'), 1);
   assert.equal(opponent.snapshot(0).activeTeam, 'blue');
   assert.equal(clue(opponent, 7), undefined);
   for (let card = 1; card <= 7; card++) commitOne(opponent, card);
@@ -121,13 +124,13 @@ test('either team wins on its last agent before another guess or turn switch', (
   const state = commitOne(opponent, 8);
   assert.equal(state.activeTeam, 'red');
   assert.equal(state.turn, 2);
-  assert.equal(state.winner, 'blue');
+  assert.deepEqual(state.result, { winner: 'blue', reason: 'agents' });
   assert.deepEqual(state.remainingAgents, { red: 7, blue: 0 });
   assert.equal(state.stage, 'finished');
 });
 
 test('voluntary end-turn requires a committed guess and uses the same cancellable consensus', () => {
-  const round = new PicturesRound(key());
+  const round = new PicturesRound(key(), 1);
   const end = 'end-turn';
   round.setOperatives([a, b]);
   assert.match(select(round, a, end, 0), /no longer current/);
@@ -170,6 +173,6 @@ test('voluntary end-turn requires a committed guess and uses the same cancellabl
   assert.deepEqual(next.votes, []);
   round.setOperatives([b]);
   assert.equal(clue(round), undefined);
-  assert.match(round.select(b.id, { choice: end, step: stale.step, revision: 1 }, 9502), /no longer current/);
+  assert.match(round.select(b.id, { roundId: 1, choice: end, step: stale.step, revision: 1 }, 9502), /no longer current/);
   assert.match(select(round, b, end, 9502), /at least one guess/);
 });

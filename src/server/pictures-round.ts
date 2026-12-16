@@ -1,6 +1,6 @@
 import {
   PICTURE_CARD_COUNT, type PictureChoice, type PictureClue, type PictureClueIntent, type PictureKey, type PicturePlay,
-  type PictureReveal, type PictureSelectIntent, type PictureTeam, type PictureVote,
+  type PictureResult, type PictureReveal, type PictureSelectIntent, type PictureTeam, type PictureVote,
 } from '../shared/codenames-pictures.js';
 
 const CONSENSUS_MS = 3000;
@@ -14,14 +14,14 @@ export class PicturesRound {
   private team: PictureTeam;
   private clue: PictureClue | null = null;
   private guessesLeft = 0;
-  private winner: PictureTeam | null = null;
+  private result: PictureResult | null = null;
   private votes = new Map<string, PictureVote>();
   private pending: { choice: PictureChoice; deadline: number; step: number } | null = null;
   private revealed: PictureReveal[] = [];
 
   private remainingAgents: Record<PictureTeam, number>;
 
-  constructor(private readonly key: PictureKey) {
+  constructor(private readonly key: PictureKey, private readonly roundId: number) {
     this.team = key.startingTeam;
     this.remainingAgents = {
       red: key.cells.filter(cell => cell === 'red').length,
@@ -29,11 +29,12 @@ export class PicturesRound {
     };
   }
 
+  get finished() { return this.result !== null; }
   get activeTeam() { return this.team; }
   get deadline() { return this.pending?.deadline ?? null; }
 
   private get canEndTurn() {
-    return !this.winner && this.clue !== null && this.guessesLeft < this.clue.count + 1;
+    return !this.finished && this.clue !== null && this.guessesLeft < this.clue.count + 1;
   }
 
   private clearSelections() {
@@ -46,14 +47,14 @@ export class PicturesRound {
   }
 
   setOperatives(voters: Voter[]) {
-    if (this.winner || (voters.length === this.votes.size && voters.every(voter => this.votes.has(voter.id)))) return false;
+    if (this.finished || (voters.length === this.votes.size && voters.every(voter => this.votes.has(voter.id)))) return false;
     this.votes = new Map(voters.map(voter => [voter.id, { ...voter, choice: null, revision: 0 }]));
     this.clearSelections();
     return true;
   }
 
   submitClue(intent: PictureClueIntent): string | undefined {
-    if (this.winner || this.clue || intent?.turn !== this.turn) return 'This turn is not waiting for that clue.';
+    if (this.finished || this.clue || intent?.roundId !== this.roundId || intent.turn !== this.turn) return 'This turn is not waiting for that clue.';
     const word = typeof intent.word === 'string' && intent.word.length <= 40 ? intent.word.trim() : '';
     if (!/^[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*$/u.test(word)
       || !Number.isInteger(intent.count) || intent.count < 1 || intent.count > 8) {
@@ -86,7 +87,8 @@ export class PicturesRound {
 
   select(id: string, intent: PictureSelectIntent, now: number): string | undefined {
     const vote = this.votes.get(id);
-    if (!this.clue || this.winner || !vote || intent?.step !== this.step || intent.revision !== vote.revision) {
+    if (!this.clue || this.finished || !vote || intent?.roundId !== this.roundId
+      || intent.step !== this.step || intent.revision !== vote.revision) {
       return 'That selection is no longer current.';
     }
     const { choice } = intent;
@@ -104,7 +106,7 @@ export class PicturesRound {
     if (!pending || now < pending.deadline) return false;
     this.pending = null;
     const { choice } = pending;
-    if (this.winner || !this.clue || pending.step !== this.step || this.agreedChoice() !== choice
+    if (this.finished || !this.clue || pending.step !== this.step || this.agreedChoice() !== choice
       || !this.validChoice(choice)) return false;
 
     if (choice === 'end-turn') {
@@ -115,10 +117,12 @@ export class PicturesRound {
     const role = this.key.cells[choice - 1];
     this.revealed.push({ card: choice, role });
     this.guessesLeft--;
-    if (role === 'assassin') this.winner = otherTeam(this.team);
-    else if ((role === 'red' || role === 'blue') && --this.remainingAgents[role] === 0) this.winner = role;
+    if (role === 'assassin') this.result = { winner: otherTeam(this.team), reason: 'assassin' };
+    else if ((role === 'red' || role === 'blue') && --this.remainingAgents[role] === 0) {
+      this.result = { winner: role, reason: 'agents' };
+    }
 
-    if (this.winner) {
+    if (this.finished) {
       this.guessesLeft = 0;
       this.clearSelections();
       this.votes.clear();
@@ -132,9 +136,9 @@ export class PicturesRound {
 
   snapshot(now: number): PicturePlay {
     return {
-      turn: this.turn, step: this.step, activeTeam: this.team,
-      stage: this.winner ? 'finished' : this.clue ? 'guess' : 'clue',
-      clue: this.clue, guessesLeft: this.guessesLeft, winner: this.winner,
+      roundId: this.roundId, turn: this.turn, step: this.step, activeTeam: this.team,
+      stage: this.finished ? 'finished' : this.clue ? 'guess' : 'clue',
+      clue: this.clue, guessesLeft: this.guessesLeft, result: this.result,
       canEndTurn: this.canEndTurn, remainingAgents: { ...this.remainingAgents },
       votes: [...this.votes.values()].map(vote => ({ ...vote })),
       countdown: this.pending ? { choice: this.pending.choice, seconds: Math.max(1, Math.ceil((this.pending.deadline - now) / 1000)) } : null,

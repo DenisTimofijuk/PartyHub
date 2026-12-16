@@ -10,6 +10,8 @@ type Member = { player: LobbyPlayer; team: PictureTeam };
 
 export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
   let phase: PicturePhase = 'setup';
+  // Distinguish stale intents even when the new round has matching turn/step numbers.
+  let roundId = 1;
   let key: PictureKey | undefined;
   let round: PicturesRound | undefined;
   let clock: ReturnType<typeof setTimeout> | undefined;
@@ -21,7 +23,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
   const fail = (message: string): PictureReply => ({ ok: false, message });
 
   function snapshot(): PictureSetup {
-    const setup: PictureSetup = { phase, red: { players: [], ready: false }, blue: { players: [], ready: false } };
+    const setup: PictureSetup = { phase, roundId, red: { players: [], ready: false }, blue: { players: [], ready: false } };
     for (const member of members.values()) {
       const connected = member.player.sockets.size > 0;
       const assigned = role(member);
@@ -55,6 +57,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     clearTimeout(clock);
     clock = undefined;
     if (!round) return;
+    const current = round;
     const now = performance.now();
     io.to(watchers).emit('pictures:play', round.snapshot(now));
     const deadline = round.deadline;
@@ -62,11 +65,18 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     const remaining = deadline - now;
     const next = remaining <= 0 ? 1 : remaining - (Math.ceil(remaining / 1000) - 1) * 1000;
     clock = setTimeout(() => {
-      if (!round) return;
+      if (round !== current) return;
       syncOperatives(); // Revalidate the electorate against current room membership.
-      if (round.commitDue(performance.now())) syncOperatives(); // The active team may have changed.
+      if (current.commitDue(performance.now())) syncOperatives(); // The active team may have changed.
       publishPlay();
     }, Math.max(1, Math.ceil(next))).unref();
+  }
+
+  function clearRound() {
+    clearTimeout(clock);
+    clock = undefined;
+    round = undefined;
+    key = undefined;
   }
 
   // Never send the key through the public watchers room or include it in a snapshot/ack.
@@ -119,21 +129,34 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         const player = currentPlayer();
         return player && members.get(player.id);
       }
-      socket.on('pictures:start', reply => {
+      const isHostDisplay = () => socket.data.host && socket.rooms.has(watchers) && !currentPlayer();
+      socket.on('pictures:start', (requestedRound, reply) => {
         if (typeof reply !== 'function') return;
-        if (!socket.data.host || !socket.rooms.has(watchers) || currentPlayer()) {
+        if (!isHostDisplay()) {
           return reply(fail('Only the host display can start the game.'));
         }
+        if (requestedRound !== roundId) return reply(fail('That lobby is no longer current.'));
         if (phase !== 'setup') return reply(fail('The game has already started.'));
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         if (!picturesReady(snapshot())) return reply(fail('Both teams must be ready before starting.'));
         key = generatePictureKey();
-        round = new PicturesRound(key);
+        round = new PicturesRound(key, roundId);
         phase = 'playing';
         publish();
         sendStartingKeys();
         syncOperatives();
         publishPlay();
+        reply({ ok: true });
+      });
+      socket.on('pictures:lobby', (requestedRound, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!isHostDisplay()) return reply(fail('Only the host display can return to the lobby.'));
+        if (requestedRound !== roundId || !round?.finished) return reply(fail('This game has not finished.'));
+        if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
+        clearRound();
+        roundId++;
+        phase = 'setup';
+        publish();
         reply({ ok: true });
       });
       socket.on('pictures:clue', (intent, reply) => {
@@ -160,10 +183,12 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         publishPlay();
         reply({ ok: true });
       });
-      socket.on('pictures:team', (team, reply) => {
+      socket.on('pictures:team', (intent, reply) => {
         if (typeof reply !== 'function') return;
         if (phase !== 'setup') return reply(fail('Teams and roles are locked.'));
+        if (intent?.roundId !== roundId) return reply(fail('That lobby is no longer current.'));
         const member = currentMember();
+        const { team } = intent;
         if (!member || !isPictureTeam(team)) return reply(fail('Join the lobby and choose Red or Blue.'));
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         if (team !== member.team) {
@@ -173,10 +198,12 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         }
         reply({ ok: true });
       });
-      socket.on('pictures:spymaster', (claim, reply) => {
+      socket.on('pictures:spymaster', (intent, reply) => {
         if (typeof reply !== 'function') return;
         if (phase !== 'setup') return reply(fail('Teams and roles are locked.'));
+        if (intent?.roundId !== roundId) return reply(fail('That lobby is no longer current.'));
         const member = currentMember();
+        const { claim } = intent;
         if (socket.data.host || !member || typeof claim !== 'boolean') {
           return reply(fail('Join a team from a player device to change your role.'));
         }
@@ -215,9 +242,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
       members.delete(id);
     },
     dispose() {
-      clearTimeout(clock);
-      round = undefined;
-      key = undefined;
+      clearRound();
       members.clear();
       spymaster.red = spymaster.blue = undefined;
     },

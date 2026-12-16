@@ -233,6 +233,10 @@ body:has(.picture-rules-dialog[open]) { overflow: hidden; }
 .picture-rules-content h3 { margin: 0 0 .25rem; font-size: 1rem; color: var(--accent); }
 .picture-rules-content p, .picture-rules-content ul { margin: 0 0 .85rem; line-height: 1.5; }
 .picture-rules-content ul { padding-inline-start: 1.25rem; }
+.picture-result { border-inline-start: .25rem solid var(--accent); padding-inline-start: .7rem; margin-bottom: .75rem; }
+.picture-result h2 { margin: 0 0 .25rem; }
+.picture-result p { margin: 0; }
+.picture-return { margin-top: .35rem; }
 .picture-agents { display: flex; flex-wrap: wrap; gap: .2rem .75rem; }
 .picture-agents [data-agents-red] { color: var(--team-red); }
 .picture-agents [data-agents-blue] { color: var(--team-blue); }
