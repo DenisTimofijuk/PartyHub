@@ -1,13 +1,15 @@
 import type { Server, Socket } from 'socket.io';
-import { isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
+import { isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
 import type { ClientEvents, JoinRequest, ServerEvents } from '../shared/lobby.js';
 import type { LobbyPlayer, SocketData } from './lobby.js';
+import { generatePictureKey } from './pictures-key.js';
 
 type SetupSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Member = { player: LobbyPlayer; team: PictureTeam };
 
 export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
   let phase: PicturePhase = 'setup';
+  let key: PictureKey | undefined;
   const members = new Map<string, Member>();
   const spymaster: Record<PictureTeam, string | undefined> = { red: undefined, blue: undefined };
 
@@ -34,6 +36,25 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
 
   function publish() {
     io.to(watchers).emit('pictures:setup', snapshot());
+  }
+
+  // Never send the key through the public watchers room or include it in a snapshot/ack.
+  function sendKey(socket: SetupSocket, member: Member) {
+    if (phase === 'playing' && key && !socket.data.host
+      && member.player.sockets.has(socket.id) && role(member) === 'spymaster') {
+      socket.emit('pictures:key', key);
+    }
+  }
+
+  function sendStartingKeys() {
+    for (const id of Object.values(spymaster)) {
+      const member = id ? members.get(id) : undefined;
+      if (!member) continue;
+      for (const socketId of member.player.sockets) {
+        const recipient = io.sockets.sockets.get(socketId);
+        if (recipient) sendKey(recipient, member);
+      }
+    }
   }
 
   function release(member: Member) {
@@ -75,8 +96,10 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         if (phase !== 'setup') return reply(fail('The game has already started.'));
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         if (!picturesReady(snapshot())) return reply(fail('Both teams must be ready before starting.'));
+        key = generatePictureKey();
         phase = 'playing';
         publish();
+        sendStartingKeys();
         reply({ ok: true });
       });
       socket.on('pictures:team', (team, reply) => {
@@ -96,7 +119,9 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         if (typeof reply !== 'function') return;
         if (phase !== 'setup') return reply(fail('Teams and roles are locked.'));
         const member = currentMember();
-        if (!member || typeof claim !== 'boolean') return reply(fail('Join a team to change your role.'));
+        if (socket.data.host || !member || typeof claim !== 'boolean') {
+          return reply(fail('Join a team from a player device to change your role.'));
+        }
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         const isSpymaster = role(member) === 'spymaster';
         if (claim !== isSpymaster) {
@@ -116,6 +141,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     joined(socket: SetupSocket, player: LobbyPlayer, wasOffline: boolean) {
       const member = members.get(player.id)!;
       socket.emit('pictures:assignment', assignment(member));
+      sendKey(socket, member);
       if (wasOffline) publish();
     },
     disconnected(_socket: SetupSocket, player: LobbyPlayer) {
@@ -128,6 +154,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
       members.delete(id);
     },
     dispose() {
+      key = undefined;
       members.clear();
       spymaster.red = spymaster.blue = undefined;
     },

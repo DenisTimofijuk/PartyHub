@@ -633,3 +633,141 @@ test('only the ready room host can start Codenames once, locking existing assign
   await closed;
   assert.ok(otherHost.connected && otherPhone.connected && raceHost.connected);
 });
+
+test('Codenames sends one stable room key only to authenticated spymaster sockets', async t => {
+  const { client, createRoom, open: openSocket } = await fixture(t, '');
+  const api = '/api/codenames-rooms';
+  const room = await createRoom(api);
+  const other = await createRoom(api);
+  const auth = (target, hostToken) => ({ auth: { game: 'codenames-pictures', roomId: target.id, hostToken } });
+  const open = (target, hostToken) => client(auth(target, hostToken));
+  const ack = socket => socket.timeout(1000);
+  const start = socket => ack(socket).emitWithAck('pictures:start');
+  function watchPictures(socket) {
+    const next = signal(socket, 'pictures:setup');
+    socket.emit('lobby:watch');
+    return next;
+  }
+  async function join(socket, nickname, team) {
+    const result = await ack(socket).emitWithAck('player:join', { nickname, team });
+    assert.deepEqual(result, { ok: true, nickname, token: result.token });
+    assert.match(result.token, /^[A-Za-z0-9_-]{43}$/);
+    return result.token;
+  }
+  const packets = new Map();
+  function observe(socket) {
+    const events = [];
+    socket.onAny((event, ...payload) => events.push([event, payload]));
+    packets.set(socket, events);
+    return socket;
+  }
+  async function flush(socket) {
+    // The rejection is a round trip on this same socket, ordering earlier events.
+    const result = await ack(socket).emitWithAck('pictures:team', 'blue');
+    assert.deepEqual(result, { ok: false, message: 'Teams and roles are locked.' });
+  }
+
+  const host = observe(await open(room, room.hostToken));
+  const tv = observe(await open(room));
+  const redOp = observe(await open(room));
+  const blueOp = observe(await open(room));
+  const otherDisplay = observe(await open(other, other.hostToken));
+  const otherPhone = observe(await open(other));
+  const redSpy = observe(await open(room));
+  const blueSpy = observe(await open(room));
+  await Promise.all([...packets.keys()].map(watchPictures));
+
+  const redToken = await join(redSpy, 'Scout', 'red');
+  const blueToken = await join(blueSpy, 'Sky', 'blue');
+  const operativeToken = await join(redOp, 'Ruby', 'red');
+  await join(blueOp, 'Ocean', 'blue');
+  await join(otherPhone, 'Scout', 'red');
+  assert.deepEqual(await ack(otherPhone).emitWithAck('pictures:spymaster', true), { ok: true });
+  assert.equal((await start(host)).ok, false);
+  assert.deepEqual(await ack(redSpy).emitWithAck('pictures:spymaster', true), { ok: true });
+  assert.deepEqual(await ack(blueSpy).emitWithAck('pictures:spymaster', true), { ok: true });
+  for (const spy of [redSpy, blueSpy]) assert.equal(packets.get(spy).some(([event]) => event === 'pictures:key'), false);
+
+  const incomingRed = signal(redSpy, 'pictures:key');
+  const incomingBlue = signal(blueSpy, 'pictures:key');
+  assert.deepEqual(await start(host), { ok: true });
+  const key = await incomingRed;
+  assert.deepEqual(await incomingBlue, key);
+  assert.deepEqual(Object.keys(key).sort(), ['cells', 'startingTeam']);
+  assert.ok(['red', 'blue'].includes(key.startingTeam));
+  assert.equal(key.cells.length, 20);
+  assert.match((await start(host)).message, /already started/);
+  await flush(redSpy);
+  await flush(blueSpy);
+  assert.equal(packets.get(redSpy).filter(([event]) => event === 'pictures:key').length, 1);
+  assert.equal(packets.get(blueSpy).filter(([event]) => event === 'pictures:key').length, 1);
+
+  const lateTV = observe(await open(room));
+  assert.equal((await watchPictures(lateTV)).phase, 'playing');
+  const resumedRed = observe(await open(room));
+  const resumedBlue = observe(await open(room));
+  const resumedOp = observe(await open(room));
+  redSpy.disconnect();
+  blueSpy.disconnect();
+  redOp.disconnect();
+  async function resume(socket, token, nickname) {
+    assert.deepEqual(await ack(socket).emitWithAck('player:resume', { token }), { ok: true, token, nickname });
+  }
+  const redAgain = signal(resumedRed, 'pictures:key');
+  const blueAgain = signal(resumedBlue, 'pictures:key');
+  await resume(resumedRed, redToken, 'Scout');
+  await resume(resumedBlue, blueToken, 'Sky');
+  await resume(resumedOp, operativeToken, 'Ruby');
+  assert.deepEqual(await redAgain, key);
+  assert.deepEqual(await blueAgain, key);
+  // A socket already authenticated as an operative cannot switch identities by resuming again.
+  assert.deepEqual(await ack(resumedOp).emitWithAck('player:resume', { token: redToken }),
+    { ok: true, token: operativeToken, nickname: 'Ruby' });
+  const anotherHost = observe(await open(room, room.hostToken));
+  await resume(anotherHost, redToken, 'Scout'); // The display socket must not be sent the key.
+  assert.equal((await ack(otherDisplay).emitWithAck('player:resume', { token: redToken })).ok, false);
+  assert.equal((await start(otherDisplay)).ok, false);
+
+  const callers = [host, tv, lateTV, anotherHost, blueOp, resumedOp];
+  await Promise.all(callers.map(flush));
+  const closed = signal(lateTV, 'room:closed');
+  assert.deepEqual(await ack(host).emitWithAck('room:end'), { ok: true });
+  await closed;
+  assert.equal((await signal(openSocket(auth(room)), 'connect_error')).message, 'ROOM_CLOSED');
+  assert.equal(otherDisplay.connected && otherPhone.connected, true);
+  await ack(otherPhone).emitWithAck('pictures:team', 'red');
+
+  for (const socket of [...callers, redOp, otherDisplay, otherPhone]) {
+    const events = packets.get(socket);
+    assert.ok(events.length > 0);
+    for (const [event, [payload]] of events) {
+      switch (event) {
+        case 'lobby:state':
+          assert.deepEqual(Object.keys(payload).sort(), ['count', 'players']);
+          assert.ok(payload.players.every(name => typeof name === 'string'));
+          break;
+        case 'pictures:setup':
+          assert.deepEqual(Object.keys(payload).sort(), ['blue', 'phase', 'red']);
+          for (const team of [payload.blue, payload.red]) {
+            assert.deepEqual(Object.keys(team).sort(), ['players', 'ready']);
+            for (const player of team.players) {
+              assert.deepEqual(Object.keys(player).sort(), ['connected', 'nickname', 'role']);
+              assert.ok(['operative', 'spymaster'].includes(player.role));
+            }
+          }
+          break;
+        case 'pictures:assignment':
+          assert.deepEqual(Object.keys(payload).sort(), ['role', 'team']);
+          break;
+        case 'room:role':
+          assert.equal(typeof payload, 'boolean');
+          break;
+        case 'room:closed':
+          assert.equal(payload, undefined);
+          break;
+        default:
+          assert.fail(`Unexpected event on non-spymaster socket: ${event}`);
+      }
+    }
+  }
+});

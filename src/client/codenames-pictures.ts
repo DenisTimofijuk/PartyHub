@@ -1,6 +1,7 @@
-import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
+import { isPictureTeam, PICTURE_CARD_COUNT, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
 import { ROOM_GAMES } from '../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from './player-join.js';
+import { keyPanel, mountPictureKey } from './pictures-key.js';
 import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
 import { connectRoom, mountEndRoom, showJoinLink } from './rooms.js';
 
@@ -9,7 +10,7 @@ const { name, path } = ROOM_GAMES[game];
 
 // C01 is a fixed, public board: both views render the same numbered placeholders.
 const board = `<ol class="pictures-board" aria-label="Picture board">
-  ${Array.from({ length: 20 }, (_, i) => `<li>${String(i + 1).padStart(2, '0')}</li>`).join('')}
+  ${Array.from({ length: PICTURE_CARD_COUNT }, (_, i) => `<li>${String(i + 1).padStart(2, '0')}</li>`).join('')}
 </ol>`;
 
 export function showPicturesLobby(app: HTMLElement, id: string) {
@@ -81,6 +82,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
           <button type="button" class="room-button" id="picture-spymaster" disabled>Become spymaster</button>
         </div>
         <p id="picture-feedback" class="muted" role="status"></p>
+        ${keyPanel}
         ${board}
       </div>
     </section>`;
@@ -94,6 +96,8 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   const feedback = app.querySelector<HTMLElement>('#picture-feedback')!;
   const playerStatus = app.querySelector<HTMLElement>('#player-status')!;
   const assignment = app.querySelector('#picture-assignment')!;
+  const renderKey = mountPictureKey(app);
+  let privateKey: PictureKey | undefined;
   let me: PictureAssignment | undefined;
   let setup: PictureSetup | undefined;
   let online = false;
@@ -111,6 +115,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     const disabled = playing || !online || pending || !me || !setup;
     const spy = me && setup?.[me.team].players.find(player => player.role === 'spymaster');
     const isSpy = me?.role === 'spymaster';
+    renderKey(online && playing && isSpy ? privateKey : undefined);
     assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Spymaster' : 'Operative'}` : '';
     for (const button of teamButtons) button.disabled = disabled || button.dataset.pictureTeam === me?.team;
     spymaster.disabled = disabled || Boolean(!isSpy && spy?.connected);
@@ -145,7 +150,22 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     const claim = me?.role !== 'spymaster';
     void act(() => socket.timeout(4000).emitWithAck('pictures:spymaster', claim));
   });
-  socket.on('pictures:assignment', next => { me = next; render(); });
+  socket.on('pictures:assignment', next => {
+    me = next;
+    if (me.role !== 'spymaster') privateKey = undefined;
+    render();
+  });
+  socket.on('pictures:key', key => {
+    if (me?.role !== 'spymaster') return;
+    privateKey = key;
+    render();
+  });
+  function clearKey() {
+    privateKey = undefined;
+    renderKey();
+  }
+  socket.on('room:closed', clearKey);
+  window.addEventListener('pagehide', clearKey);
   // Keep the live seat status for the phone controls without rendering the TV roster.
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('pictures:setup', next => { setup = next; render(); });
@@ -156,6 +176,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   }, () => {
     online = pending = false;
     me = setup = undefined;
+    clearKey();
     feedback.textContent = '';
     render();
   }, undefined, nickname => ({ nickname, team: isPictureTeam(joinTeam.value) ? joinTeam.value : undefined }));

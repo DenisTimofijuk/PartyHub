@@ -1,4 +1,4 @@
-import type { PictureAssignment, PictureReply, PictureSetup, PictureTeam } from './codenames-pictures.js';
+import type { PictureAssignment, PictureKey, PictureReply, PictureSetup, PictureTeam } from './codenames-pictures.js';
 import type { DriveInput, DriverState, RaceReply, RaceSnapshot } from './racing.js';
 
 export const ROOM_GAMES = {
@@ -42,6 +42,7 @@ export interface ServerEvents {
   'room:closed': () => void;
   'race:state': (snapshot: RaceSnapshot) => void;
   'race:driver': (state: DriverState) => void;
+  'pictures:key': (key: PictureKey) => void;
   'pictures:setup': (setup: PictureSetup) => void;
   'pictures:assignment': (assignment: PictureAssignment) => void;
   'lobby:state': (snapshot: LobbySnapshot) => void;
