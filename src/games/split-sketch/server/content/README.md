@@ -1,6 +1,6 @@
 # Split Sketch target artwork
 
-The pilot is **Horse and Elephant only**. See [the design and mandatory style in #60](https://github.com/DenisTimofijuk/PartyHub/issues/60). Once accepted, use these two illustrations as visual references before admitting any new target.
+The first pack contains **19 animals**. Use **Horse and Elephant** as the canonical visual references. See [the design and mandatory style in #60](https://github.com/DenisTimofijuk/PartyHub/issues/60). Favor similar side profiles within animal families so removing key parts leaves plausible alternatives.
 
 ## Mandatory style
 
@@ -14,9 +14,9 @@ Pair `<target-id>.svg` with `<target-id>.json`. Use the pilot's `viewBox="0 0 32
 
 Metadata holds `id`, `name`, `category`, lowercase `acceptedAnswers`, and the ordered parts. Each part holds its `id`, recognition `weight` (1–10), a short drawing `instruction`, padded `bounds` as `[x, y, width, height]` and `anchors` as `[x, y]` join points in the same SVG coordinates. Anchors mark where a replacement meets a neighbor; they're not tracing points along its shape. Make the bounds large enough for a rough finger drawing without distorting its placement.
 
-Weight the clues to identity, not the area. Keep features that give away the answer together if they would otherwise leak, like the elephant's head, trunk and ear. Preview removal of the highest-weight part and then the highest two. In this pilot the head group goes first, then the torso. Body proportions and feet can still hint at the answer after one removal; weights are a starting point, not measured difficulty.
+Weight the clues to identity, not the area. Keep features that give away the answer together if they would otherwise leak, like the elephant's head, trunk and ear. Preview removal of the highest-weight part and then the highest two. In the pilot references the head group goes first, then the torso. A hump, fleece or brush tail can matter more than a generic outline; compare the masked version to related animals. Body proportions and feet can still hint at the answer after one removal; weights are a starting point, not measured difficulty.
 
-Keep full art and metadata here, on the server side. Do not import them into the product client, place them in a public static directory, or reveal the target via an identifying asset URL. The preview below deliberately shows the entire data set and must stay local to development.
+The server and preview discover pairs in this folder automatically. Keep full art and metadata here, on the server side. Do not import them into the product client, place them in a public static directory, or reveal the target via an identifying asset URL. The preview below deliberately shows the entire data set and must stay local to development.
 
 ## Preview locally
 

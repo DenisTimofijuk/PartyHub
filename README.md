@@ -66,7 +66,7 @@ Host Split Sketch on the shared screen, have 2–8 players join by QR, and choos
 
 The host advances after each result. A game has one round per player present at the start; late arrivals wait for the next round, and disconnected players are skipped when choosing the next guesser. The host can cancel and restart an unfinished round without losing points or a turn, or end the game without closing the room. After the final score, return to the lobby and play again without rejoining. Refreshing a phone restores its role, time, submission status, and the latest draft that reached the server.
 
-The game picks randomly between Horse and Elephant; repeats are possible. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the two modular illustrations.
+Split Sketch starts with 19 animals. The game randomly picks from compatible animals not yet revealed in the current game. If those run out, it can reuse an animal, avoiding the last one when possible. A new game starts with the full pool. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the illustrations.
 
 ## Publish to Docker Hub and install on TrueNAS
 

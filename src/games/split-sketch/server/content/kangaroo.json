@@ -1,0 +1,15 @@
+{
+  "id": "kangaroo",
+  "name": "Kangaroo",
+  "category": "animals",
+  "acceptedAnswers": ["kangaroo"],
+  "parts": [
+    {"id": "far-arm", "weight": 3, "instruction": "Draw a small bent arm reaching down.", "bounds": [102, 131, 40, 43], "anchors": [[125, 139],[134, 143]]},
+    {"id": "far-hind-leg", "weight": 4, "instruction": "Draw the long far hind leg and its extended foot.", "bounds": [129, 152, 54, 53], "anchors": [[146, 160],[161, 161]]},
+    {"id": "tail", "weight": 9, "instruction": "Sweep a long sturdy tail backwards almost to the ground.", "bounds": [216, 135, 90, 67], "anchors": [[224, 143],[234, 157]]},
+    {"id": "body", "weight": 8, "instruction": "Draw a narrow chest widening into a rounded, low rump.", "bounds": [111, 86, 131, 99], "anchors": [[151, 94],[224, 143],[234, 157],[209, 174],[175, 177],[161, 161],[141, 151],[134, 143],[125, 139],[119, 126]]},
+    {"id": "arm", "weight": 6, "instruction": "Draw the short near arm with a small paw.", "bounds": [115, 143, 39, 44], "anchors": [[141, 151],[146, 160]]},
+    {"id": "hind-leg", "weight": 7, "instruction": "Curve a big thigh into a long bent leg and a long foot.", "bounds": [147, 166, 70, 50], "anchors": [[175, 177],[209, 174]]},
+    {"id": "head-neck", "weight": 10, "instruction": "Draw a narrow muzzle, tall curved ears and an upright neck.", "bounds": [59, 28, 100, 106], "anchors": [[151, 94],[119, 126]]}
+  ]
+}

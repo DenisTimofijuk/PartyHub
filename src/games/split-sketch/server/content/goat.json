@@ -1,0 +1,15 @@
+{
+  "id": "goat",
+  "name": "Goat",
+  "category": "animals",
+  "acceptedAnswers": ["goat"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [127, 145, 34, 51], "anchors": [[138, 153],[153, 153]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [169, 145, 44, 53], "anchors": [[177, 153],[200, 153]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw a short lifted tail that bends near the tip.", "bounds": [232, 77, 34, 43], "anchors": [[240, 103],[245, 112]]},
+    {"id": "body", "weight": 9, "instruction": "Draw a compact back and rounded belly, leaving gaps for the legs.", "bounds": [96, 86, 159, 75], "anchors": [[139, 99],[240, 103],[245, 112],[230, 145],[211, 153],[200, 153],[177, 153],[153, 153],[138, 153],[130, 153],[106, 148],[106, 132]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [96, 140, 42, 68], "anchors": [[106, 148],[130, 153]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [203, 137, 46, 71], "anchors": [[211, 153],[230, 145]]},
+    {"id": "head-horns", "weight": 10, "instruction": "Draw a short muzzle, two swept-back horns and a pointed beard.", "bounds": [39, 33, 108, 107], "anchors": [[139, 99],[106, 132]]}
+  ]
+}

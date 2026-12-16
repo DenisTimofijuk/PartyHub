@@ -1,0 +1,15 @@
+{
+  "id": "llama",
+  "name": "Llama",
+  "category": "animals",
+  "acceptedAnswers": ["llama"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [128, 152, 36, 46], "anchors": [[142, 160],[156, 160]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [170, 152, 42, 48], "anchors": [[178, 160],[199, 160]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw a lifted, gently curved tuft of tail.", "bounds": [232, 96, 37, 42], "anchors": [[240, 120],[246, 130]]},
+    {"id": "body", "weight": 9, "instruction": "Draw a rounded body with a few shallow woolly curves across the back.", "bounds": [101, 97, 153, 71], "anchors": [[147, 108],[240, 120],[246, 130],[226, 154],[211, 160],[199, 160],[178, 160],[156, 160],[142, 160],[132, 160],[111, 155],[115, 146]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [100, 147, 40, 63], "anchors": [[111, 155],[132, 160]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [203, 146, 46, 64], "anchors": [[211, 160],[226, 154]]},
+    {"id": "head-neck", "weight": 10, "instruction": "Draw a tall neck, a short muzzle and two upright curved ears.", "bounds": [43, 26, 112, 128], "anchors": [[147, 108],[115, 146]]}
+  ]
+}

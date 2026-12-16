@@ -1,0 +1,15 @@
+{
+  "id": "camel",
+  "name": "Camel",
+  "category": "animals",
+  "acceptedAnswers": ["camel", "dromedary", "dromedary camel"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [130, 146, 36, 55], "anchors": [[143, 154],[158, 154]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [175, 146, 42, 55], "anchors": [[183, 154],[202, 154]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw the tail sweeping down, with a little pointed tip.", "bounds": [234, 101, 43, 66], "anchors": [[242, 109],[248, 122]]},
+    {"id": "body", "weight": 10, "instruction": "Draw one sweeping hump above a low belly and rounded rump.", "bounds": [102, 59, 155, 103], "anchors": [[146, 97],[242, 109],[248, 122],[231, 150],[213, 154],[202, 154],[183, 154],[158, 154],[143, 154],[133, 154],[112, 150],[114, 136]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [101, 142, 40, 75], "anchors": [[112, 150],[133, 154]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [205, 142, 46, 74], "anchors": [[213, 154],[231, 150]]},
+    {"id": "head-neck", "weight": 9, "instruction": "Draw a long bent neck with a blunt muzzle and one small ear.", "bounds": [37, 30, 117, 114], "anchors": [[146, 97],[114, 136]]}
+  ]
+}

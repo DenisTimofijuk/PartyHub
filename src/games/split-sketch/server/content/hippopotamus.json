@@ -1,0 +1,15 @@
+{
+  "id": "hippopotamus",
+  "name": "Hippopotamus",
+  "category": "animals",
+  "acceptedAnswers": ["hippopotamus", "hippo"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg as a short column with a flat foot.", "bounds": [130, 158, 33, 40], "anchors": [[139, 166],[155, 166]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Draw the far hind leg with a broad foot.", "bounds": [176, 158, 39, 41], "anchors": [[184, 166],[206, 166]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw a short, thick tail curving down from the rump.", "bounds": [239, 107, 34, 47], "anchors": [[247, 115],[251, 123]]},
+    {"id": "body", "weight": 9, "instruction": "Draw a wide rounded back and a deep, heavy belly.", "bounds": [95, 75, 165, 99], "anchors": [[129, 98],[247, 115],[251, 123],[236, 161],[215, 166],[206, 166],[184, 166],[155, 166],[139, 166],[130, 166],[106, 160],[103, 153]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the thick near front leg and a broad flat foot.", "bounds": [96, 152, 42, 58], "anchors": [[106, 160],[130, 166]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Draw the thick near hind leg and a broad flat foot.", "bounds": [207, 153, 45, 57], "anchors": [[215, 166],[236, 161]]},
+    {"id": "head-muzzle", "weight": 10, "instruction": "Draw a big blunt muzzle and a small round ear high on the head.", "bounds": [32, 65, 105, 96], "anchors": [[129, 98],[103, 153]]}
+  ]
+}

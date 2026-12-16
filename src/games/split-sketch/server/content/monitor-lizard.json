@@ -1,0 +1,15 @@
+{
+  "id": "monitor-lizard",
+  "name": "Monitor lizard",
+  "category": "animals",
+  "acceptedAnswers": ["monitor lizard", "monitor", "varanid"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a small bent front leg reaching forward.", "bounds": [106, 163, 43, 31], "anchors": [[128, 171],[141, 171]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Draw a small bent hind leg reaching sideways.", "bounds": [137, 163, 41, 36], "anchors": [[151, 171],[170, 171]]},
+    {"id": "tail", "weight": 5, "instruction": "Draw a very long thin tail bending upwards at its tip.", "bounds": [207, 104, 99, 69], "anchors": [[215, 139],[216, 162]]},
+    {"id": "body", "weight": 9, "instruction": "Draw the smooth, low body curving into the base of the tail.", "bounds": [87, 109, 137, 70], "anchors": [[115, 127],[215, 139],[216, 162],[199, 167],[182, 171],[170, 171],[151, 171],[141, 171],[128, 171],[119, 171],[103, 166],[95, 157]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw the bent near front leg with a small foot.", "bounds": [67, 158, 60, 39], "anchors": [[103, 166],[119, 171]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Draw the bent near hind leg with its foot trailing behind.", "bounds": [174, 159, 43, 47], "anchors": [[182, 171],[199, 167]]},
+    {"id": "head-neck", "weight": 10, "instruction": "Draw a narrow tapered snout, a small eye and a short curved neck.", "bounds": [18, 104, 105, 61], "anchors": [[115, 127],[95, 157]]}
+  ]
+}

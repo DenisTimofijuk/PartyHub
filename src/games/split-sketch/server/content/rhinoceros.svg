@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none" stroke="#555555" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <g id="far-front-leg">
+    <path d="M141 160 L138 191 H155 L158 160"/>
+  </g>
+  <g id="far-back-leg">
+    <path d="M185 160 L190 192 H209 L207 160"/>
+  </g>
+  <g id="tail">
+    <path d="M248 112 Q266 116 266 142 Q274 150 271 157 Q260 154 260 144 Q260 132 252 123"/>
+  </g>
+  <g id="body">
+    <path d="M131 91 Q151 78 175 86 Q215 78 233 94 Q242 102 248 112 M252 123 Q253 140 237 154 M216 160 H132 M106 155 Q103 151 104 146"/>
+  </g>
+  <g id="front-leg">
+    <path d="M106 155 L103 202 H126 L132 160"/>
+  </g>
+  <g id="back-leg">
+    <path d="M216 160 L221 202 H244 L237 154"/>
+  </g>
+  <g id="head-horn">
+    <path d="M131 91 Q123 76 112 77 Q106 64 101 72 L101 84 Q89 85 80 98 L73 101 Q68 97 66 89 L64 107 L56 111 Q45 105 42 94 Q38 110 44 121 Q40 130 52 138 Q65 146 86 135 Q94 144 104 146"/>
+    <path d="M94 111 h1"/>
+  </g>
+</svg>
