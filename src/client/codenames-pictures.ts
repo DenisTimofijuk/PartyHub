@@ -81,7 +81,6 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
         </div>
         <p id="picture-feedback" class="muted" role="status"></p>
         ${board}
-        ${setupPanel}
       </div>
     </section>`;
   const socket = connectRoom(game, id, true);
@@ -134,14 +133,16 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     void act(() => socket.timeout(4000).emitWithAck('pictures:spymaster', claim));
   });
   socket.on('pictures:assignment', next => { me = next; render(); });
-  mountPicturesSetup(app, socket, next => { setup = next; render(); });
+  // Keep the live seat status for the phone controls without rendering the TV roster.
+  socket.on('connect', () => socket.emit('lobby:watch'));
+  socket.on('pictures:setup', next => { setup = next; render(); });
   mountPlayerJoin(game, id, socket, nickname => {
     app.querySelector('#pictures-player')!.textContent = nickname;
     online = true;
     render();
   }, () => {
     online = pending = false;
-    me = undefined;
+    me = setup = undefined;
     feedback.textContent = '';
     render();
   }, undefined, nickname => ({ nickname, team: isPictureTeam(joinTeam.value) ? joinTeam.value : undefined }));

@@ -16,8 +16,7 @@ export const setupPanel = `
     </div>
   </div>`;
 
-export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof connectRoom>,
-  onSetup?: (setup: PictureSetup | undefined) => void) {
+export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof connectRoom>) {
   function render(setup?: PictureSetup) {
     app.querySelector('#picture-readiness')!.textContent = !setup ? 'Waiting for team setup…'
       : setup.red.ready && setup.blue.ready ? 'Both teams are ready. Setup only; no game starts yet.'
@@ -39,7 +38,6 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
         return row;
       }) ?? []));
     }
-    onSetup?.(setup);
   }
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('pictures:setup', render);
