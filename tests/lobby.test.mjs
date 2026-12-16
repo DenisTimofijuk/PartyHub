@@ -1154,3 +1154,136 @@ test('Codenames finishes and replays in the same room with clean, private round 
   assert.deepEqual(watchedKeys.get(redOp.socket), [second.key]);
   assert.deepEqual(watchedKeys.get(blueSpy.socket), [first.key, second.key]);
 });
+
+test('the Codenames host can randomize distinct connected players in setup without locking assignments', async t => {
+  const { client, createRoom } = await fixture(t, '');
+  const api = '/api/codenames-rooms';
+  const room = await createRoom(api);
+  const remote = await createRoom(api);
+  const open = (target, hostToken) => client({ auth: { game: 'codenames-pictures', roomId: target.id, hostToken } });
+  const ack = socket => socket.timeout(1000);
+  const host = await open(room, room.hostToken);
+  const tv = await open(room, remote.hostToken);
+  const otherHost = await open(remote, remote.hostToken);
+  const watchSetup = socket => {
+    const next = signal(socket, 'pictures:setup');
+    socket.emit('lobby:watch');
+    return next;
+  };
+  const randomize = (socket, roundId = 1) => ack(socket).emitWithAck('pictures:randomize', roundId);
+  assert.match((await randomize(host)).message, /Only the host display/); // must be watching
+  const [{ roundId }] = await Promise.all([host, tv, otherHost].map(watchSetup));
+  let remoteUpdates = 0;
+  otherHost.on('pictures:setup', () => remoteUpdates++);
+  let playEvents = 0;
+  let publicKeys = 0;
+  tv.on('pictures:play', () => playEvents++);
+  for (const socket of [host, tv, otherHost]) socket.on('pictures:key', () => publicKeys++);
+  const claim = (socket, claim) => ack(socket).emitWithAck('pictures:spymaster', { roundId, claim });
+  async function join(nickname) {
+    const socket = await open(room);
+    await watchSetup(socket);
+    const assigned = signal(socket, 'pictures:assignment');
+    const onHost = until(host, 'pictures:setup', state => state.red.players.some(p => p.nickname === nickname && p.connected));
+    const result = await ack(socket).emitWithAck('player:join', { team: 'red', nickname });
+    assert.equal(result.ok, true);
+    await onHost;
+    return { socket, nickname, token: result.token, id: (await assigned).id };
+  }
+
+  const away = await join('Away');
+  assert.equal((await claim(away.socket, true)).ok, true);
+  const offline = until(tv, 'pictures:setup', s => s.red.players.some(p => p.nickname === away.nickname && !p.connected));
+  away.socket.disconnect();
+  await offline;
+
+  const players = [await join('One'), await join('Two'), await join('Three')];
+  const duplicate = await open(room);
+  assert.equal((await ack(duplicate).emitWithAck('player:resume', { token: players[0].token })).ok, true);
+  assert.match((await randomize(host)).message, /at least four/);
+  assert.match((await randomize(tv)).message, /Only the host display/);
+  assert.match((await randomize(players[0].socket)).message, /Only the host display/);
+  assert.equal((await randomize(otherHost)).ok, false); // its own room remains empty
+  assert.equal((await randomize(host, roundId + 1)).ok, false);
+
+  async function draw(expectedSizes) {
+    // Drain roster updates from earlier joins/moves on the independent observer.
+    assert.equal((await randomize(tv)).ok, false);
+    const snapshots = [];
+    const collect = setup => snapshots.push(setup);
+    host.on('pictures:setup', collect);
+    const publicView = signal(tv, 'pictures:setup');
+    const privateViews = players.map(player => signal(player.socket, 'pictures:assignment'));
+    const duplicateView = signal(duplicate, 'pictures:assignment');
+    assert.equal((await randomize(host, roundId)).ok, true);
+    const setup = await publicView;
+    host.off('pictures:setup', collect);
+    assert.deepEqual(snapshots, [setup]);
+    assert.equal(setup.phase, 'setup');
+    assert.equal(setup.roundId, roundId);
+    const teams = [setup.red, setup.blue];
+    assert.deepEqual(teams.map(t => t.players.length).sort(), expectedSizes);
+    for (const team of teams) {
+      assert.equal(team.ready, true);
+      assert.equal(team.players.filter(p => p.role === 'spymaster').length, 1);
+      assert.ok(team.players.every(p => p.connected));
+    }
+    assert.deepEqual(teams.flatMap(t => t.players.map(p => p.nickname)).sort(), players.map(p => p.nickname).sort());
+    const assignments = await Promise.all(privateViews);
+    assert.deepEqual(await duplicateView, assignments[0]);
+    players.forEach((player, index) => {
+      const me = assignments[index];
+      assert.equal(me.id, player.id);
+      assert.deepEqual(setup[me.team].players.find(p => p.nickname === player.nickname),
+        { nickname: player.nickname, connected: true, role: me.role });
+    });
+    return assignments;
+  }
+  players.push(await join('Four'));
+  await draw([2, 2]);
+  players.push(await join('Five'));
+  await draw([2, 3]);
+  await draw([2, 3]); // a repeat may legitimately yield the same result
+  assert.equal(playEvents, 0);
+  assert.equal(publicKeys, 0);
+  assert.equal(remoteUpdates, 0);
+
+  const returning = await open(room);
+  await watchSetup(returning);
+  const returned = signal(returning, 'pictures:assignment');
+  assert.deepEqual(await ack(returning).emitWithAck('player:resume', { token: away.token }),
+    { ok: true, token: away.token, nickname: away.nickname });
+  assert.deepEqual(await returned, { id: away.id, team: 'red', role: 'operative' });
+  const moved = until(host, 'pictures:setup', state => state.blue.players.some(p => p.nickname === away.nickname));
+  assert.equal((await ack(returning).emitWithAck('pictures:team', { roundId, team: 'blue' })).ok, true);
+  await moved;
+
+  players.push({ ...away, socket: returning });
+  const current = await draw([3, 3]);
+  const redSpy = current.findIndex(p => p.team === 'red' && p.role === 'spymaster');
+  const redOp = current.findIndex(p => p.team === 'red' && p.role === 'operative');
+  assert.ok(redSpy >= 0 && redOp >= 0);
+  assert.equal((await claim(players[redSpy].socket, false)).ok, true);
+  assert.equal((await claim(players[redOp].socket, true)).ok, true);
+  const blueSpy = current.findIndex(p => p.team === 'blue' && p.role === 'spymaster');
+  const keyEvents = players.map(player => {
+    const keys = [];
+    player.socket.on('pictures:key', key => keys.push(key));
+    return keys;
+  });
+  const redKey = signal(players[redOp].socket, 'pictures:key');
+  const blueKey = signal(players[blueSpy].socket, 'pictures:key');
+  const active = until(tv, 'pictures:setup', setup => setup.phase === 'playing');
+  assert.equal((await ack(host).emitWithAck('pictures:start', roundId)).ok, true);
+  await active;
+  assert.deepEqual(await redKey, await blueKey);
+  assert.match((await randomize(host)).message, /locked/);
+  for (const player of players) {
+    // Drain prior events on each connection; this request is rejected during play.
+    await claim(player.socket, false);
+  }
+  keyEvents.forEach((keys, index) => assert.equal(keys.length, index === redOp || index === blueSpy ? 1 : 0));
+  assert.equal(publicKeys, 0);
+  assert.equal((await randomize(otherHost)).ok, false);
+  assert.equal(remoteUpdates, 0);
+});

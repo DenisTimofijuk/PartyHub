@@ -1,5 +1,6 @@
+import { randomInt } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
+import { PICTURE_MIN_PLAYERS, isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
 import type { ClientEvents, JoinRequest, ServerEvents } from '../shared/lobby.js';
 import type { LobbyPlayer, SocketData } from './lobby.js';
 import { PicturesRound } from './pictures-round.js';
@@ -22,10 +23,13 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
   const assignment = (member: Member): PictureAssignment => ({ id: member.player.id, team: member.team, role: role(member) });
   const fail = (message: string): PictureReply => ({ ok: false, message });
 
+  const playerSockets = (player: LobbyPlayer) =>
+    [...player.sockets].filter(id => io.sockets.sockets.get(id)?.data.host === false);
+
   function snapshot(): PictureSetup {
     const setup: PictureSetup = { phase, roundId, red: { players: [], ready: false }, blue: { players: [], ready: false } };
     for (const member of members.values()) {
-      const connected = member.player.sockets.size > 0;
+      const connected = playerSockets(member.player).length > 0;
       const assigned = role(member);
       // During play keep the entire locked roster visible, even when a player drops.
       if (phase === 'playing' || connected || assigned === 'spymaster') {
@@ -48,7 +52,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     const team = round.activeTeam;
     const voters = [...members.values()]
       .filter(member => member.team === team && role(member) === 'operative'
-        && [...member.player.sockets].some(id => io.sockets.sockets.get(id)?.data.host === false))
+        && playerSockets(member.player).length > 0)
       .map(({ player: { id, nickname } }) => ({ id, nickname }));
     return round.setOperatives(voters);
   }
@@ -102,8 +106,12 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     if (role(member) === 'spymaster') spymaster[member.team] = undefined;
   }
 
-  function changed(member: Member) {
+  function publishAssignment(member: Member) {
     io.to([...member.player.sockets]).emit('pictures:assignment', assignment(member));
+  }
+
+  function changed(member: Member) {
+    publishAssignment(member);
     publish();
   }
 
@@ -130,6 +138,29 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         return player && members.get(player.id);
       }
       const isHostDisplay = () => socket.data.host && socket.rooms.has(watchers) && !currentPlayer();
+      socket.on('pictures:randomize', (requestedRound, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!isHostDisplay()) return reply(fail('Only the host display can randomize teams.'));
+        if (requestedRound !== roundId) return reply(fail('That lobby is no longer current.'));
+        if (phase !== 'setup') return reply(fail('Teams and roles are locked.'));
+        if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
+        const connected = [...members.values()].filter(member => playerSockets(member.player).length > 0);
+        if (connected.length < PICTURE_MIN_PLAYERS) return reply(fail('Connect at least four players to randomize teams.'));
+
+        for (let i = connected.length - 1; i > 0; i--) {
+          const j = randomInt(i + 1);
+          [connected[i], connected[j]] = [connected[j], connected[i]];
+        }
+        const redSize = Math.floor(connected.length / 2) + (connected.length % 2 ? randomInt(2) : 0);
+        connected.forEach((member, i) => { member.team = i < redSize ? 'red' : 'blue'; });
+        // The first player in each shuffled team is a uniformly random spymaster.
+        // Overwriting both seats also clears any disconnected player's old spymaster role.
+        spymaster.red = connected[0].player.id;
+        spymaster.blue = connected[redSize].player.id;
+        connected.forEach(publishAssignment);
+        publish();
+        reply({ ok: true });
+      });
       socket.on('pictures:start', (requestedRound, reply) => {
         if (typeof reply !== 'function') return;
         if (!isHostDisplay()) {
@@ -211,7 +242,8 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         const isSpymaster = role(member) === 'spymaster';
         if (claim !== isSpymaster) {
           const holder = spymaster[member.team];
-          if (claim && holder && members.get(holder)?.player.sockets.size) {
+          const assigned = holder ? members.get(holder) : undefined;
+          if (claim && assigned && playerSockets(assigned.player).length) {
             return reply(fail('Your team already has a connected spymaster.'));
           }
           spymaster[member.team] = claim ? member.player.id : undefined;
@@ -228,11 +260,11 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
       const member = members.get(player.id)!;
       socket.emit('pictures:assignment', assignment(member));
       sendKey(socket, member);
-      if (wasOffline) publish();
+      if (wasOffline || (!socket.data.host && playerSockets(player).length === 1)) publish();
       if (syncOperatives()) publishPlay();
     },
     disconnected(_socket: SetupSocket, player: LobbyPlayer) {
-      if (!player.sockets.size) publish();
+      if (!playerSockets(player).length) publish();
       if (syncOperatives()) publishPlay();
     },
     canForgetPlayers: () => phase === 'setup',
