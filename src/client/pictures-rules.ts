@@ -18,7 +18,7 @@ export function mountPictureRules(app: HTMLElement) {
       <p>Join Red or Blue. Each team needs a spymaster and at least one operative. Only the two spymasters see the secret key for the 20 cards. The starting team has eight agents to find; the other has seven. The board also hides four bystanders and one assassin.</p>
 
       <h3>Give one clue</h3>
-      <p>The active spymaster gives one word and a number: how many of their team's cards the word describes. Clues are about what's in the pictures, not their positions, numbers or shading. Don't give extra hints. Card numbers are only placeholders for testing.</p>
+      <p>The active spymaster gives one word and a number: how many of their team's cards the word describes. Clues are about what's in the pictures, not their positions, numbers or shading. Don't give extra hints. Numbered placeholders are used when no playable local deck is available.</p>
 
       <h3>Guess together</h3>
       <p>Operatives must make at least one guess. A clue of 2 allows up to 3 guesses; you can use any of them to follow up on an earlier clue. You don't get another clue in the same turn.</p>

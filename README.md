@@ -15,7 +15,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Game | Concept |
 | --- | --- |
 | Micro Racing | Top-down multiplayer racing, with steering and acceleration on phones. |
-| Codenames: Pictures | 20 numbered placeholders, private spymaster maps, digital clues and consensus-based guesses. |
+| Codenames: Pictures | 20 pictures per round from your local deck, private spymaster maps, and consensus-based guesses. |
 | Spaceship Crew | One shared ship; different players operate flight, navigation, engineering and other stations. |
 | Defuse Together | Cooperative fictional puzzle device; players exchange private clues and instructions under time pressure. |
 | Blind Driver | A driver has incomplete information; navigators communicate the route and hazards. |
@@ -66,6 +66,10 @@ Stop it with `npm run docker:stop`. To also remove the local image for the curre
 Select **Rules** on the room directory, shared display or any phone. The in-game guide works offline and doesn't leave the room or pause play. It summarizes the standard Red/Blue rules from Czech Games Edition's original English rulebook, as referenced in [#36](https://github.com/DenisTimofijuk/PartyHub/issues/36), and explains PartyHub's voting and countdown. Once the result is shown, the host can select **Return to Lobby** to adjust teams or spymasters and start another game in the same room. Players don't need to rejoin.
 
 With four or more connected players, the host can select **Randomize Teams & Spymasters**. The phones update immediately; players can still change their assignments before the host selects **Start Game**.
+
+For picture play, copy JPG/JPEG, PNG or WebP files you have permission to use directly into `local-assets/codenames-pictures/cards/`, then restart PartyHub. No import or conversion is needed. The game skips exact duplicate files and deals 20 distinct pictures on the shared display and operative phones. Spymaster phones keep the numbered private key. With fewer than 20 usable files, the room uses numbered placeholders.
+
+For Docker or TrueNAS, mount the card directory read-only at `/app/local-assets/codenames-pictures/cards`; alternatively set `PARTYHUB_PICTURES_DIR` to an absolute directory inside the container. Cards stay out of the Docker build context and the server never downloads them. Use artwork only within its permissions; the draft's owner-supplied scans have no verified redistribution grant.
 
 At the bottom of the modal, **Official rules** opens the original English Red/Blue PDF separately, leaving the game open. Without a local copy it opens the [original rulebook mirror](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf) from #36; the legacy publisher URL now redirects to the word game.
 

@@ -8,6 +8,7 @@ const numberLabel = (index: number) => String(index + 1).padStart(2, '0');
 export function pictureBoard(phone = false) {
   return `<ol class="pictures-board" aria-label="Picture board">
     ${Array.from({ length: PICTURE_CARD_COUNT }, (_, i) => `<li>
+      <img class="picture-card-art" alt="" width="512" height="512" draggable="false" hidden>
       <span class="picture-card-face">${numberLabel(i)}</span>
       <span class="picture-card-votes" hidden></span>
       ${phone ? '<button class="picture-card-action" type="button" hidden></button>' : ''}
@@ -54,8 +55,10 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   const returnToLobby = panel.querySelector<HTMLButtonElement>('.picture-return');
   const form = panel.querySelector<HTMLFormElement>('.picture-clue-form');
   const drawKey = phone ? mountPictureKey(app) : undefined;
-  const tiles = [...app.querySelectorAll<HTMLElement>('.pictures-board li')].map(tile => ({
+  const board = app.querySelector<HTMLOListElement>('.pictures-board')!;
+  const tiles = [...board.querySelectorAll('li')].map(tile => ({
     tile,
+    art: tile.querySelector<HTMLImageElement>('.picture-card-art')!,
     face: tile.querySelector<HTMLElement>('.picture-card-face')!,
     votes: tile.querySelector<HTMLElement>('.picture-card-votes')!,
     action: tile.querySelector<HTMLButtonElement>('.picture-card-action'),
@@ -72,6 +75,9 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
 
   function render() {
     panel.hidden = !state;
+    // Phone clients only request artwork for a confirmed operative assignment.
+    const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
+    board.toggleAttribute('data-picture-images', Boolean(pictures));
     if (state && state.stage !== 'finished') document.body.dataset.pictureTurnTeam = state.activeTeam;
     else delete document.body.dataset.pictureTurnTeam;
     const map = player?.role === 'spymaster' && state ? key : undefined;
@@ -88,18 +94,27 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       }
     }
     const selected = ownVote()?.choice;
-    tiles.forEach(({ tile, face, votes, action }, index) => {
+    tiles.forEach(({ tile, art, face, votes, action }, index) => {
       const covered = revealed.get(index + 1);
       const role = covered ?? map?.cells[index];
+      const picture = pictures?.[index];
+      const artPath = picture ? `/codenames-pictures/art/${picture}` : null;
+      if (art.getAttribute('src') !== artPath) {
+        if (artPath) art.src = artPath;
+        else art.removeAttribute('src');
+      }
+      const showArt = Boolean(artPath && !covered && (!art.complete || art.naturalWidth));
+      art.hidden = !showArt;
+      tile.toggleAttribute('data-picture-art', showArt);
+      face.hidden = showArt;
       tile.toggleAttribute('data-picture-revealed', Boolean(covered));
       tile.toggleAttribute('data-picture-selected', selected === index + 1);
       const label = numberLabel(index);
       if (role) tile.dataset.pictureCell = role;
       else delete tile.dataset.pictureCell;
       const roleLabel = role ? cellLabels[role] : undefined;
-      // Preserve the key's position labels, but cover the public placeholder on reveal.
-      face.textContent = !roleLabel ? label : map ? `${label} ${roleLabel.symbol}${covered ? ' ✓' : ''}`
-        : `${roleLabel.symbol}`;
+      face.textContent = !roleLabel ? label : map
+        ? `${label} ${roleLabel.symbol}${covered ? ' ✓' : ''}` : roleLabel.symbol;
       const accessible = roleLabel ? `Card ${label}: ${roleLabel.name}${covered ? ', revealed' : ''}` : `Card ${label}`;
       if (roleLabel) tile.setAttribute('aria-label', accessible);
       else tile.removeAttribute('aria-label');
@@ -198,7 +213,10 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     const intent = { roundId: state.roundId, choice, step: state.step, revision: vote.revision };
     void act(() => socket.timeout(4000).emitWithAck('pictures:select', intent));
   }
-  tiles.forEach(({ action }, index) => action?.addEventListener('click', () => select(index + 1)));
+  tiles.forEach(({ art, action }, index) => {
+    art.addEventListener('error', render);
+    action?.addEventListener('click', () => select(index + 1));
+  });
   endTurn?.addEventListener('click', () => select('end-turn'));
   returnToLobby?.addEventListener('click', () => {
     if (!state?.result || !isHost) return;

@@ -21,7 +21,8 @@ export class PicturesRound {
 
   private remainingAgents: Record<PictureTeam, number>;
 
-  constructor(private readonly key: PictureKey, private readonly roundId: number) {
+  constructor(private readonly key: PictureKey, private readonly roundId: number,
+    private readonly pictures: readonly string[] | null = null) {
     this.team = key.startingTeam;
     this.remainingAgents = {
       red: key.cells.filter(cell => cell === 'red').length,
@@ -136,7 +137,7 @@ export class PicturesRound {
 
   snapshot(now: number): PicturePlay {
     return {
-      roundId: this.roundId, turn: this.turn, step: this.step, activeTeam: this.team,
+      pictures: this.pictures, roundId: this.roundId, turn: this.turn, step: this.step, activeTeam: this.team,
       stage: this.finished ? 'finished' : this.clue ? 'guess' : 'clue',
       clue: this.clue, guessesLeft: this.guessesLeft, result: this.result,
       canEndTurn: this.canEndTurn, remainingAgents: { ...this.remainingAgents },

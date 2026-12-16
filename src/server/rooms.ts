@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type RoomGame, type ServerEvents } from '../shared/lobby.js';
 import { createLobby, type SocketData } from './lobby.js';
+import type { PicturesDeck } from './pictures-deck.js';
 import { attachPicturesSetup } from './pictures-setup.js';
 import { attachRaceSession } from './race-session.js';
 
@@ -20,7 +21,7 @@ const MAX_CONNECTIONS = 128;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEFAULT_IDLE_MS = 5 * 60 * 1000;
 
-export function createRooms(io: RoomIO, idleMs = DEFAULT_IDLE_MS) {
+export function createRooms(io: RoomIO, pictures: PicturesDeck, idleMs = DEFAULT_IDLE_MS) {
   const rooms = new Map<string, Room>();
 
   function close(room: Room) {
@@ -88,7 +89,7 @@ export function createRooms(io: RoomIO, idleMs = DEFAULT_IDLE_MS) {
       const hostToken = randomBytes(32).toString('base64url');
       const watchers = `watch:${id}`;
       const lobby = createLobby(io, watchers,
-        game === 'micro-racing' ? roster => attachRaceSession(io, watchers, roster) : () => attachPicturesSetup(io, watchers));
+        game === 'micro-racing' ? roster => attachRaceSession(io, watchers, roster) : () => attachPicturesSetup(io, watchers, pictures));
       rooms.set(id, { id, game, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby });
       return { id, hostToken };
     },

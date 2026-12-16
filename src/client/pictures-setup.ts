@@ -1,4 +1,4 @@
-import { PICTURE_MIN_PLAYERS, PICTURE_TEAMS, picturesReady, type PictureSetup } from '../shared/codenames-pictures.js';
+import { PICTURE_CARD_COUNT, PICTURE_MIN_PLAYERS, PICTURE_TEAMS, picturesReady, type PictureSetup } from '../shared/codenames-pictures.js';
 import type { connectRoom } from './rooms.js';
 
 export const teamName = { red: 'Red', blue: 'Blue' } as const;
@@ -10,6 +10,7 @@ export const setupPanel = `
       <button id="picture-randomize" class="room-button" type="button" disabled hidden>Randomize Teams &amp; Spymasters</button>
       <button id="picture-start" class="room-button" type="button" disabled hidden>Start Game</button>
     </div>
+    <p id="picture-deck-status" class="muted" hidden></p>
     <p id="picture-setup-feedback" class="status" role="status" hidden></p>
     <div class="picture-teams">
       ${PICTURE_TEAMS.map(team => `
@@ -25,6 +26,7 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   const start = app.querySelector<HTMLButtonElement>('#picture-start')!;
   const randomize = app.querySelector<HTMLButtonElement>('#picture-randomize')!;
   const feedback = app.querySelector<HTMLElement>('#picture-setup-feedback')!;
+  const deckStatus = app.querySelector<HTMLElement>('#picture-deck-status')!;
   let isHost = false;
   let pending = false;
   let latest: PictureSetup | undefined;
@@ -46,6 +48,8 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
   function render(setup?: PictureSetup) {
     latest = setup;
     renderActions();
+    deckStatus.hidden = setup?.phase !== 'setup' || setup.pictureCount >= PICTURE_CARD_COUNT;
+    deckStatus.textContent = !setup || deckStatus.hidden ? '' : `Using numbered cards: ${setup.pictureCount}/${PICTURE_CARD_COUNT} pictures available.`;
     app.querySelector('#picture-readiness')!.textContent = !setup ? 'Waiting for team setup…'
       : setup.phase === 'playing' ? 'Game started. Teams and roles are locked.'
       : picturesReady(setup) ? 'Both teams are ready.'

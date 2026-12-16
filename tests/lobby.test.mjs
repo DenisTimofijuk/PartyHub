@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
+import { loadPicturesDeck } from '../dist/server/server/pictures-deck.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
 
-async function fixture(t, origin, idleMs, rulebook) {
-  const { server, io } = createApp(origin, idleMs, rulebook);
+// Test rooms default to an empty deck regardless of an operator's local installation.
+const emptyDeck = fileURLToPath(new URL('./fixtures/empty-deck', import.meta.url));
+async function fixture(t, origin, idleMs, rulebook, picturesDirectory = emptyDeck) {
+  const { server, io } = createApp(origin, idleMs, rulebook, picturesDirectory);
   const clients = [];
   t.after(async () => {
     clients.forEach(socket => socket.disconnect());
@@ -508,7 +512,7 @@ test('Codenames setup authorizes atomic self-claims, readiness, role changes and
   const ready = until(display, 'pictures:setup', s => s.red.ready && s.blue.ready);
   assert.deepEqual(await ack(blueA).emitWithAck('pictures:spymaster', { roundId: 1, claim: true }), { ok: true });
   const publicSetup = await ready;
-  assert.deepEqual(Object.keys(publicSetup).sort(), ['blue', 'phase', 'red', 'roundId']);
+  assert.deepEqual(Object.keys(publicSetup).sort(), ['blue', 'phase', 'pictureCount', 'red', 'roundId']);
   assert.deepEqual(Object.keys(publicSetup.red.players[0]).sort(), ['connected', 'nickname', 'role']);
 
   async function resume(player, role) {
@@ -779,7 +783,7 @@ test('Codenames sends one stable room key only to authenticated spymaster socket
           assert.ok(payload.players.every(name => typeof name === 'string'));
           break;
         case 'pictures:setup':
-          assert.deepEqual(Object.keys(payload).sort(), ['blue', 'phase', 'red', 'roundId']);
+          assert.deepEqual(Object.keys(payload).sort(), ['blue', 'phase', 'pictureCount', 'red', 'roundId']);
           for (const team of [payload.blue, payload.red]) {
             assert.deepEqual(Object.keys(team).sort(), ['players', 'ready']);
             for (const player of team.players) {
@@ -790,8 +794,9 @@ test('Codenames sends one stable room key only to authenticated spymaster socket
           break;
         case 'pictures:play':
           assert.deepEqual(Object.keys(payload).sort(),
-            ['activeTeam', 'canEndTurn', 'clue', 'countdown', 'guessesLeft', 'remainingAgents', 'result', 'revealed', 'roundId', 'stage', 'step', 'turn', 'votes']);
+            ['activeTeam', 'canEndTurn', 'clue', 'countdown', 'guessesLeft', 'pictures', 'remainingAgents', 'result', 'revealed', 'roundId', 'stage', 'step', 'turn', 'votes']);
           assert.deepEqual(payload.revealed, []);
+          assert.equal(payload.pictures, null);
           assert.equal(payload.clue, null);
           break;
         case 'pictures:assignment':
@@ -988,8 +993,58 @@ test('Codenames sockets synchronize reveals and voluntary end-turn, cancelling o
   assert.ok(remoteDisplay.connected);
 });
 
-test('Codenames finishes and replays in the same room with clean, private round state', async t => {
-  const { client, createRoom } = await fixture(t, '');
+test('Codenames shares a fixed local picture board across roles and resamples on replay', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'partyhub-picture-deck-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  // Tiny lossless color swatches are test data, not game artwork.
+  const swatches = [
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQloJ0qf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQmJ7Uqf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQmro0qv+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQnNaUqv+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQnvL0qv+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQoA5Vq/+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQoiq1q/+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQpEYVrP+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQpmJ1rP+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQqH7VrP+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQqpo1rf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQrLaVrf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQrtL1rf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQsO5Vrv+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQsgq2rv+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQtCYWr/+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQtkJ2r/+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQuF7Wr/+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQuno2sP+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQvJaWsP+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQvrL2sP+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQwM5Wsf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQwuq2sf+BiOh/AAA=',
+    'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQxAYXsv+BiOh/AAA=',
+  ];
+  const entries = swatches.map((encoded, i) => ({
+    file: `swatch-${i}.webp`, encoded, type: 'image/webp',
+  }));
+  entries.push(
+    { file: 'sample.PNG', encoded: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNIs/QHAAH3AO8Jom4VAAAAAElFTkSuQmCC', type: 'image/png' },
+    { file: 'sample.JPEG', encoded: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDiKKKKs9M//9k=', type: 'image/jpeg' },
+  );
+  for (const entry of entries) {
+    entry.bytes = Buffer.from(entry.encoded, 'base64');
+    entry.sha256 = createHash('sha256').update(entry.bytes).digest('hex');
+    entry.id = 'p-' + entry.sha256;
+  }
+  const save = ({ file, bytes }) => writeFile(join(directory, file), bytes);
+  await Promise.all(entries.slice(0, 19).map(save));
+  await writeFile(join(directory, 'duplicate.webp'), entries[0].bytes);
+  await writeFile(join(directory, 'invalid.png'), 'Not a picture');
+  await writeFile(join(directory, 'ignore.txt'), entries[20].bytes);
+  const undersized = loadPicturesDeck(directory);
+  assert.equal(undersized.count, 19);
+  assert.equal(undersized.draw(), null);
+  await Promise.all(entries.slice(19).map(save));
+  const { url, client, createRoom } = await fixture(t, '', undefined, undefined, directory);
   const { id, hostToken } = await createRoom('/api/codenames-rooms');
   const open = host => client({ auth: { game: 'codenames-pictures', roomId: id, hostToken: host } });
   const ack = socket => socket.timeout(1000);
@@ -1008,13 +1063,22 @@ test('Codenames finishes and replays in the same room with clean, private round 
     socket.on('pictures:key', key => keys.push(key));
   }
   for (const socket of [host, secondHost, tv]) track(socket);
-  const [{ roundId: firstId }] = await Promise.all([host, secondHost, tv].map(watchSetup));
+  const [{ roundId: firstId, pictureCount }] = await Promise.all([host, secondHost, tv].map(watchSetup));
+  assert.equal(pictureCount, entries.length);
+  assert.equal((await fetch(url + '/local-assets/codenames-pictures/cards/sample.JPEG')).status, 404);
+  assert.equal((await fetch(url + '/codenames-pictures/art/p-' + '0'.repeat(64))).status, 404);
+  for (const { id, type, bytes } of entries) {
+    const response = await fetch(url + '/codenames-pictures/art/' + id);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), type);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
   const start = roundId => ack(host).emitWithAck('pictures:start', roundId);
   const toLobby = (socket, roundId) => ack(socket).emitWithAck('pictures:lobby', roundId);
   const spymaster = (socket, claim, roundId) => ack(socket).emitWithAck('pictures:spymaster', { claim, roundId });
   const teamChange = (socket, team, roundId) => ack(socket).emitWithAck('pictures:team', { team, roundId });
 
-  async function join(nickname, team) {
+  async function joinPlayer(nickname, team) {
     const socket = await open();
     track(socket);
     await watchSetup(socket);
@@ -1023,10 +1087,10 @@ test('Codenames finishes and replays in the same room with clean, private round 
     assert.equal(reply.ok, true);
     return { socket, nickname, token: reply.token, id: (await assigned).id };
   }
-  const redSpy = await join('Ruby', 'red');
-  const redOp = await join('Rose', 'red');
-  const blueSpy = await join('Sky', 'blue');
-  const blueOp = await join('Lake', 'blue');
+  const redSpy = await joinPlayer('Ruby', 'red');
+  const redOp = await joinPlayer('Rose', 'red');
+  const blueSpy = await joinPlayer('Sky', 'blue');
+  const blueOp = await joinPlayer('Lake', 'blue');
   assert.equal((await spymaster(redSpy.socket, true, firstId)).ok, true);
   assert.equal((await spymaster(blueSpy.socket, true, firstId)).ok, true);
   assert.equal((await toLobby(host, firstId)).ok, false);
@@ -1034,11 +1098,18 @@ test('Codenames finishes and replays in the same room with clean, private round 
   async function begin(roundId, spies) {
     const initial = until(tv, 'pictures:play', s => s.roundId === roundId && s.stage === 'clue');
     const keys = spies.map(player => signal(player.socket, 'pictures:key'));
+    const phoneViews = [...spies.map(player => player.socket), blueOp.socket]
+      .map(socket => until(socket, 'pictures:play', s => s.roundId === roundId && s.stage === 'clue'));
     assert.equal((await start(roundId)).ok, true);
     const [key, other] = await Promise.all(keys);
     assert.deepEqual(other, key);
     const state = await initial;
     assert.equal(state.activeTeam, key.startingTeam);
+    assert.equal(state.pictures.length, 20);
+    assert.equal(new Set(state.pictures).size, 20);
+    for (const phone of await Promise.all(phoneViews)) assert.deepEqual(phone, state);
+    assert.deepEqual(Object.keys(key).sort(), ['cells', 'startingTeam']);
+    assert.ok(state.pictures.every(id => entries.some(entry => entry.id === id)));
     assert.equal(state.turn, 1);
     assert.equal(state.clue, null);
     assert.equal(state.result, null);
@@ -1071,6 +1142,7 @@ test('Codenames finishes and replays in the same room with clean, private round 
     const final = await finished;
     assert.deepEqual(final.result, { winner: activeTeam === 'red' ? 'blue' : 'red', reason: 'assassin' });
     assert.deepEqual(final.revealed, [{ card: choice, role: 'assassin' }]);
+    assert.deepEqual(final.pictures, state.pictures);
     assert.deepEqual(final.remainingAgents, state.remainingAgents);
     assert.equal(final.countdown, null);
     assert.equal((await ack(operative.socket).emitWithAck('pictures:select', vote)).ok, false);

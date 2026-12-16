@@ -26,7 +26,7 @@ export interface PictureTeamSetup {
 }
 
 export type PicturePhase = 'setup' | 'playing';
-export type PictureSetup = Record<PictureTeam, PictureTeamSetup> & { phase: PicturePhase; roundId: number };
+export type PictureSetup = Record<PictureTeam, PictureTeamSetup> & { phase: PicturePhase; roundId: number; pictureCount: number };
 
 export function picturesReady(setup: PictureSetup) {
   return setup.red.ready && setup.blue.ready;
@@ -50,6 +50,8 @@ export interface PictureReveal { card: number; role: PictureCell }
 export interface PictureResult { winner: PictureTeam; reason: 'agents' | 'assassin' }
 
 export interface PicturePlay {
+  /** Public artwork IDs in position order; null uses numbered placeholders. */
+  pictures: readonly string[] | null;
   roundId: number;
   turn: number;
   step: number;

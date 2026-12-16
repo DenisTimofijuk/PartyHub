@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { loadPicturesDeck } from './pictures-deck.js';
 import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
 import { createRooms } from './rooms.js';
@@ -7,6 +9,7 @@ import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type ClientEven
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
+const localPictures = fileURLToPath(new URL('../../../local-assets/codenames-pictures/cards/', import.meta.url));
 const localRulebook = new URL('../../../local-rules/codenames-pictures-rules-en.pdf', import.meta.url);
 // The legacy publisher URL redirects to the word game; use the original Red/Blue edition mirror in #36.
 const originalRulebook = 'https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf';
@@ -15,7 +18,9 @@ export function createApp(
   joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN,
   hostAbsentMs?: number,
   rulebookFile = localRulebook,
+  picturesDirectory = process.env.PARTYHUB_PICTURES_DIR || localPictures,
 ) {
+  const pictures = loadPicturesDeck(picturesDirectory);
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
   }
@@ -43,6 +48,14 @@ export function createApp(
       }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
+    const picture = path?.match(/^\/codenames-pictures\/art\/(p-[a-f0-9]{64})$/);
+    if (picture) {
+      const asset = pictures.get(picture[1]);
+      if (!asset) return send(404, 'text/plain', 'Picture not found');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Content-Length', asset.bytes.length);
+      return send(200, asset.type, asset.bytes);
+    }
     if (path === '/codenames-pictures/rulebook.pdf') {
       res.setHeader('Cache-Control', 'no-store');
       // Serve only the fixed operator-supplied file, never a path from the request.
@@ -76,6 +89,6 @@ export function createApp(
     // Honor the browser's same-origin boundary, including WebSocket upgrades.
     allowRequest: (req, done) => done(null, allowedOrigin(req.headers.origin, req.headers.host)),
   });
-  const rooms = createRooms(io, hostAbsentMs);
+  const rooms = createRooms(io, pictures, hostAbsentMs);
   return { server, io };
 }
