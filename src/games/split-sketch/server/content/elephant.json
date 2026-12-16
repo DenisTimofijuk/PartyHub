@@ -1,0 +1,15 @@
+{
+  "id": "elephant",
+  "name": "Elephant",
+  "category": "animals",
+  "acceptedAnswers": ["elephant"],
+  "parts": [
+    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a short, thick leg behind the front leg, with a flat foot.", "bounds": [133, 148, 36, 48], "anchors": [[140, 155], [162, 155]]},
+    {"id": "far-back-leg", "weight": 4, "instruction": "Draw the far back leg like a slightly tilted pillar.", "bounds": [184, 148, 36, 48], "anchors": [[191, 155], [213, 155]]},
+    {"id": "tail", "weight": 5, "instruction": "Curve a thin tail downward and give it a small pointed tip.", "bounds": [249, 97, 39, 65], "anchors": [[256, 104], [259, 117]]},
+    {"id": "body", "weight": 9, "instruction": "Draw a broad curved back and a low belly; leave gaps for legs and tail.", "bounds": [93, 53, 174, 109], "anchors": [[131, 76], [256, 104], [259, 117], [244, 147], [218, 155], [213, 155], [191, 155], [162, 155], [140, 155], [136, 155], [110, 150], [100, 135]]},
+    {"id": "front-leg", "weight": 6, "instruction": "Draw a wide front leg with a flat foot and a slight taper.", "bounds": [98, 142, 46, 68], "anchors": [[110, 150], [136, 155]]},
+    {"id": "back-leg", "weight": 7, "instruction": "Draw a chunky back leg and line up its flat foot with the front one.", "bounds": [210, 139, 45, 71], "anchors": [[218, 155], [244, 147]]},
+    {"id": "head-trunk", "weight": 10, "instruction": "Draw the domed head and an upturned trunk. Add one big ear and one eye.", "bounds": [27, 56, 123, 100], "anchors": [[131, 76], [100, 135]]}
+  ]
+}
