@@ -8,7 +8,18 @@ import { mountPhoneDrive } from './phone-drive.js';
 const game = 'micro-racing';
 const RACING_PATH = ROOM_GAMES[game].path;
 
-export function showRaceLobby(app: HTMLElement, id: string) {
+export const racingViews = {
+  display: showRaceLobby,
+  player: showRacePlayer,
+  mark: '<span class="race-mark" aria-hidden="true"></span>',
+  summary: 'Get your drivers connected.',
+  directory: {
+    title: 'Race rooms',
+    lead: 'Host a new race on this screen, or join an existing room.',
+  },
+};
+
+function showRaceLobby(app: HTMLElement, id: string) {
   app.classList.add('lobby-page');
   document.title = 'Micro Racing Lobby · PartyHub';
   app.innerHTML = `
@@ -95,7 +106,7 @@ export function showRaceLobby(app: HTMLElement, id: string) {
   void showJoinLink(game, id);
 }
 
-export function showRacePlayer(app: HTMLElement, id: string) {
+function showRacePlayer(app: HTMLElement, id: string) {
   document.title = 'Join Micro Racing · PartyHub';
   app.classList.add('player-page');
   app.innerHTML = `

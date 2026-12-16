@@ -48,6 +48,8 @@ Use event-driven updates for turn-based puzzles. For real-time games use a fixed
 - `src/games/<game>/`: each game's client views and styles, server rules, and shared game types. Create only the subdirectories the game needs. The existing games are [Micro Racing](src/games/micro-racing/) and [Codenames: Pictures](src/games/codenames-pictures/).
 - `tests/`: focused rules and integration tests.
 
+Game names, room routes and host storage keys live in `src/shared/lobby.ts`. The two app entry points register games explicitly: `src/client/main.ts` selects browser views and `src/server/app.ts` supplies room factories. The room and lobby modules own authentication, membership and cleanup; factories supply the existing `LobbyGame` hooks. Game modules own their event declarations and asset handling, with Socket.IO types composed at the shared boundary and HTTP routes wired in the server entry point.
+
 The platform should provide the minimum lifecycle and routing used by the implemented games. Avoid a generic engine, plugin loader, ECS, rules DSL or scenario editor before evidence shows a need. Game-specific simulations, roles, puzzles and scoring remain in their modules. Extract a reusable puzzle/scenario format only after more than one real scenario warrants it.
 
 ## Initial roadmap

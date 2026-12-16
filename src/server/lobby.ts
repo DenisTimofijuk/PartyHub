@@ -11,7 +11,7 @@ type LobbySocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 export interface LobbyPlayer { id: string; nickname: string; sockets: Set<string> }
 
 // Optional game hooks use room membership without owning it.
-interface LobbyGame {
+export interface LobbyGame {
   attach(socket: LobbySocket, player: () => LobbyPlayer | undefined): void;
   watch(socket: LobbySocket): void;
   admit?(player?: LobbyPlayer): string | undefined;

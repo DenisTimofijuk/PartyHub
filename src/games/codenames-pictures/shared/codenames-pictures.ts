@@ -66,3 +66,22 @@ export interface PicturePlay {
   revealed: PictureReveal[];
   result: PictureResult | null;
 }
+
+export interface PicturesJoinOptions { team?: PictureTeam }
+
+export interface PicturesClientEvents {
+  'pictures:clue': (intent: PictureClueIntent, reply: (result: PictureReply) => void) => void;
+  'pictures:select': (intent: PictureSelectIntent, reply: (result: PictureReply) => void) => void;
+  'pictures:randomize': (roundId: number, reply: (result: PictureReply) => void) => void;
+  'pictures:start': (roundId: number, reply: (result: PictureReply) => void) => void;
+  'pictures:lobby': (roundId: number, reply: (result: PictureReply) => void) => void;
+  'pictures:team': (intent: { team: PictureTeam; roundId: number }, reply: (result: PictureReply) => void) => void;
+  'pictures:spymaster': (intent: { claim: boolean; roundId: number }, reply: (result: PictureReply) => void) => void;
+}
+
+export interface PicturesServerEvents {
+  'pictures:play': (state: PicturePlay) => void;
+  'pictures:key': (key: PictureKey) => void;
+  'pictures:setup': (setup: PictureSetup) => void;
+  'pictures:assignment': (assignment: PictureAssignment) => void;
+}

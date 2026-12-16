@@ -10,7 +10,19 @@ import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.j
 const game = 'codenames-pictures';
 const { name, path } = ROOM_GAMES[game];
 
-export function showPicturesLobby(app: HTMLElement, id: string) {
+export const picturesViews = {
+  display: showPicturesLobby,
+  player: showPicturesPlayer,
+  mark: '<span class="pictures-mark" aria-hidden="true">▦</span>',
+  summary: 'Share a board on the TV and your phones.',
+  directory: {
+    title: 'Picture rooms',
+    lead: 'Host a new room on this screen, or join an existing room.',
+    actions: { markup: pictureRules, mount: mountPictureRules },
+  },
+};
+
+function showPicturesLobby(app: HTMLElement, id: string) {
   document.title = `${name} · PartyHub`;
   app.classList.add('pictures-page', 'pictures-display');
   app.innerHTML = `
@@ -60,7 +72,7 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
   void showJoinLink(game, id);
 }
 
-export function showPicturesPlayer(app: HTMLElement, id: string) {
+function showPicturesPlayer(app: HTMLElement, id: string) {
   document.title = `Join ${name} · PartyHub`;
   app.classList.add('player-page', 'pictures-page');
   app.innerHTML = `

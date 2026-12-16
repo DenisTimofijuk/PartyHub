@@ -1,10 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type RoomGame, type ServerEvents } from '../shared/lobby.js';
-import { createLobby, type SocketData } from './lobby.js';
-import type { PicturesDeck } from '../games/codenames-pictures/server/pictures-deck.js';
-import { attachPicturesSetup } from '../games/codenames-pictures/server/pictures-setup.js';
-import { attachRaceSession } from '../games/micro-racing/server/race-session.js';
+import { DEFAULT_ROOM_GAME, ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type RoomGame, type ServerEvents } from '../shared/lobby.js';
+import { createLobby, type LobbyGame, type LobbyPlayer, type SocketData } from './lobby.js';
 
 type RoomIO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type RoomSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
@@ -21,7 +18,9 @@ const MAX_CONNECTIONS = 128;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEFAULT_IDLE_MS = 5 * 60 * 1000;
 
-export function createRooms(io: RoomIO, pictures: PicturesDeck, idleMs = DEFAULT_IDLE_MS) {
+type RoomFactory = (watchers: string, roster: () => LobbyPlayer[]) => LobbyGame;
+
+export function createRooms(io: RoomIO, games: Record<RoomGame, RoomFactory>, idleMs = DEFAULT_IDLE_MS) {
   const rooms = new Map<string, Room>();
 
   function close(room: Room) {
@@ -46,7 +45,7 @@ export function createRooms(io: RoomIO, pictures: PicturesDeck, idleMs = DEFAULT
   });
 
   io.use((socket, next) => {
-    const { roomId, hostToken, game = 'micro-racing' } = socket.handshake.auth;
+    const { roomId, hostToken, game = DEFAULT_ROOM_GAME } = socket.handshake.auth;
     const room = typeof roomId === 'string' && ROOM_ID.test(roomId) ? rooms.get(roomId) : undefined;
     if (!room || game !== room.game) return next(new Error('ROOM_CLOSED'));
     if (io.sockets.sockets.size >= MAX_CONNECTIONS) return next(new Error('PartyHub is busy.'));
@@ -88,8 +87,7 @@ export function createRooms(io: RoomIO, pictures: PicturesDeck, idleMs = DEFAULT
       do { id = randomBytes(4).toString('hex'); } while (rooms.has(id));
       const hostToken = randomBytes(32).toString('base64url');
       const watchers = `watch:${id}`;
-      const lobby = createLobby(io, watchers,
-        game === 'micro-racing' ? roster => attachRaceSession(io, watchers, roster) : () => attachPicturesSetup(io, watchers, pictures));
+      const lobby = createLobby(io, watchers, roster => games[game](watchers, roster));
       rooms.set(id, { id, game, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby });
       return { id, hostToken };
     },
