@@ -8,7 +8,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | --- | --- |
 | Micro Racing | 1–8 drivers race 1–5 laps. Phones steer, accelerate and brake; the shared screen shows the track and standings. |
 | Codenames: Pictures | Two teams guess pictures together. The shared screen shows the board; only spymasters see the private key. |
-| Split Sketch | Lobby preview only. In the planned game, everyone but one player draws a different part of a picture for that player to guess. |
+| Split Sketch | Drawing pilot. One or two players draw separate pieces on their phones; the shared screen reveals the combined picture. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -59,6 +59,12 @@ Updating from a checkout that previously tracked the deck? Before switching bran
 At the bottom of the modal, **Official rules** opens the original English Red/Blue PDF separately, leaving the game open. Without a local copy it opens the [original rulebook mirror](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf).
 
 For offline use, save that PDF as `local-rules/codenames-pictures-rules-en.pdf` in your PartyHub checkout. `npm run docker:run` mounts the file read-only if present. For TrueNAS or a manual launch, mount it read-only at `/app/local-rules/codenames-pictures-rules-en.pdf`. The PDF is not tracked in Git or included in the Docker image.
+
+### Split Sketch drawing pilot
+
+On the shared screen, host Split Sketch. Join by QR from one or two phones and choose **Start drawing test**. Draw the assigned part with a finger, using the dots as connection points, then tap **Submit**. The combined picture appears once all assigned players submit. Use **Return to lobby** to try the other target without rejoining, or **Cancel test** if a drawer can’t reconnect. Refreshing a phone restores its assignment and submission status, but not unsubmitted strokes.
+
+This pilot has no guessing or scoring. To inspect the two original illustrations, use the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally).
 
 ## Publish to Docker Hub and install on TrueNAS
 

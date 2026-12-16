@@ -13,8 +13,38 @@
 .sketch-page .lead { max-width: 62ch; }
 .sketch-lobby {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr);
   align-items: start;
   gap: 1rem;
 }
 .sketch-lobby .roster li { font-size: clamp(1.15rem, 3vw, 1.5rem); }
+
+.sketch-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: #fafafa;
+  border-radius: .6rem;
+}
+.sketch-phone canvas {
+  touch-action: none;
+  user-select: none;
+  outline: 1px solid var(--line);
+  cursor: crosshair;
+}
+.sketch-tip { font-size: .9rem; }
+.sketch-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.sketch-actions button { width: auto; margin: 0; }
+.sketch-phone .sketch-actions button { flex: 1; touch-action: manipulation; }
+.sketch-phone #sketch-undo, .sketch-phone #sketch-clear { background: #30334a; color: inherit; }
+.sketch-phone #sketch-player { margin-top: .75rem; }
+@media (max-width: 46rem) {
+  .sketch-lobby { grid-template-columns: 1fr; }
+  .sketch-phone { padding-top: 1rem; width: min(28rem, calc(100% - 1.5rem)); }
+  .sketch-phone .panel { padding: .85rem; }
+  .sketch-phone #player-status { margin-top: 0; }
+  .sketch-phone #sketch-target { margin-top: .55rem; }
+  .sketch-phone .back { margin-bottom: .6rem; }
+  .sketch-phone h1 { margin-bottom: .85rem; }
+}

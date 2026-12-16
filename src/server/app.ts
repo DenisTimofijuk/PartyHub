@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import { createPicturesAssets } from '../games/codenames-pictures/server/pictures-assets.js';
 import { attachPicturesSetup } from '../games/codenames-pictures/server/pictures-setup.js';
 import { attachRaceSession } from '../games/micro-racing/server/race-session.js';
+import { attachSketchPilot } from '../games/split-sketch/server/sketch-pilot.js';
+import { loadSketchTargets } from '../games/split-sketch/server/sketch-content.js';
 import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
 import { createRooms } from './rooms.js';
@@ -17,6 +19,7 @@ export function createApp(
   rulebookFile?: URL,
   picturesDirectory?: string,
 ) {
+  const sketchTargets = loadSketchTargets();
   const pictures = createPicturesAssets(rulebookFile, picturesDirectory);
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
@@ -63,14 +66,15 @@ export function createApp(
   });
   const io = new Server<ClientEvents, ServerEvents, never, SocketData>(server, {
     serveClient: false,
-    maxHttpBufferSize: 1024,
+    // A completed Split Sketch drawing can contain up to 1,000 point pairs.
+    maxHttpBufferSize: 16 * 1024,
     // Honor the browser's same-origin boundary, including WebSocket upgrades.
     allowRequest: (req, done) => done(null, allowedOrigin(req.headers.origin, req.headers.host)),
   });
   const rooms = createRooms(io, {
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
-    'split-sketch': null, // Lobby only: no game state or events in S01.
+    'split-sketch': (watchers, roster) => attachSketchPilot(io, watchers, roster, sketchTargets),
   }, hostAbsentMs);
   return { server, io };
 }

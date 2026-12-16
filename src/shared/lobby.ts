@@ -1,3 +1,4 @@
+import type { SketchClientEvents, SketchServerEvents } from '../games/split-sketch/shared/sketch.js';
 import type { PicturesClientEvents, PicturesJoinOptions, PicturesServerEvents } from '../games/codenames-pictures/shared/codenames-pictures.js';
 import type { RacingClientEvents, RacingServerEvents } from '../games/micro-racing/shared/racing.js';
 
@@ -40,13 +41,13 @@ type JoinReply =
   | { ok: true; nickname: string; token: string }
   | { ok: false; message: string; retryable?: true };
 
-export interface ServerEvents extends RacingServerEvents, PicturesServerEvents {
+export interface ServerEvents extends RacingServerEvents, PicturesServerEvents, SketchServerEvents {
   'room:role': (host: boolean) => void;
   'room:closed': () => void;
   'lobby:state': (snapshot: LobbySnapshot) => void;
 }
 
-export interface ClientEvents extends RacingClientEvents, PicturesClientEvents {
+export interface ClientEvents extends RacingClientEvents, PicturesClientEvents, SketchClientEvents {
   'room:end': (reply: (result: { ok: true } | { ok: false; message: string }) => void) => void;
   'lobby:watch': () => void;
   'player:join': (payload: JoinRequest, reply: (result: JoinReply) => void) => void;
