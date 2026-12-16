@@ -1,7 +1,7 @@
-import { ROOM_GAMES } from '../shared/lobby.js';
+import { ROOM_GAMES } from '../../../shared/lobby.js';
 import { MAX_LAPS } from '../shared/racing.js';
-import { connectRoom, mountEndRoom, showJoinLink } from './rooms.js';
-import { joinForm, mountPlayerJoin } from './player-join.js';
+import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
+import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { mountRaceDisplay } from './race-display.js';
 import { mountPhoneDrive } from './phone-drive.js';
 

@@ -1,5 +1,5 @@
 import { PICTURE_CARD_COUNT, PICTURE_MIN_PLAYERS, PICTURE_TEAMS, picturesReady, type PictureSetup } from '../shared/codenames-pictures.js';
-import type { connectRoom } from './rooms.js';
+import type { connectRoom } from '../../../client/rooms.js';
 
 export const teamName = { red: 'Red', blue: 'Blue' } as const;
 

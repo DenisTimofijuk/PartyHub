@@ -1,7 +1,7 @@
 import { PICTURE_CARD_COUNT, type PictureAssignment, type PictureChoice, type PictureKey, type PicturePlay, type PictureReply } from '../shared/codenames-pictures.js';
 import { cellLabels, mountPictureKey } from './pictures-key.js';
 import { teamName } from './pictures-setup.js';
-import type { connectRoom } from './rooms.js';
+import type { connectRoom } from '../../../client/rooms.js';
 
 const numberLabel = (index: number) => String(index + 1).padStart(2, '0');
 

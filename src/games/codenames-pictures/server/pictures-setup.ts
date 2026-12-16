@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { PICTURE_MIN_PLAYERS, isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
-import type { ClientEvents, JoinRequest, ServerEvents } from '../shared/lobby.js';
-import type { LobbyPlayer, SocketData } from './lobby.js';
+import type { ClientEvents, JoinRequest, ServerEvents } from '../../../shared/lobby.js';
+import type { LobbyPlayer, SocketData } from '../../../server/lobby.js';
 import type { PicturesDeck } from './pictures-deck.js';
 import { PicturesRound } from './pictures-round.js';
 import { generatePictureKey } from './pictures-key.js';

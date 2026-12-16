@@ -1,5 +1,10 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist/server" },
-  "include": ["src/server/**/*.ts", "src/shared/**/*.ts"]
+  "include": [
+    "src/server/**/*.ts",
+    "src/shared/**/*.ts",
+    "src/games/*/server/**/*.ts",
+    "src/games/*/shared/**/*.ts"
+  ]
 }
