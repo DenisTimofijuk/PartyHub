@@ -17,6 +17,7 @@
   align-items: start;
   gap: 1rem;
 }
+.sketch-lobby .roster { margin-top: 1rem; }
 .sketch-lobby .roster li { font-size: clamp(1.15rem, 3vw, 1.5rem); }
 
 .sketch-art {

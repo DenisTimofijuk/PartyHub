@@ -1,6 +1,6 @@
 # Building a PartyHub game
 
-Start with one playable round: host a room, join by QR, play, show results, and replay without rejoining. Follow the [approved architecture](ARCHITECTURE.md). Use Micro Racing for real-time controls and Codenames: Pictures for turn-based play and private roles. Split Sketch is an example of a small drawing pilot with private assignments.
+Start with one playable round: host a room, join by QR, play, show results, and replay without rejoining. Follow the [approved architecture](ARCHITECTURE.md). Use Micro Racing for real-time controls and Codenames: Pictures for turn-based play and private roles. Split Sketch is an example of private assignments and rotating roles.
 
 ## Add and register the game
 

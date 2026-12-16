@@ -136,6 +136,7 @@ export function mountSketchCanvas(canvas: HTMLCanvasElement, changed: () => void
       if (next?.roundId !== assignment?.roundId) {
         strokes.length = 0;
         pointCount = 0;
+        if (!next) canvas.width = 0; // Do not retain the old drawer bitmap on a guesser phone.
       }
       assignment = next;
       enabled = draw;
