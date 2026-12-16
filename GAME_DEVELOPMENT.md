@@ -1,6 +1,6 @@
 # Building a PartyHub game
 
-Start with one playable round: host a room, join by QR, play, show results, and replay without rejoining. Follow the [approved architecture](ARCHITECTURE.md). Use Micro Racing for real-time controls and Codenames: Pictures for turn-based play and private roles.
+Start with one playable round: host a room, join by QR, play, show results, and replay without rejoining. Follow the [approved architecture](ARCHITECTURE.md). Use Micro Racing for real-time controls and Codenames: Pictures for turn-based play and private roles. Split Sketch is a room-and-lobby-only example with no game hooks or events yet.
 
 ## Add and register the game
 

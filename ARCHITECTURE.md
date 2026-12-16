@@ -2,7 +2,7 @@
 
 ## Deployment and runtime
 
-One Node.js process serves the built browser app and Socket.IO on the same origin. Micro Racing and Codenames: Pictures run in separate rooms in the same process, deployable as one Docker container. Displays and phones need only a browser on the trusted LAN. The server keeps room state and credentials in memory: a phone can reconnect to a live room, but restarting PartyHub clears all rooms. There is no database, external auth or cloud runtime dependency.
+One Node.js process serves the built browser app and Socket.IO on the same origin. Micro Racing, Codenames: Pictures, and the Split Sketch lobby run in separate rooms in the same process, deployable as one Docker container. Displays and phones need only a browser on the trusted LAN. The server keeps room state and credentials in memory: a phone can reconnect to a live room, but restarting PartyHub clears all rooms. There is no database, external auth or cloud runtime dependency.
 
 ## Approved technology baseline (frozen)
 
@@ -41,7 +41,7 @@ Use event-driven updates for turn-based puzzles. For real-time games use a fixed
 - `src/server/`: HTTP entry point, rooms, lobby, and connection lifecycle.
 - `src/client/`: browser entry point, room navigation, join/resume UI, and shared styles.
 - `src/shared/`: cross-game contracts and utilities (no secrets).
-- `src/games/<game>/`: each game's client views and styles, server rules, and shared game types. Create only the subdirectories the game needs. The existing games are [Micro Racing](src/games/micro-racing/) and [Codenames: Pictures](src/games/codenames-pictures/).
+- `src/games/<game>/`: each game's client views and styles, server rules, and shared game types. Create only the subdirectories the game needs. See [Micro Racing](src/games/micro-racing/), [Codenames: Pictures](src/games/codenames-pictures/), and the lobby-only [Split Sketch](src/games/split-sketch/).
 - `tests/`: native Node tests grouped into platform, Micro Racing, and Codenames.
 
 Game names, room routes and host storage keys live in `src/shared/lobby.ts`. The two app entry points register games explicitly: `src/client/main.ts` selects browser views and `src/server/app.ts` supplies room factories. The room and lobby modules own authentication, membership and cleanup; factories supply the existing `LobbyGame` hooks. Game modules own their event declarations and asset handling, with Socket.IO types composed at the shared boundary and HTTP routes wired in the server entry point.

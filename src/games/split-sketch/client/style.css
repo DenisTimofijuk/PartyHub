@@ -1,0 +1,20 @@
+.sketch-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3rem;
+  height: 3rem;
+  border-radius: .75rem;
+  background: #392656;
+  color: #ead7ff;
+  font-size: 1.8rem;
+}
+
+.sketch-page { --accent: #dcc0ff; }
+.sketch-page .lead { max-width: 62ch; }
+.sketch-lobby {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.sketch-lobby .roster li { font-size: clamp(1.15rem, 3vw, 1.5rem); }

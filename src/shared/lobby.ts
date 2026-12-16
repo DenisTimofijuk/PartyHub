@@ -5,6 +5,7 @@ export const ROOM_GAMES = {
   // Preserve the host storage keys used by existing browser sessions.
   'micro-racing': { path: '/micro-racing', api: '/api/racing-rooms', name: 'Micro Racing', hostPrefix: 'partyhub:room-host:' },
   'codenames-pictures': { path: '/codenames-pictures', api: '/api/codenames-rooms', name: 'Codenames: Pictures', hostPrefix: 'partyhub:codenames-pictures:room-host:' },
+  'split-sketch': { path: '/split-sketch', api: '/api/split-sketch-rooms', name: 'Split Sketch', hostPrefix: 'partyhub:split-sketch:room-host:' },
 } as const;
 export type RoomGame = keyof typeof ROOM_GAMES;
 export const DEFAULT_ROOM_GAME: RoomGame = 'micro-racing'; // Legacy Socket.IO clients may omit the game.
