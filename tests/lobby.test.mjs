@@ -478,7 +478,7 @@ test('Codenames setup authorizes atomic self-claims, readiness, role changes and
   const ready = until(display, 'pictures:setup', s => s.red.ready && s.blue.ready);
   assert.deepEqual(await ack(blueA).emitWithAck('pictures:spymaster', true), { ok: true });
   const publicSetup = await ready;
-  assert.deepEqual(Object.keys(publicSetup).sort(), ['blue', 'red']);
+  assert.deepEqual(Object.keys(publicSetup).sort(), ['blue', 'phase', 'red']);
   assert.deepEqual(Object.keys(publicSetup.red.players[0]).sort(), ['connected', 'nickname', 'role']);
 
   async function resume(player, role) {
@@ -530,4 +530,106 @@ test('Codenames setup authorizes atomic self-claims, readiness, role changes and
   assert.equal((await ack(remote).emitWithAck('player:resume', { token: winner.token })).ok, false);
   assert.equal(remoteUpdates, 1);
   assert.deepEqual(mine, []);
+});
+
+test('only the ready room host can start Codenames once, locking existing assignments and joins', async t => {
+  const { client, createRoom } = await fixture(t, '');
+  const api = '/api/codenames-rooms';
+  const room = await createRoom(api);
+  const other = await createRoom(api);
+  const open = (target, hostToken) => client({ auth: { game: 'codenames-pictures', roomId: target.id, hostToken } });
+  const ack = socket => socket.timeout(1000);
+  const start = socket => ack(socket).emitWithAck('pictures:start');
+  function watchPictures(socket) {
+    const next = signal(socket, 'pictures:setup');
+    socket.emit('lobby:watch');
+    return next;
+  }
+  async function join(socket, nickname, team) {
+    const result = await ack(socket).emitWithAck('player:join', { nickname, team });
+    assert.equal(result.ok, true);
+    return result.token;
+  }
+
+  const host = await open(room, room.hostToken);
+  const observer = await open(room, other.hostToken);
+  const otherHost = await open(other, other.hostToken);
+  const raceHost = await client({ host: true });
+  assert.equal((await watchPictures(host)).phase, 'setup');
+  assert.equal((await watchPictures(observer)).phase, 'setup');
+  assert.equal((await watchPictures(otherHost)).phase, 'setup');
+  assert.match((await start(observer)).message, /Only the host display/);
+  assert.match((await start(host)).message, /Both teams must be ready/);
+  await watch(raceHost);
+  await assert.rejects(raceHost.timeout(100).emitWithAck('pictures:start'), /timed out/);
+
+  const redSpy = await open(room);
+  const redOp = await open(room);
+  const blueSpy = await open(room);
+  const blueOp = await open(room);
+  const spyToken = await join(redSpy, 'Scout', 'red');
+  await join(redOp, 'Ruby', 'red');
+  const opToken = await join(blueOp, 'Ocean', 'blue');
+  await join(blueSpy, 'Sky', 'blue');
+  assert.equal((await ack(redSpy).emitWithAck('pictures:spymaster', true)).ok, true);
+  const ready = until(host, 'pictures:setup', s => s.red.ready && s.blue.ready);
+  assert.equal((await ack(blueSpy).emitWithAck('pictures:spymaster', true)).ok, true);
+  await ready;
+  assert.match((await start(redSpy)).message, /Only the host display/);
+
+  const noLongerReady = until(host, 'pictures:setup', s => !s.blue.ready);
+  blueOp.disconnect();
+  assert.equal((await noLongerReady).phase, 'setup');
+  assert.match((await start(host)).message, /Both teams must be ready/);
+  const blueBack = await open(room);
+  const readyAgain = until(host, 'pictures:setup', s => s.blue.ready);
+  assert.equal((await ack(blueBack).emitWithAck('player:resume', { token: opToken })).ok, true);
+  await readyAgain;
+
+  // A second authorized display can race the request, but the transition only happens once.
+  const secondHost = await open(room, room.hostToken);
+  await watchPictures(secondHost);
+  await watchPictures(redOp);
+  const phaseEvents = [];
+  observer.on('pictures:setup', s => phaseEvents.push(s.phase));
+  const synced = [host, observer, redOp].map(socket => until(socket, 'pictures:setup', s => s.phase === 'playing'));
+  const started = await Promise.all([start(host), start(secondHost)]);
+  assert.equal(started.filter(result => result.ok).length, 1);
+  assert.match(started.find(result => !result.ok).message, /already started/);
+  const [publicSetup, secondView, phoneView] = await Promise.all(synced);
+  assert.deepEqual(publicSetup, secondView);
+  assert.deepEqual(publicSetup, phoneView);
+  assert.match((await start(host)).message, /already started/);
+  assert.match((await start(observer)).message, /Only the host display/);
+  assert.deepEqual(phaseEvents, ['playing']);
+
+  const late = await open(room);
+  const lateView = await watchPictures(late);
+  assert.equal(lateView.phase, 'playing');
+  assert.match((await ack(late).emitWithAck('player:join', { nickname: 'Late', team: 'red' })).message, /already started/);
+  assert.match((await ack(redOp).emitWithAck('pictures:team', 'blue')).message, /locked/);
+  assert.match((await ack(redSpy).emitWithAck('pictures:spymaster', false)).message, /locked/);
+
+  const offline = until(observer, 'pictures:setup', s => s.red.players.some(p => p.nickname === 'Scout' && !p.connected));
+  redSpy.disconnect();
+  const dropped = await offline;
+  assert.equal(dropped.phase, 'playing');
+  assert.deepEqual(dropped.red.players.find(p => p.nickname === 'Scout'), { nickname: 'Scout', role: 'spymaster', connected: false });
+  assert.match((await ack(redOp).emitWithAck('pictures:spymaster', true)).message, /locked/);
+
+  const returning = await open(room);
+  const assignment = signal(returning, 'pictures:assignment');
+  const online = until(observer, 'pictures:setup', s => s.red.players.some(p => p.nickname === 'Scout' && p.connected));
+  assert.equal((await ack(returning).emitWithAck('player:resume', { token: spyToken })).ok, true);
+  assert.deepEqual(await assignment, { team: 'red', role: 'spymaster' });
+  assert.deepEqual(await online, publicSetup);
+
+  const otherPhone = await open(other);
+  assert.equal((await watchPictures(otherPhone)).phase, 'setup');
+  await join(otherPhone, 'New room', 'blue');
+  assert.equal((await ack(raceHost).emitWithAck('race:laps', 3)).ok, true);
+  const closed = signal(observer, 'room:closed');
+  assert.equal((await ack(host).emitWithAck('room:end')).ok, true);
+  await closed;
+  assert.ok(otherHost.connected && otherPhone.connected && raceHost.connected);
 });

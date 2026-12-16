@@ -156,6 +156,7 @@ body.tv-racing { overflow: hidden; }
 
 .pictures-sidebar .qr-area img { width: min(100%, 12rem); }
 .picture-setup { margin-top: .75rem; }
+#picture-start { margin-bottom: .65rem; }
 .picture-setup p { margin: 0 0 .45rem; }
 .picture-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .picture-team { padding: .6rem; border: 1px solid var(--line); border-top: 3px solid; border-radius: .55rem; }

@@ -64,13 +64,14 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
     <section class="panel">
-      ${joinForm('Scout', `
+      <div id="picture-join-fields">${joinForm('Scout', `
         <label for="picture-join-team">Team</label>
         <select id="picture-join-team" required>
           <option value="">Choose Red or Blue</option>
           ${PICTURE_TEAMS.map(team => `<option value="${team}">${teamName[team]}</option>`).join('')}
-        </select>`)}
+        </select>`)}</div>
       <p class="status" id="player-status" role="status">Connecting…</p>
+      <p class="status" id="picture-play-status" role="status" hidden></p>
       <div id="waiting" hidden>
         <h2 id="pictures-player"></h2>
         <p id="picture-assignment" class="eyebrow" role="status"></p>
@@ -85,9 +86,13 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
     </section>`;
   const socket = connectRoom(game, id, true);
   const joinTeam = app.querySelector<HTMLSelectElement>('#picture-join-team')!;
+  const joinFields = app.querySelector<HTMLElement>('#picture-join-fields')!;
+  const controls = app.querySelector<HTMLElement>('.picture-controls')!;
+  const playStatus = app.querySelector<HTMLElement>('#picture-play-status')!;
   const teamButtons = [...app.querySelectorAll<HTMLButtonElement>('[data-picture-team]')];
   const spymaster = app.querySelector<HTMLButtonElement>('#picture-spymaster')!;
-  const feedback = app.querySelector('#picture-feedback')!;
+  const feedback = app.querySelector<HTMLElement>('#picture-feedback')!;
+  const playerStatus = app.querySelector<HTMLElement>('#player-status')!;
   const assignment = app.querySelector('#picture-assignment')!;
   let me: PictureAssignment | undefined;
   let setup: PictureSetup | undefined;
@@ -95,7 +100,15 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   let pending = false;
 
   function render() {
-    const disabled = !online || pending || !me || !setup;
+    const playing = setup?.phase === 'playing';
+    controls.hidden = playing;
+    joinFields.hidden = playing;
+    playStatus.hidden = !playing;
+    playerStatus.hidden = playing && !online;
+    playStatus.textContent = !playing ? '' : online ? 'Game started. Your team and role are locked.'
+      : 'Game in progress. This room is closed to new players.';
+    feedback.hidden = playing;
+    const disabled = playing || !online || pending || !me || !setup;
     const spy = me && setup?.[me.team].players.find(player => player.role === 'spymaster');
     const isSpy = me?.role === 'spymaster';
     assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Spymaster' : 'Operative'}` : '';
@@ -106,7 +119,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   }
 
   async function act(request: () => Promise<PictureReply>) {
-    if (!online || pending) return;
+    if (!online || pending || setup?.phase !== 'setup') return;
     const connection = socket.id;
     pending = true;
     feedback.textContent = '';
