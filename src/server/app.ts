@@ -70,6 +70,7 @@ export function createApp(
   const rooms = createRooms(io, {
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
+    'split-sketch': null, // Lobby only: no game state or events in S01.
   }, hostAbsentMs);
   return { server, io };
 }

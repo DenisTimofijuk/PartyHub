@@ -2,9 +2,11 @@ import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type RoomGame }
 import { mountRoomDirectory, type DirectoryView } from './rooms.js';
 import { racingViews } from '../games/micro-racing/client/micro-racing.js';
 import { picturesViews } from '../games/codenames-pictures/client/codenames-pictures.js';
+import { sketchViews } from '../games/split-sketch/client/split-sketch.js';
 import './style.css';
 import '../games/micro-racing/client/style.css';
 import '../games/codenames-pictures/client/style.css';
+import '../games/split-sketch/client/style.css';
 
 type RoomView = (app: HTMLElement, id: string) => void;
 const views: Record<RoomGame, {
@@ -16,6 +18,7 @@ const views: Record<RoomGame, {
 }> = {
   'micro-racing': racingViews,
   'codenames-pictures': picturesViews,
+  'split-sketch': sketchViews,
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;

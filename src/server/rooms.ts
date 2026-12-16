@@ -20,7 +20,7 @@ const DEFAULT_IDLE_MS = 5 * 60 * 1000;
 
 type RoomFactory = (watchers: string, roster: () => LobbyPlayer[]) => LobbyGame;
 
-export function createRooms(io: RoomIO, games: Record<RoomGame, RoomFactory>, idleMs = DEFAULT_IDLE_MS) {
+export function createRooms(io: RoomIO, games: Record<RoomGame, RoomFactory | null>, idleMs = DEFAULT_IDLE_MS) {
   const rooms = new Map<string, Room>();
 
   function close(room: Room) {
@@ -87,7 +87,8 @@ export function createRooms(io: RoomIO, games: Record<RoomGame, RoomFactory>, id
       do { id = randomBytes(4).toString('hex'); } while (rooms.has(id));
       const hostToken = randomBytes(32).toString('base64url');
       const watchers = `watch:${id}`;
-      const lobby = createLobby(io, watchers, roster => games[game](watchers, roster));
+      const factory = games[game];
+      const lobby = createLobby(io, watchers, factory ? roster => factory(watchers, roster) : undefined);
       rooms.set(id, { id, game, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby });
       return { id, hostToken };
     },
