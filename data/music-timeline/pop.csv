@@ -1,0 +1,501 @@
+title,artist,year,year_basis,tier,evidence
+Mona Lisa,Nat King Cole,1950,recording_or_release_year,essentials,editor_pick
+The Tennessee Waltz,Patti Page,1950,recording_or_release_year,essentials,editor_pick
+Cry,Johnnie Ray,1951,recording_or_release_year,essentials,editor_pick
+Because of You,Tony Bennett,1951,recording_or_release_year,essentials,editor_pick
+Here in My Heart,Al Martino,1952,recording_or_release_year,essentials,editor_pick
+You Belong to Me,Jo Stafford,1952,recording_or_release_year,essentials,editor_pick
+Santa Baby,Eartha Kitt,1953,recording_or_release_year,essentials,editor_pick
+Vaya con Dios,Les Paul & Mary Ford,1953,recording_or_release_year,essentials,editor_pick
+Secret Love,Doris Day,1954,recording_or_release_year,essentials,editor_pick
+Mr. Sandman,The Chordettes,1954,recording_or_release_year,essentials,editor_pick
+Only You (And You Alone),The Platters,1955,recording_or_release_year,essentials,editor_pick
+Memories Are Made of This,Dean Martin,1956,recording_or_release_year,essentials,editor_pick
+"Que Sera, Sera (Whatever Will Be, Will Be)",Doris Day,1956,recording_or_release_year,essentials,editor_pick
+Diana,Paul Anka,1957,recording_or_release_year,essentials,editor_pick
+My Happiness,Connie Francis,1958,first_chart_year_in_sources,essentials,us_uk_chart
+Nel blu dipinto di blu (Volare),Domenico Modugno,1958,recording_or_release_year,essentials,editor_pick
+Smoke Gets in Your Eyes,The Platters,1958,recording_or_release_year,essentials,editor_pick
+Rockin' Around The Christmas Tree,Brenda Lee,1960,first_chart_year_in_sources,essentials,us_uk_chart
+The Twist,Chubby Checker,1960,first_chart_year_in_sources,essentials,us_uk_chart
+Everybody's Somebody's Fool,Connie Francis,1960,first_chart_year_in_sources,essentials,us_uk_chart
+My Heart Has A Mind Of Its Own,Connie Francis,1960,first_chart_year_in_sources,essentials,us_uk_chart
+Chain Gang,Sam Cooke,1960,first_chart_year_in_sources,essentials,us_uk_chart
+Pony Time,Chubby Checker,1961,first_chart_year_in_sources,essentials,us_uk_chart
+Ramblin' Rose,Nat King Cole,1962,first_chart_year_in_sources,essentials,us_uk_chart
+Be My Baby,The Ronettes,1963,first_chart_year_in_sources,essentials,us_uk_chart
+Downtown,Petula Clark,1964,recording_or_release_year,essentials,editor_pick
+Baby Love,The Supremes,1964,first_chart_year_in_sources,essentials,us_uk_chart
+Where Did Our Love Go,The Supremes,1964,first_chart_year_in_sources,essentials,us_uk_chart
+Stop! In the Name of Love,The Supremes,1965,recording_or_release_year,essentials,editor_pick
+My Girl,The Temptations,1965,first_chart_year_in_sources,essentials,us_uk_chart
+Reach Out I'll Be There,Four Tops,1966,first_chart_year_in_sources,essentials,us_uk_chart
+You Keep Me Hangin' On,The Supremes,1966,first_chart_year_in_sources,essentials,us_uk_chart
+I Was Made To Love Her,Stevie Wonder,1967,first_chart_year_in_sources,essentials,us_uk_chart
+"A Little Bit Me, A Little Bit You",The Monkees,1967,first_chart_year_in_sources,essentials,us_uk_chart
+I Heard It Through The Grapevine,Marvin Gaye,1968,first_chart_year_in_sources,essentials,us_uk_chart
+(Sittin' On) The Dock Of The Bay,Otis Redding,1968,first_chart_year_in_sources,essentials,us_uk_chart
+For Once In My Life,Stevie Wonder,1968,first_chart_year_in_sources,essentials,us_uk_chart
+I Can't Get Next To You,The Temptations,1969,first_chart_year_in_sources,essentials,us_uk_chart
+Ain't No Mountain High Enough,Diana Ross,1970,first_chart_year_in_sources,essentials,us_uk_chart
+Spanish Harlem,Aretha Franklin,1971,first_chart_year_in_sources,essentials,us_uk_chart
+"Gypsys, Tramps & Thieves",Cher,1971,first_chart_year_in_sources,essentials,us_uk_chart
+You're So Vain,Carly Simon,1972,first_chart_year_in_sources,essentials,us_uk_chart
+Ben,Michael Jackson,1972,first_chart_year_in_sources,essentials,us_uk_chart
+The First Time Ever I Saw Your Face,Roberta Flack,1972,first_chart_year_in_sources,essentials,us_uk_chart
+Superstition,Stevie Wonder,1972,first_chart_year_in_sources,essentials,us_uk_chart
+Top Of The World,Carpenters,1973,first_chart_year_in_sources,essentials,us_uk_chart
+Don't Let The Sun Go Down On Me,Elton John,1974,first_chart_year_in_sources,essentials,us_uk_chart
+Lucy In The Sky With Diamonds,Elton John,1974,first_chart_year_in_sources,essentials,us_uk_chart
+Theme From Mahogany (Do You Know Where You're Going To),Diana Ross,1975,first_chart_year_in_sources,essentials,us_uk_chart
+Dancing Queen,ABBA,1976,recording_or_release_year,essentials,editor_pick
+I Wish,Stevie Wonder,1976,first_chart_year_in_sources,essentials,us_uk_chart
+How Deep Is Your Love,Bee Gees,1977,first_chart_year_in_sources,essentials,us_uk_chart
+Stayin' Alive,Bee Gees,1977,recording_or_release_year,essentials,editor_pick
+Night Fever,Bee Gees,1978,first_chart_year_in_sources,essentials,us_uk_chart
+Too Much Heaven,Bee Gees,1978,first_chart_year_in_sources,essentials,us_uk_chart
+Le Freak,Chic,1978,first_chart_year_in_sources,essentials,us_uk_chart
+MacArthur Park,Donna Summer,1978,first_chart_year_in_sources,essentials,us_uk_chart
+I Will Survive,Gloria Gaynor,1978,first_chart_year_in_sources,essentials,us_uk_chart
+Y.M.C.A.,Village People,1978,first_chart_year_in_sources,essentials,us_uk_chart
+Tragedy,Bee Gees,1979,first_chart_year_in_sources,essentials,us_uk_chart
+Don't Stop 'Til You Get Enough,Michael Jackson,1979,first_chart_year_in_sources,essentials,us_uk_chart
+Rock With You,Michael Jackson,1979,first_chart_year_in_sources,essentials,us_uk_chart
+We Are Family,Sister Sledge,1979,first_chart_year_in_sources,essentials,us_uk_chart
+Don't You Want Me,The Human League,1981,first_chart_year_in_sources,essentials,us_uk_chart
+Time (Clock Of The Heart),Culture Club,1982,first_chart_year_in_sources,essentials,us_uk_chart
+Truly,Lionel Richie,1982,first_chart_year_in_sources,essentials,us_uk_chart
+Thriller,Michael Jackson,1982,recording_or_release_year,essentials,editor_pick
+Tell Her About It,Billy Joel,1983,first_chart_year_in_sources,essentials,us_uk_chart
+Karma Chameleon,Culture Club,1983,first_chart_year_in_sources,essentials,us_uk_chart
+Is There Something I Should Know,Duran Duran,1983,first_chart_year_in_sources,essentials,us_uk_chart
+The Reflex,Duran Duran,1984,first_chart_year_in_sources,essentials,us_uk_chart
+The Wild Boys,Duran Duran,1984,first_chart_year_in_sources,essentials,us_uk_chart
+Hello,Lionel Richie,1984,first_chart_year_in_sources,essentials,us_uk_chart
+Like a Virgin,Madonna,1984,recording_or_release_year,essentials,editor_pick
+Against All Odds (Take A Look At Me Now),Phil Collins,1984,first_chart_year_in_sources,essentials,us_uk_chart
+When Doves Cry,Prince,1984,first_chart_year_in_sources,essentials,us_uk_chart
+Purple Rain,Prince And The Revolution,1984,first_chart_year_in_sources,essentials,us_uk_chart
+What's Love Got To Do With It,Tina Turner,1984,first_chart_year_in_sources,essentials,us_uk_chart
+Last Christmas,Wham!,1984,recording_or_release_year,essentials,editor_pick
+Wake Me Up Before You Go-Go,Wham!,1984,first_chart_year_in_sources,essentials,us_uk_chart
+A View To A Kill,Duran Duran,1985,first_chart_year_in_sources,essentials,us_uk_chart
+"Say You, Say Me",Lionel Richie,1985,first_chart_year_in_sources,essentials,us_uk_chart
+Crazy For You,Madonna,1985,first_chart_year_in_sources,essentials,us_uk_chart
+One More Night,Phil Collins,1985,first_chart_year_in_sources,essentials,us_uk_chart
+Everybody Wants To Rule The World,Tears For Fears,1985,first_chart_year_in_sources,essentials,us_uk_chart
+I'm Your Man,Wham!,1985,first_chart_year_in_sources,essentials,us_uk_chart
+Notorious,Duran Duran,1986,first_chart_year_in_sources,essentials,us_uk_chart
+Open Your Heart,Madonna,1986,first_chart_year_in_sources,essentials,us_uk_chart
+Kiss,Prince And The Revolution,1986,first_chart_year_in_sources,essentials,us_uk_chart
+Human,The Human League,1986,first_chart_year_in_sources,essentials,us_uk_chart
+The Edge Of Heaven,Wham!,1986,first_chart_year_in_sources,essentials,us_uk_chart
+Faith,George Michael,1987,first_chart_year_in_sources,essentials,us_uk_chart
+Who's That Girl,Madonna,1987,first_chart_year_in_sources,essentials,us_uk_chart
+Never Gonna Give You Up,Rick Astley,1987,first_chart_year_in_sources,essentials,us_uk_chart
+Didn't We Almost Have It All,Whitney Houston,1987,first_chart_year_in_sources,essentials,us_uk_chart
+I Wanna Dance with Somebody (Who Loves Me),Whitney Houston,1987,recording_or_release_year,essentials,editor_pick
+So Emotional,Whitney Houston,1987,first_chart_year_in_sources,essentials,us_uk_chart
+Monkey,George Michael,1988,first_chart_year_in_sources,essentials,us_uk_chart
+One More Try,George Michael,1988,first_chart_year_in_sources,essentials,us_uk_chart
+The Loco-Motion,Kylie Minogue,1988,first_chart_year_in_sources,essentials,us_uk_chart
+Groovy Kind Of Love,Phil Collins,1988,first_chart_year_in_sources,essentials,us_uk_chart
+Two Hearts,Phil Collins,1988,first_chart_year_in_sources,essentials,us_uk_chart
+Together Forever,Rick Astley,1988,first_chart_year_in_sources,essentials,us_uk_chart
+Where Do Broken Hearts Go,Whitney Houston,1988,first_chart_year_in_sources,essentials,us_uk_chart
+We Didn't Start The Fire,Billy Joel,1989,first_chart_year_in_sources,essentials,us_uk_chart
+Don't Wanna Lose You,Gloria Estefan,1989,first_chart_year_in_sources,essentials,us_uk_chart
+Miss You Much,Janet Jackson,1989,first_chart_year_in_sources,essentials,us_uk_chart
+Like A Prayer,Madonna,1989,first_chart_year_in_sources,essentials,us_uk_chart
+Another Day In Paradise,Phil Collins,1989,first_chart_year_in_sources,essentials,us_uk_chart
+If You Don't Know Me By Now,Simply Red,1989,first_chart_year_in_sources,essentials,us_uk_chart
+Sowing The Seeds Of Love,Tears For Fears,1989,first_chart_year_in_sources,essentials,us_uk_chart
+Escapade,Janet Jackson,1990,first_chart_year_in_sources,essentials,us_uk_chart
+Coming Out Of The Dark,Gloria Estefan,1991,first_chart_year_in_sources,essentials,us_uk_chart
+Joyride,Roxette,1991,first_chart_year_in_sources,essentials,us_uk_chart
+All That She Wants,Ace Of Base,1993,first_chart_year_in_sources,essentials,us_uk_chart
+The Power Of Love,Celine Dion,1993,first_chart_year_in_sources,essentials,us_uk_chart
+Again,Janet Jackson,1993,first_chart_year_in_sources,essentials,us_uk_chart
+That's The Way Love Goes,Janet Jackson,1993,first_chart_year_in_sources,essentials,us_uk_chart
+Hero,Mariah Carey,1993,first_chart_year_in_sources,essentials,us_uk_chart
+The Sign,Ace Of Base,1994,first_chart_year_in_sources,essentials,us_uk_chart
+I'll Make Love To You,Boyz II Men,1994,first_chart_year_in_sources,essentials,us_uk_chart
+On Bended Knee,Boyz II Men,1994,first_chart_year_in_sources,essentials,us_uk_chart
+All I Want for Christmas Is You,Mariah Carey,1994,recording_or_release_year,essentials,editor_pick
+"No More ""I Love You's""",Annie Lennox,1995,first_chart_year_in_sources,essentials,us_uk_chart
+Water Runs Dry,Boyz II Men,1995,first_chart_year_in_sources,essentials,us_uk_chart
+Fantasy,Mariah Carey,1995,first_chart_year_in_sources,essentials,us_uk_chart
+Back For Good,Take That,1995,first_chart_year_in_sources,essentials,us_uk_chart
+It's All Coming Back To Me Now,Celine Dion,1996,first_chart_year_in_sources,essentials,us_uk_chart
+Always Be My Baby,Mariah Carey,1996,first_chart_year_in_sources,essentials,us_uk_chart
+2 Become 1,Spice Girls,1996,first_chart_year_in_sources,essentials,us_uk_chart
+Say You'll Be There,Spice Girls,1996,first_chart_year_in_sources,essentials,us_uk_chart
+Wannabe,Spice Girls,1996,recording_or_release_year,essentials,editor_pick
+Un-Break My Heart,Toni Braxton,1996,first_chart_year_in_sources,essentials,us_uk_chart
+Barbie Girl,Aqua,1997,first_chart_year_in_sources,essentials,us_uk_chart
+Quit Playing Games (With My Heart),Backstreet Boys,1997,first_chart_year_in_sources,essentials,us_uk_chart
+4 Seasons Of Loneliness,Boyz II Men,1997,first_chart_year_in_sources,essentials,us_uk_chart
+Honey,Mariah Carey,1997,first_chart_year_in_sources,essentials,us_uk_chart
+Truly Madly Deeply,Savage Garden,1997,first_chart_year_in_sources,essentials,us_uk_chart
+Too Much,Spice Girls,1997,first_chart_year_in_sources,essentials,us_uk_chart
+All I Have To Give,Backstreet Boys,1998,first_chart_year_in_sources,essentials,us_uk_chart
+...Baby One More Time,Britney Spears,1998,recording_or_release_year,essentials,editor_pick
+My Heart Will Go On,Celine Dion,1998,first_chart_year_in_sources,essentials,us_uk_chart
+Believe,Cher,1998,first_chart_year_in_sources,essentials,us_uk_chart
+My All,Mariah Carey,1998,first_chart_year_in_sources,essentials,us_uk_chart
+Goodbye,Spice Girls,1998,first_chart_year_in_sources,essentials,us_uk_chart
+Stop,Spice Girls,1998,first_chart_year_in_sources,essentials,us_uk_chart
+Nice & Slow,Usher,1998,first_chart_year_in_sources,essentials,us_uk_chart
+I Want It That Way,Backstreet Boys,1999,first_chart_year_in_sources,essentials,us_uk_chart
+"Bills, Bills, Bills",Destiny's Child,1999,first_chart_year_in_sources,essentials,us_uk_chart
+Say My Name,Destiny's Child,1999,first_chart_year_in_sources,essentials,us_uk_chart
+If You Had My Love,Jennifer Lopez,1999,first_chart_year_in_sources,essentials,us_uk_chart
+Livin' La Vida Loca,Ricky Martin,1999,first_chart_year_in_sources,essentials,us_uk_chart
+I Knew I Loved You,Savage Garden,1999,first_chart_year_in_sources,essentials,us_uk_chart
+Swear It Again,Westlife,1999,first_chart_year_in_sources,essentials,us_uk_chart
+My Love Is Your Love,Whitney Houston,1999,first_chart_year_in_sources,essentials,us_uk_chart
+Come On Over Baby (All I Want Is You),Christina Aguilera,2000,first_chart_year_in_sources,essentials,us_uk_chart
+Love Don't Cost A Thing,Jennifer Lopez,2000,first_chart_year_in_sources,essentials,us_uk_chart
+It's Gonna Be Me,'N Sync,2000,first_chart_year_in_sources,essentials,us_uk_chart
+Never Had A Dream Come True,S Club 7,2000,first_chart_year_in_sources,essentials,us_uk_chart
+He Wasn't Man Enough,Toni Braxton,2000,first_chart_year_in_sources,essentials,us_uk_chart
+Bootylicious,Destiny's Child,2001,first_chart_year_in_sources,essentials,us_uk_chart
+Survivor,Destiny's Child,2001,first_chart_year_in_sources,essentials,us_uk_chart
+Ain't It Funny,Jennifer Lopez Featuring Ja Rule,2001,first_chart_year_in_sources,essentials,us_uk_chart
+Can't Get You Out of My Head,Kylie Minogue,2001,recording_or_release_year,essentials,editor_pick
+"Whenever, Wherever",Shakira,2001,first_chart_year_in_sources,essentials,us_uk_chart
+U Got It Bad,Usher,2001,first_chart_year_in_sources,essentials,us_uk_chart
+U Remind Me,Usher,2001,first_chart_year_in_sources,essentials,us_uk_chart
+Cry Me A River,Justin Timberlake,2002,first_chart_year_in_sources,essentials,us_uk_chart
+Like I Love You,Justin Timberlake,2002,first_chart_year_in_sources,essentials,us_uk_chart
+Girlfriend,'N Sync Featuring Nelly,2002,first_chart_year_in_sources,essentials,us_uk_chart
+Just Like A Pill,P!nk,2002,first_chart_year_in_sources,essentials,us_uk_chart
+Crazy In Love,Beyonce Featuring Jay Z,2003,first_chart_year_in_sources,essentials,us_uk_chart
+Lose My Breath,Destiny's Child,2004,first_chart_year_in_sources,essentials,us_uk_chart
+Since U Been Gone,Kelly Clarkson,2004,first_chart_year_in_sources,essentials,us_uk_chart
+These Words,Natasha Bedingfield,2004,first_chart_year_in_sources,essentials,us_uk_chart
+Hollaback Girl,Gwen Stefani,2005,first_chart_year_in_sources,essentials,us_uk_chart
+You're Beautiful,James Blunt,2005,first_chart_year_in_sources,essentials,us_uk_chart
+So Sick,Ne-Yo,2005,first_chart_year_in_sources,essentials,us_uk_chart
+Pon de Replay,Rihanna,2005,first_chart_year_in_sources,essentials,us_uk_chart
+Irreplaceable,Beyonce,2006,first_chart_year_in_sources,essentials,us_uk_chart
+London Bridge,Fergie,2006,first_chart_year_in_sources,essentials,us_uk_chart
+SexyBack,Justin Timberlake,2006,first_chart_year_in_sources,essentials,us_uk_chart
+Hips Don't Lie,Shakira featuring Wyclef Jean,2006,recording_or_release_year,essentials,editor_pick
+No One,Alicia Keys,2007,first_chart_year_in_sources,essentials,us_uk_chart
+Bleeding Love,Leona Lewis,2007,first_chart_year_in_sources,essentials,us_uk_chart
+Makes Me Wonder,Maroon 5,2007,first_chart_year_in_sources,essentials,us_uk_chart
+If I Were A Boy,Beyonce,2008,first_chart_year_in_sources,essentials,us_uk_chart
+Womanizer,Britney Spears,2008,first_chart_year_in_sources,essentials,us_uk_chart
+I Kissed A Girl,Katy Perry,2008,first_chart_year_in_sources,essentials,us_uk_chart
+Take A Bow,Rihanna,2008,first_chart_year_in_sources,essentials,us_uk_chart
+3,Britney Spears,2009,first_chart_year_in_sources,essentials,us_uk_chart
+In My Head,Jason Derulo,2009,first_chart_year_in_sources,essentials,us_uk_chart
+Whatcha Say,Jason Derulo,2009,first_chart_year_in_sources,essentials,us_uk_chart
+My Life Would Suck Without You,Kelly Clarkson,2009,first_chart_year_in_sources,essentials,us_uk_chart
+Bad Romance,Lady Gaga,2009,recording_or_release_year,essentials,editor_pick
+Poker Face,Lady Gaga,2009,first_chart_year_in_sources,essentials,us_uk_chart
+Party In The U.S.A.,Miley Cyrus,2009,first_chart_year_in_sources,essentials,us_uk_chart
+Boom Boom Pow,The Black Eyed Peas,2009,first_chart_year_in_sources,essentials,us_uk_chart
+Rolling in the Deep,Adele,2010,recording_or_release_year,essentials,editor_pick
+Grenade,Bruno Mars,2010,first_chart_year_in_sources,essentials,us_uk_chart
+Firework,Katy Perry,2010,first_chart_year_in_sources,essentials,us_uk_chart
+Last Friday Night (T.G.I.F.),Katy Perry,2010,first_chart_year_in_sources,essentials,us_uk_chart
+Teenage Dream,Katy Perry,2010,first_chart_year_in_sources,essentials,us_uk_chart
+F**kin' Perfect,P!nk,2010,first_chart_year_in_sources,essentials,us_uk_chart
+Raise Your Glass,P!nk,2010,first_chart_year_in_sources,essentials,us_uk_chart
+Only Girl (In The World),Rihanna,2010,first_chart_year_in_sources,essentials,us_uk_chart
+Feel So Close,Calvin Harris,2011,first_chart_year_in_sources,essentials,us_uk_chart
+Good Feeling,Flo Rida,2011,first_chart_year_in_sources,essentials,us_uk_chart
+Born This Way,Lady Gaga,2011,first_chart_year_in_sources,essentials,us_uk_chart
+What Makes You Beautiful,One Direction,2011,first_chart_year_in_sources,essentials,us_uk_chart
+Locked Out Of Heaven,Bruno Mars,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Call Me Maybe,Carly Rae Jepsen,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Whistle,Flo Rida,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Boyfriend,Justin Bieber,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Part Of Me,Katy Perry,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Let Me Love You (Until You Learn To Love Yourself),Ne-Yo,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Gangnam Style,PSY,2012,recording_or_release_year,essentials,editor_pick
+Diamonds,Rihanna,2012,first_chart_year_in_sources,essentials,us_uk_chart
+We Are Never Ever Getting Back Together,Taylor Swift,2012,first_chart_year_in_sources,essentials,us_uk_chart
+Wake Me Up!,Avicii,2013,first_chart_year_in_sources,essentials,us_uk_chart
+Roar,Katy Perry,2013,first_chart_year_in_sources,essentials,us_uk_chart
+Royals,Lorde,2013,first_chart_year_in_sources,essentials,us_uk_chart
+We Can't Stop,Miley Cyrus,2013,first_chart_year_in_sources,essentials,us_uk_chart
+Wrecking Ball,Miley Cyrus,2013,first_chart_year_in_sources,essentials,us_uk_chart
+Best Song Ever,One Direction,2013,first_chart_year_in_sources,essentials,us_uk_chart
+Summer,Calvin Harris,2014,first_chart_year_in_sources,essentials,us_uk_chart
+Sing,Ed Sheeran,2014,first_chart_year_in_sources,essentials,us_uk_chart
+Thinking Out Loud,Ed Sheeran,2014,first_chart_year_in_sources,essentials,us_uk_chart
+Maps,Maroon 5,2014,first_chart_year_in_sources,essentials,us_uk_chart
+Stay With Me,Sam Smith,2014,first_chart_year_in_sources,essentials,us_uk_chart
+Shake It Off,Taylor Swift,2014,first_chart_year_in_sources,essentials,us_uk_chart
+Hello,Adele,2015,first_chart_year_in_sources,essentials,us_uk_chart
+Want To Want Me,Jason Derulo,2015,first_chart_year_in_sources,essentials,us_uk_chart
+Love Yourself,Justin Bieber,2015,first_chart_year_in_sources,essentials,us_uk_chart
+Sorry,Justin Bieber,2015,first_chart_year_in_sources,essentials,us_uk_chart
+What Do You Mean?,Justin Bieber,2015,first_chart_year_in_sources,essentials,us_uk_chart
+Drag Me Down,One Direction,2015,first_chart_year_in_sources,essentials,us_uk_chart
+Perfect,One Direction,2015,first_chart_year_in_sources,essentials,us_uk_chart
+Can't Stop The Feeling!,Justin Timberlake,2016,first_chart_year_in_sources,essentials,us_uk_chart
+Castle On The Hill,Ed Sheeran,2017,first_chart_year_in_sources,essentials,us_uk_chart
+Perfect,Ed Sheeran,2017,first_chart_year_in_sources,essentials,us_uk_chart
+Shape Of You,Ed Sheeran,2017,first_chart_year_in_sources,essentials,us_uk_chart
+Sign Of The Times,Harry Styles,2017,first_chart_year_in_sources,essentials,us_uk_chart
+Despacito,Luis Fonsi & Daddy Yankee featuring Justin Bieber,2017,recording_or_release_year,essentials,editor_pick
+Too Good At Goodbyes,Sam Smith,2017,first_chart_year_in_sources,essentials,us_uk_chart
+Look What You Made Me Do,Taylor Swift,2017,first_chart_year_in_sources,essentials,us_uk_chart
+No Tears Left To Cry,Ariana Grande,2018,first_chart_year_in_sources,essentials,us_uk_chart
+"Thank U, Next",Ariana Grande,2018,first_chart_year_in_sources,essentials,us_uk_chart
+Shallow,Lady Gaga & Bradley Cooper,2018,first_chart_year_in_sources,essentials,us_uk_chart
+7 Rings,Ariana Grande,2019,first_chart_year_in_sources,essentials,us_uk_chart
+"Break Up With Your Girlfriend, I'm Bored",Ariana Grande,2019,first_chart_year_in_sources,essentials,us_uk_chart
+Bad Guy,Billie Eilish,2019,first_chart_year_in_sources,essentials,us_uk_chart
+Don't Start Now,Dua Lipa,2019,first_chart_year_in_sources,essentials,us_uk_chart
+Blinding Lights,The Weeknd,2019,recording_or_release_year,essentials,editor_pick
+No Time To Die,Billie Eilish,2020,first_chart_year_in_sources,essentials,us_uk_chart
+Therefore I Am,Billie Eilish,2020,first_chart_year_in_sources,essentials,us_uk_chart
+Levitating,Dua Lipa,2020,first_chart_year_in_sources,essentials,us_uk_chart
+Yummy,Justin Bieber,2020,first_chart_year_in_sources,essentials,us_uk_chart
+Oh My God,Adele,2021,first_chart_year_in_sources,essentials,us_uk_chart
+Bad Habits,Ed Sheeran,2021,first_chart_year_in_sources,essentials,us_uk_chart
+Drivers License,Olivia Rodrigo,2021,first_chart_year_in_sources,essentials,us_uk_chart
+Good 4 U,Olivia Rodrigo,2021,first_chart_year_in_sources,essentials,us_uk_chart
+Break My Soul,Beyonce,2022,first_chart_year_in_sources,essentials,us_uk_chart
+As It Was,Harry Styles,2022,first_chart_year_in_sources,essentials,us_uk_chart
+Late Night Talking,Harry Styles,2022,first_chart_year_in_sources,essentials,us_uk_chart
+Paint The Town Red,Doja Cat,2023,first_chart_year_in_sources,essentials,us_uk_chart
+Houdini,Dua Lipa,2023,first_chart_year_in_sources,essentials,us_uk_chart
+Flowers,Miley Cyrus,2023,first_chart_year_in_sources,essentials,us_uk_chart
+Vampire,Olivia Rodrigo,2023,first_chart_year_in_sources,essentials,us_uk_chart
+Beautiful Things,Benson Boone,2024,first_chart_year_in_sources,essentials,us_uk_chart
+Birds Of A Feather,Billie Eilish,2024,first_chart_year_in_sources,essentials,us_uk_chart
+Lunch,Billie Eilish,2024,first_chart_year_in_sources,essentials,us_uk_chart
+Please Please Please,Sabrina Carpenter,2024,first_chart_year_in_sources,essentials,us_uk_chart
+Taste,Sabrina Carpenter,2024,first_chart_year_in_sources,essentials,us_uk_chart
+Because You're Mine,Nat 'King' Cole,1952,first_chart_year_in_sources,full_deck,uk_chart
+Somewhere Along The Way,Nat 'King' Cole,1952,first_chart_year_in_sources,full_deck,uk_chart
+Half As Much,"Rosemary Clooney, Percy Faith & His Orchestra",1952,first_chart_year_in_sources,full_deck,uk_chart
+The Black Hills Of Dakota,Doris Day,1954,first_chart_year_in_sources,full_deck,uk_chart
+Changing Partners,Kay Starr,1954,first_chart_year_in_sources,full_deck,uk_chart
+Smile,Nat 'King' Cole,1954,first_chart_year_in_sources,full_deck,uk_chart
+Idle Gossip,Perry Como,1954,first_chart_year_in_sources,full_deck,uk_chart
+Everybody Loves A Lover,Doris Day,1958,first_chart_year_in_sources,full_deck,us_uk_chart
+Fever,Peggy Lee,1958,first_chart_year_in_sources,full_deck,us_uk_chart
+Love Makes The World Go 'round,Perry Como,1958,first_chart_year_in_sources,full_deck,us_uk_chart
+Sweet Nothin's,Brenda Lee,1959,first_chart_year_in_sources,full_deck,us_uk_chart
+Among My Souvenirs,Connie Francis,1959,first_chart_year_in_sources,full_deck,us_uk_chart
+Lipstick On Your Collar,Connie Francis,1959,first_chart_year_in_sources,full_deck,us_uk_chart
+Tomboy,Perry Como,1959,first_chart_year_in_sources,full_deck,us_uk_chart
+What'd I Say (Part I & II),Ray Charles and his Orchestra,1959,first_chart_year_in_sources,full_deck,us_chart
+Dedicated To The One I Love,The Shirelles,1959,first_chart_year_in_sources,full_deck,us_chart
+I Want To Be Wanted,Brenda Lee,1960,first_chart_year_in_sources,full_deck,us_uk_chart
+I'm Sorry,Brenda Lee,1960,first_chart_year_in_sources,full_deck,us_uk_chart
+Will You Love Me Tomorrow,The Shirelles,1960,first_chart_year_in_sources,full_deck,us_uk_chart
+Together,Connie Francis,1961,first_chart_year_in_sources,full_deck,us_uk_chart
+All Alone Am I,Brenda Lee,1962,first_chart_year_in_sources,full_deck,us_uk_chart
+Limbo Rock,Chubby Checker,1962,first_chart_year_in_sources,full_deck,us_uk_chart
+I Can't Stop Loving You,Ray Charles,1962,first_chart_year_in_sources,full_deck,us_uk_chart
+Soldier Boy,The Shirelles,1962,first_chart_year_in_sources,full_deck,us_uk_chart
+Everybody Loves Somebody,Dean Martin,1964,first_chart_year_in_sources,full_deck,us_uk_chart
+I Know A Place,Petula Clark,1965,first_chart_year_in_sources,full_deck,us_uk_chart
+My Love,Petula Clark,1965,first_chart_year_in_sources,full_deck,us_uk_chart
+Standing In The Shadows Of Love,Four Tops,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+Strangers In The Night,Frank Sinatra,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+These Boots Are Made For Walkin',Nancy Sinatra,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+I Am A Rock,Simon & Garfunkel,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+I'm A Believer,The Monkees,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+Last Train To Clarksville,The Monkees,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+You Can't Hurry Love,The Supremes,1966,first_chart_year_in_sources,full_deck,us_uk_chart
+Reflections,Diana Ross & The Supremes,1967,first_chart_year_in_sources,full_deck,us_uk_chart
+Bernadette,Four Tops,1967,first_chart_year_in_sources,full_deck,us_uk_chart
+Daydream Believer,The Monkees,1967,first_chart_year_in_sources,full_deck,us_uk_chart
+Pleasant Valley Sunday,The Monkees,1967,first_chart_year_in_sources,full_deck,us_uk_chart
+Love Is Here And Now You're Gone,The Supremes,1967,first_chart_year_in_sources,full_deck,us_uk_chart
+I've Gotta Get A Message To You,Bee Gees,1968,first_chart_year_in_sources,full_deck,us_uk_chart
+Love Child,Diana Ross & The Supremes,1968,first_chart_year_in_sources,full_deck,us_uk_chart
+Mrs. Robinson,Simon & Garfunkel,1968,first_chart_year_in_sources,full_deck,us_uk_chart
+Someday We'll Be Together,Diana Ross & The Supremes,1969,first_chart_year_in_sources,full_deck,us_uk_chart
+The Boxer,Simon & Garfunkel,1969,first_chart_year_in_sources,full_deck,us_uk_chart
+My Cherie Amour,Stevie Wonder,1969,first_chart_year_in_sources,full_deck,us_uk_chart
+"Yester-Me, Yester-You, Yesterday",Stevie Wonder,1969,first_chart_year_in_sources,full_deck,us_uk_chart
+"Sugar, Sugar",The Archies,1969,first_chart_year_in_sources,full_deck,us_uk_chart
+(They Long To Be) Close To You,Carpenters,1970,first_chart_year_in_sources,full_deck,us_uk_chart
+Cracklin' Rosie,Neil Diamond,1970,first_chart_year_in_sources,full_deck,us_uk_chart
+Bridge Over Troubled Water,Simon & Garfunkel,1970,first_chart_year_in_sources,full_deck,us_uk_chart
+Ball Of Confusion (That's What The World Is Today),The Temptations,1970,first_chart_year_in_sources,full_deck,us_uk_chart
+You've Got A Friend,James Taylor,1971,first_chart_year_in_sources,full_deck,us_uk_chart
+Got To Be There,Michael Jackson,1971,first_chart_year_in_sources,full_deck,us_uk_chart
+Crocodile Rock,Elton John,1972,first_chart_year_in_sources,full_deck,us_uk_chart
+Rockin' Robin,Michael Jackson,1972,first_chart_year_in_sources,full_deck,us_uk_chart
+Mother And Child Reunion,Paul Simon,1972,first_chart_year_in_sources,full_deck,us_uk_chart
+Papa Was A Rollin' Stone,The Temptations,1972,first_chart_year_in_sources,full_deck,us_uk_chart
+The Way We Were,Barbra Streisand,1973,first_chart_year_in_sources,full_deck,us_uk_chart
+Daniel,Elton John,1973,first_chart_year_in_sources,full_deck,us_uk_chart
+Let's Get It On,Marvin Gaye,1973,first_chart_year_in_sources,full_deck,us_uk_chart
+Waterloo,ABBA,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+Mandy,Barry Manilow,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+"You're The First, The Last, My Everything",Barry White,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+Please Mr. Postman,Carpenters,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+Candle In The Wind,Elton John,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+The Bitch Is Back,Elton John,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+My Eyes Adored You,Frankie Valli,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+I Honestly Love You,Olivia Newton-John,1974,first_chart_year_in_sources,full_deck,us_uk_chart
+Love To Love You Baby,Donna Summer,1975,first_chart_year_in_sources,full_deck,us_uk_chart
+Love Will Keep Us Together,The Captain & Tennille,1975,first_chart_year_in_sources,full_deck,us_uk_chart
+Love Hangover,Diana Ross,1976,first_chart_year_in_sources,full_deck,us_uk_chart
+I Just Want To Be Your Everything,Andy Gibb,1977,first_chart_year_in_sources,full_deck,us_chart
+Just The Way You Are,Billy Joel,1977,first_chart_year_in_sources,full_deck,us_uk_chart
+Nobody Does It Better,Carly Simon,1977,first_chart_year_in_sources,full_deck,us_uk_chart
+I Feel Love,Donna Summer,1977,first_chart_year_in_sources,full_deck,us_uk_chart
+Take A Chance On Me,ABBA,1978,first_chart_year_in_sources,full_deck,us_uk_chart
+Shadow Dancing,Andy Gibb,1978,first_chart_year_in_sources,full_deck,us_uk_chart
+Hopelessly Devoted To You,Olivia Newton-John,1978,first_chart_year_in_sources,full_deck,us_uk_chart
+Bad Girls,Donna Summer,1979,first_chart_year_in_sources,full_deck,us_uk_chart
+Coward Of The County,Kenny Rogers,1979,first_chart_year_in_sources,full_deck,us_uk_chart
+In The Navy,Village People,1979,first_chart_year_in_sources,full_deck,us_uk_chart
+The Winner Takes It All,ABBA,1980,first_chart_year_in_sources,full_deck,us_uk_chart
+1999,Prince,1982,first_chart_year_in_sources,full_deck,us_uk_chart
+Church Of The Poison Mind,Culture Club,1983,first_chart_year_in_sources,full_deck,us_uk_chart
+Union Of The Snake,Duran Duran,1983,first_chart_year_in_sources,full_deck,us_uk_chart
+True,Spandau Ballet,1983,first_chart_year_in_sources,full_deck,us_uk_chart
+(Keep Feeling) Fascination,The Human League,1983,first_chart_year_in_sources,full_deck,us_uk_chart
+The War Song,Culture Club,1984,first_chart_year_in_sources,full_deck,us_uk_chart
+Here Comes The Rain Again,Eurythmics,1984,first_chart_year_in_sources,full_deck,us_uk_chart
+Stuck On You,Lionel Richie,1984,first_chart_year_in_sources,full_deck,us_uk_chart
+Jump (for My Love),The Pointer Sisters,1984,first_chart_year_in_sources,full_deck,us_uk_chart
+Freedom,Wham!,1984,first_chart_year_in_sources,full_deck,us_uk_chart
+Head Over Heels,Tears For Fears,1985,first_chart_year_in_sources,full_deck,us_uk_chart
+A Different Corner,George Michael,1986,first_chart_year_in_sources,full_deck,us_uk_chart
+True Blue,Madonna,1986,first_chart_year_in_sources,full_deck,us_uk_chart
+Big Time,Peter Gabriel,1986,first_chart_year_in_sources,full_deck,us_uk_chart
+Always On My Mind,Pet Shop Boys,1987,first_chart_year_in_sources,full_deck,us_uk_chart
+It's A Sin,Pet Shop Boys,1987,first_chart_year_in_sources,full_deck,us_uk_chart
+Sign 'O' The Times,Prince,1987,first_chart_year_in_sources,full_deck,us_uk_chart
+Father Figure,George Michael,1988,first_chart_year_in_sources,full_deck,us_uk_chart
+Kissing A Fool,George Michael,1988,first_chart_year_in_sources,full_deck,us_uk_chart
+She Wants To Dance With Me,Rick Astley,1988,first_chart_year_in_sources,full_deck,us_uk_chart
+One Moment In Time,Whitney Houston,1988,first_chart_year_in_sources,full_deck,us_uk_chart
+Enjoy The Silence,Depeche Mode,1990,first_chart_year_in_sources,full_deck,us_uk_chart
+I Wish It Would Rain Down,Phil Collins,1990,first_chart_year_in_sources,full_deck,us_uk_chart
+Thieves In The Temple,Prince,1990,first_chart_year_in_sources,full_deck,us_uk_chart
+Motownphilly,Boyz II Men,1991,first_chart_year_in_sources,full_deck,us_uk_chart
+Cry For Help,Rick Astley,1991,first_chart_year_in_sources,full_deck,us_uk_chart
+Beauty And The Beast,Celine Dion And Peabo Bryson,1992,first_chart_year_in_sources,full_deck,us_uk_chart
+The River Of Dreams,Billy Joel,1993,first_chart_year_in_sources,full_deck,us_uk_chart
+If,Janet Jackson,1993,first_chart_year_in_sources,full_deck,us_uk_chart
+Breathe Again,Toni Braxton,1993,first_chart_year_in_sources,full_deck,us_uk_chart
+Don't Turn Around,Ace Of Base,1994,first_chart_year_in_sources,full_deck,us_uk_chart
+Always,Erasure,1994,first_chart_year_in_sources,full_deck,us_uk_chart
+Creep,TLC,1994,first_chart_year_in_sources,full_deck,us_chart
+You Mean The World To Me,Toni Braxton,1994,first_chart_year_in_sources,full_deck,us_uk_chart
+Runaway,Janet Jackson,1995,first_chart_year_in_sources,full_deck,us_uk_chart
+All By Myself,Celine Dion,1996,first_chart_year_in_sources,full_deck,us_uk_chart
+Do You Know (What It Takes),Robyn,1996,first_chart_year_in_sources,full_deck,us_uk_chart
+You're Makin' Me High/Let It Flow,Toni Braxton,1996,first_chart_year_in_sources,full_deck,us_chart
+Never Ever,All Saints,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+Everybody [Backstreet's Back],Backstreet Boys,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+I Will Come To You,Hanson,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+I Want You Back,'N Sync,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+I Want You,Savage Garden,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+To The Moon And Back,Savage Garden,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+You Make Me Wanna...,Usher,1997,first_chart_year_in_sources,full_deck,us_uk_chart
+Cruel Summer,Ace Of Base,1998,first_chart_year_in_sources,full_deck,us_uk_chart
+Sometimes,Britney Spears,1999,first_chart_year_in_sources,full_deck,us_uk_chart
+(You Drive Me) Crazy,Britney Spears,1999,first_chart_year_in_sources,full_deck,us_uk_chart
+That's The Way It Is,Celine Dion,1999,first_chart_year_in_sources,full_deck,us_uk_chart
+Waiting For Tonight,Jennifer Lopez,1999,first_chart_year_in_sources,full_deck,us_uk_chart
+I Wanna Love You Forever,Jessica Simpson,1999,first_chart_year_in_sources,full_deck,us_uk_chart
+Shape Of My Heart,Backstreet Boys,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+I Turn To You,Christina Aguilera,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+"Jumpin', Jumpin'",Destiny's Child,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+Bye Bye Bye,*NSYNC,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+Most Girls,P!nk,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+There You Go,P!nk,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+She Bangs,Ricky Martin,2000,first_chart_year_in_sources,full_deck,us_uk_chart
+Thank You,Dido,2001,first_chart_year_in_sources,full_deck,us_uk_chart
+I'm Like A Bird,Nelly Furtado,2001,first_chart_year_in_sources,full_deck,us_uk_chart
+Turn Off The Light,Nelly Furtado,2001,first_chart_year_in_sources,full_deck,us_uk_chart
+I'm Gonna Be Alright,Jennifer Lopez Featuring Nas,2002,first_chart_year_in_sources,full_deck,us_uk_chart
+Jenny From The Block,Jennifer Lopez Featuring Styles & Jadakiss,2002,first_chart_year_in_sources,full_deck,us_uk_chart
+You Don't Know My Name,Alicia Keys,2003,first_chart_year_in_sources,full_deck,us_uk_chart
+"Me, Myself And I",Beyonce,2003,first_chart_year_in_sources,full_deck,us_uk_chart
+Miss Independent,Kelly Clarkson,2003,first_chart_year_in_sources,full_deck,us_uk_chart
+If I Ain't Got You,Alicia Keys,2004,first_chart_year_in_sources,full_deck,us_uk_chart
+Naughty Girl,Beyonce,2004,first_chart_year_in_sources,full_deck,us_uk_chart
+She Will Be Loved,Maroon 5,2004,first_chart_year_in_sources,full_deck,us_uk_chart
+This Love,Maroon 5,2004,first_chart_year_in_sources,full_deck,us_uk_chart
+Unwritten,Natasha Bedingfield,2004,first_chart_year_in_sources,full_deck,us_uk_chart
+Caught Up,Usher,2004,first_chart_year_in_sources,full_deck,us_uk_chart
+Because Of You,Kelly Clarkson,2005,first_chart_year_in_sources,full_deck,us_uk_chart
+Behind These Hazel Eyes,Kelly Clarkson,2005,first_chart_year_in_sources,full_deck,us_uk_chart
+Don't Phunk With My Heart,The Black Eyed Peas,2005,first_chart_year_in_sources,full_deck,us_uk_chart
+My Humps,The Black Eyed Peas,2005,first_chart_year_in_sources,full_deck,us_uk_chart
+Ain't No Other Man,Christina Aguilera,2006,first_chart_year_in_sources,full_deck,us_uk_chart
+Wind It Up,Gwen Stefani,2006,first_chart_year_in_sources,full_deck,us_uk_chart
+Unfaithful,Rihanna,2006,first_chart_year_in_sources,full_deck,us_uk_chart
+Gimme More,Britney Spears,2007,first_chart_year_in_sources,full_deck,us_uk_chart
+Never Again,Kelly Clarkson,2007,first_chart_year_in_sources,full_deck,us_uk_chart
+Love Story,Taylor Swift,2008,first_chart_year_in_sources,full_deck,us_uk_chart
+Russian Roulette,Rihanna,2009,first_chart_year_in_sources,full_deck,us_uk_chart
+The Time (Dirty Bit),The Black Eyed Peas,2010,first_chart_year_in_sources,full_deck,us_uk_chart
+It Will Rain,Bruno Mars,2011,first_chart_year_in_sources,full_deck,us_uk_chart
+The Edge Of Glory,Lady Gaga,2011,first_chart_year_in_sources,full_deck,us_uk_chart
+Skyfall,Adele,2012,first_chart_year_in_sources,full_deck,us_uk_chart
+I Cry,Flo Rida,2012,first_chart_year_in_sources,full_deck,us_uk_chart
+Live While We're Young,One Direction,2012,first_chart_year_in_sources,full_deck,us_uk_chart
+Blow Me (One Last Kiss),P!nk,2012,first_chart_year_in_sources,full_deck,us_uk_chart
+Scream,Usher,2012,first_chart_year_in_sources,full_deck,us_uk_chart
+Heart Attack,Demi Lovato,2013,first_chart_year_in_sources,full_deck,us_uk_chart
+Applause,Lady Gaga,2013,first_chart_year_in_sources,full_deck,us_uk_chart
+Story Of My Life,One Direction,2013,first_chart_year_in_sources,full_deck,us_uk_chart
+Come & Get It,Selena Gomez,2013,first_chart_year_in_sources,full_deck,us_uk_chart
+Boom Clap,Charli XCX,2014,first_chart_year_in_sources,full_deck,us_uk_chart
+Chandelier,Sia,2014,first_chart_year_in_sources,full_deck,us_uk_chart
+24K Magic,Bruno Mars,2016,first_chart_year_in_sources,full_deck,us_uk_chart
+Paris,The Chainsmokers,2017,first_chart_year_in_sources,full_deck,us_uk_chart
+God Is A Woman,Ariana Grande,2018,first_chart_year_in_sources,full_deck,us_uk_chart
+Call Out My Name,The Weeknd,2018,first_chart_year_in_sources,full_deck,us_uk_chart
+Adore You,Harry Styles,2019,first_chart_year_in_sources,full_deck,us_uk_chart
+Dancing With A Stranger,Sam Smith & Normani,2019,first_chart_year_in_sources,full_deck,us_uk_chart
+Your Power,Billie Eilish,2020,first_chart_year_in_sources,full_deck,us_uk_chart
+Dynamite,BTS,2020,first_chart_year_in_sources,full_deck,us_chart
+Say So,Doja Cat Featuring Nicki Minaj,2020,first_chart_year_in_sources,full_deck,us_uk_chart
+Break My Heart,Dua Lipa,2020,first_chart_year_in_sources,full_deck,us_uk_chart
+Save Your Tears,The Weeknd,2020,first_chart_year_in_sources,full_deck,us_uk_chart
+Easy On Me,Adele,2021,first_chart_year_in_sources,full_deck,us_chart
+I Drink Wine,Adele,2021,first_chart_year_in_sources,full_deck,us_uk_chart
+Butter,BTS,2021,first_chart_year_in_sources,full_deck,us_chart
+Need To Know,Doja Cat,2021,first_chart_year_in_sources,full_deck,us_uk_chart
+Woman,Doja Cat,2021,first_chart_year_in_sources,full_deck,us_uk_chart
+Kiss Me More,Doja Cat Featuring SZA,2021,first_chart_year_in_sources,full_deck,us_chart
+Anyone,Justin Bieber,2021,first_chart_year_in_sources,full_deck,us_uk_chart
+Take My Breath,The Weeknd,2021,first_chart_year_in_sources,full_deck,us_uk_chart
+Music For A Sushi Restaurant,Harry Styles,2022,first_chart_year_in_sources,full_deck,us_uk_chart
+I Ain't Worried,OneRepublic,2022,first_chart_year_in_sources,full_deck,us_uk_chart
+Calm Down,Rema & Selena Gomez,2022,first_chart_year_in_sources,full_deck,us_chart
+Unholy,Sam Smith & Kim Petras,2022,first_chart_year_in_sources,full_deck,us_chart
+Sacrifice,The Weeknd,2022,first_chart_year_in_sources,full_deck,us_uk_chart
+Agora Hills,Doja Cat,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Dance The Night,Dua Lipa,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Standing Next To You,Jung Kook,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Used To Be Young,Miley Cyrus,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Bad Idea Right?,Olivia Rodrigo,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Greedy,Tate McRae,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Lose Control,Teddy Swims,2023,first_chart_year_in_sources,full_deck,us_uk_chart
+Pink Pony Club,Chappell Roan,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+Training Season,Dua Lipa,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+That's So True,Gracie Abrams,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+Stargazing,Myles Smith,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+Bed Chem,Sabrina Carpenter,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+Espresso,Sabrina Carpenter,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+Dancing In The Flames,The Weeknd,2024,first_chart_year_in_sources,full_deck,us_uk_chart
+Ordinary,Alex Warren,2025,first_chart_year_in_sources,full_deck,us_chart
+Hate That I Made You Love Me,Ariana Grande,2026,first_chart_year_in_sources,full_deck,us_chart
+I Just Might,Bruno Mars,2026,first_chart_year_in_sources,full_deck,us_chart
+Swim,BTS,2026,first_chart_year_in_sources,full_deck,us_chart
+Drop Dead,Olivia Rodrigo,2026,first_chart_year_in_sources,full_deck,us_chart
+Stupid Song,Olivia Rodrigo,2026,first_chart_year_in_sources,full_deck,us_chart
+Housewife,Tate McRae,2026,first_chart_year_in_sources,full_deck,us_chart
+"I Knew It, I Knew You",Taylor Swift,2026,first_chart_year_in_sources,full_deck,us_chart
+Patient Zero,Taylor Swift,2026,first_chart_year_in_sources,full_deck,us_chart

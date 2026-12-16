@@ -12,6 +12,7 @@ ENV NODE_ENV=production PORT=3000
 COPY package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY data/music-timeline/*.csv ./data/music-timeline/
 USER node
 EXPOSE 3000
 CMD ["node", "dist/server/server/index.js"]

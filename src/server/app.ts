@@ -4,7 +4,8 @@ import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
 import { createRooms } from './rooms.js';
 import { createMusicDiscovery } from './music-timeline.js';
-import { MUSIC_API, MUSIC_PATH } from '../shared/music-timeline.js';
+import { musicDeck } from './music-decks.js';
+import { MUSIC_API, MUSIC_DECKS_API, MUSIC_PATH } from '../shared/music-timeline.js';
 import { JOIN_PATH, RACING_PATH, ROOMS_API, readRoomPath, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
@@ -27,7 +28,7 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       });
       res.end(req.method === 'HEAD' ? undefined : body);
     };
-    if (path === MUSIC_API) {
+    if (path === MUSIC_API || path === MUSIC_DECKS_API) {
       res.setHeader('Cache-Control', 'no-store');
       const json = (status: number, body: object) => send(status, 'application/json', JSON.stringify(body));
       if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
@@ -35,6 +36,21 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
         return json(403, { error: 'Music discovery is only available from PartyHub.' });
       }
       const params = new URLSearchParams(req.url?.split('?', 2)[1]);
+      if (path === MUSIC_DECKS_API || params.has('deck')) {
+        let deck;
+        try {
+          deck = musicDeck(params.get('deck'), params.get('tier'));
+        } catch {
+          return json(503, { error: 'Music deck data could not be loaded. Check the PartyHub installation.' });
+        }
+        if (!deck) return json(400, { error: 'Choose a supported music deck and tier.' });
+        if (path === MUSIC_DECKS_API) return json(200, { count: deck.length });
+        const rawIndex = params.get('entry');
+        const track = rawIndex && /^\d{1,3}$/.test(rawIndex) ? deck[Number(rawIndex)] : undefined;
+        if (!track) return json(400, { error: 'Invalid track selection.' });
+        const result = await discoverMusic(null, null, track);
+        return json(result.status, { ...result.body, track });
+      }
       const result = await discoverMusic(params.get('theme'), params.get('pageToken'));
       return json(result.status, result.body);
     }

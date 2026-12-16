@@ -1,4 +1,4 @@
-import { MUSIC_THEMES, VIDEO_ID, type MusicPage, type MusicTheme, type MusicVideo } from '../shared/music-timeline.js';
+import { MUSIC_THEMES, VIDEO_ID, type DeckTrack, type MusicPage, type MusicTheme, type MusicVideo } from '../shared/music-timeline.js';
 
 const TOPICS: Record<MusicTheme, string> = {
   all: '/m/04rlf', rock: '/m/06by7', pop: '/m/064t9', hiphop: '/m/0glt670', electronic: '/m/02lkt', metal: '/m/06by7',
@@ -12,6 +12,27 @@ const VIDEO_FIELDS = 'items(id,snippet(title,channelTitle,publishedAt,descriptio
 type DiscoveryResult = { status: number; body: MusicPage | { error: string } };
 type SearchPage = { items?: Array<{ id?: { videoId?: string } }>; nextPageToken?: string };
 type VideoPage = { items?: MusicVideo[] };
+
+function normalize(value: string) {
+  return value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+    .replace(/[’'\p{Pd}]/gu, '').replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function hasTerms(text: string, value: string) {
+  const tokens = normalize(value);
+  return !!tokens && ` ${normalize(text)} `.includes(` ${tokens} `);
+}
+
+function matchesTrack(video: MusicVideo, track: DeckTrack) {
+  const { title = '', channelTitle = '', description = '' } = video.snippet ?? {};
+  const lead = track.artist.split(/\s+(?:featuring|feat\.?|ft\.?)\s+/i)[0];
+  const credit = `${title} ${channelTitle}`;
+  if (!hasTerms(title, track.title)) return false;
+  if (lead ? !hasTerms(credit, lead) : !track.film || !hasTerms(`${credit} ${description}`, track.film)) return false;
+  return !['live', 'cover', 'karaoke', 'reaction', 'remix', 'sped up', 'slowed', 'nightcore', 'compilation']
+    .some(term => hasTerms(title, term) && !hasTerms(`${track.title} ${track.artist} ${track.film ?? ''}`, term));
+}
 
 class YouTubeError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -50,9 +71,9 @@ export function createMusicDiscovery(apiKey = process.env.PARTYHUB_YOUTUBE_API_K
     throw new YouTubeError(502, 'YouTube discovery failed. Try again.');
   }
 
-  return async function discover(theme: string | null, pageToken: string | null): Promise<DiscoveryResult> {
+  return async function discover(theme: string | null, pageToken: string | null, track?: DeckTrack): Promise<DiscoveryResult> {
     const error = (status: number, message: string): DiscoveryResult => ({ status, body: { error: message } });
-    if (!theme || !Object.hasOwn(MUSIC_THEMES, theme)) return error(400, 'Choose a supported music theme.');
+    if (!track && (!theme || !Object.hasOwn(MUSIC_THEMES, theme))) return error(400, 'Choose a supported music theme.');
     if (pageToken !== null && !PAGE_TOKEN.test(pageToken)) return error(400, 'Invalid discovery page token.');
     if (!key) return error(503, 'Music discovery is disabled. ' + KEY_HELP);
 
@@ -65,15 +86,16 @@ export function createMusicDiscovery(apiKey = process.env.PARTYHUB_YOUTUBE_API_K
 
     const filters = {
       type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', videoSyndicated: 'true',
-      regionCode: 'LT', order: 'relevance', maxResults: String(PAGE_SIZE),
-      topicId: TOPICS[theme as MusicTheme], q: theme === 'metal' ? 'metal official music video' : 'official music video',
+      regionCode: 'LT', order: 'relevance', maxResults: String(track ? 12 : PAGE_SIZE),
+      ...(track ? { q: `${track.title.replaceAll('|', ' ')} ${(track.artist || track.film || '').replaceAll('|', ' ')}` }
+        : { topicId: TOPICS[theme as MusicTheme], q: theme === 'metal' ? 'metal official music video' : 'official music video' }),
     };
     try {
       const search = await get<SearchPage>('search', {
         ...filters, part: 'snippet', fields: 'nextPageToken,items(id/videoId)',
         ...(pageToken ? { pageToken } : {}),
       });
-      const ids = [...new Set((search.items ?? []).slice(0, PAGE_SIZE)
+      const ids = [...new Set((search.items ?? []).slice(0, track ? 12 : PAGE_SIZE)
         .map(item => item.id?.videoId).filter((id): id is string => typeof id === 'string' && VIDEO_ID.test(id)))];
       const byId = new Map<string, MusicVideo>();
       if (ids.length) {
@@ -86,13 +108,14 @@ export function createMusicDiscovery(apiKey = process.env.PARTYHUB_YOUTUBE_API_K
             || video.snippet?.liveBroadcastContent === 'live' || video.snippet?.liveBroadcastContent === 'upcoming'
             || restriction?.blocked?.includes('LT') || (restriction?.allowed && !restriction.allowed.includes('LT'))) continue;
           const { id, snippet, contentDetails, statistics, status, topicDetails } = video;
+          if (track && !matchesTrack(video, track)) continue;
           byId.set(id, { id, snippet, contentDetails, statistics, status, topicDetails });
         }
       }
       const videos = ids.flatMap(id => byId.get(id) ?? []);
       const next = search.nextPageToken;
       return { status: 200, body: {
-        filters, videos, nextPageToken: typeof next === 'string' && PAGE_TOKEN.test(next) && next !== pageToken ? next : null,
+        filters, videos, nextPageToken: !track && typeof next === 'string' && PAGE_TOKEN.test(next) && next !== pageToken ? next : null,
       } };
     } catch (failure) {
       if (failure instanceof YouTubeError) return error(failure.status, failure.message);

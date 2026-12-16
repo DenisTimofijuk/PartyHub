@@ -1,4 +1,7 @@
-import { MUSIC_API, MUSIC_THEMES, VIDEO_ID, type MusicPage, type MusicVideo } from '../shared/music-timeline.js';
+import {
+  DECK_YEAR_LABELS, MUSIC_API, MUSIC_DECKS, MUSIC_DECKS_API, MUSIC_THEMES, VIDEO_ID,
+  type DeckTrack, type MusicPage, type MusicVideo,
+} from '../shared/music-timeline.js';
 
 import { mountYouTubePlayer, type PlaybackReport } from './youtube-player.js';
 
@@ -22,16 +25,24 @@ export function mountMusicTimeline(app: HTMLElement) {
     <a class="back" href="/">← All games</a>
     <p class="eyebrow">Host experiment · YouTube</p>
     <h1>Music Timeline</h1>
-    <p class="lead">Try a theme, inspect one result at a time and see what actually plays.</p>
+    <p class="lead">Pick a deck and see which of its songs play in Brave.</p>
     <section class="panel music-search" aria-label="Music discovery">
       <div class="music-actions">
+        <label for="music-mode">Source</label>
+        <select id="music-mode">
+          <option value="essentials">Essentials deck</option>
+          <option value="all">Full deck</option>
+          <option value="discover">YouTube discovery</option>
+        </select>
         <label for="music-theme">Theme</label>
-        <select id="music-theme">${Object.entries(MUSIC_THEMES).map(([id, label]) =>
-          `<option value="${id}">${label}</option>`).join('')}</select>
+        <select id="music-theme"></select>
         <button id="music-next" type="button">Fetch next song</button>
-        <button id="music-reset" class="music-secondary" type="button" disabled>Reset search</button>
+        <button id="music-reset" class="music-secondary" type="button" disabled>Reset</button>
       </div>
-      <p id="music-status" class="status" role="status">Choose a theme and fetch a song. Results are ranked by relevance, not random or genre-verified.</p>
+      <p id="music-status" class="status" role="status"></p>
+      <div id="music-track" class="music-selected" hidden>
+        <p class="eyebrow">Picked from the deck</p><h2></h2><p class="muted"></p>
+      </div>
       <details id="music-filters" hidden><summary>Effective YouTube search filters</summary><pre></pre></details>
     </section>
     <article id="music-result" class="panel music-result" aria-label="Current video" hidden></article>
@@ -43,6 +54,8 @@ export function mountMusicTimeline(app: HTMLElement) {
       <textarea aria-label="Playback diagnostic log" readonly rows="6"></textarea>
     </details>`;
 
+  const mode = app.querySelector<HTMLSelectElement>('#music-mode')!;
+  const picked = app.querySelector<HTMLElement>('#music-track')!;
   const theme = app.querySelector<HTMLSelectElement>('#music-theme')!;
   const next = app.querySelector<HTMLButtonElement>('#music-next')!;
   const reset = app.querySelector<HTMLButtonElement>('#music-reset')!;
@@ -59,6 +72,9 @@ export function mountMusicTimeline(app: HTMLElement) {
   let queue: MusicVideo[] = [];
   let pages = 0;
   let busy = false;
+  let drawOrder: number[] | undefined;
+  let deckCount = 0;
+  let repeatPick: number | undefined;
   const seen = new Set<string>();
 
   function record(themeId: string, id: string, event: PlaybackReport) {
@@ -87,13 +103,19 @@ export function mountMusicTimeline(app: HTMLElement) {
     queue = [];
     pages = 0;
     seen.clear();
+    drawOrder = undefined;
+    repeatPick = undefined;
+    deckCount = 0;
+    picked.hidden = true;
     filters.hidden = true;
     filters.open = false;
     result.replaceChildren();
     result.hidden = true;
     next.disabled = false;
     reset.disabled = true;
-    status.textContent = 'Ready to fetch the first song.';
+    status.textContent = mode.value === 'discover'
+      ? 'Search YouTube by relevance. This mode does not draw from the decks.'
+      : 'Choose a theme and fetch a song from the deck. YouTube looks up the recording only after the draw.';
   }
 
   function showVideo(video: MusicVideo) {
@@ -106,7 +128,6 @@ export function mountMusicTimeline(app: HTMLElement) {
     const values: [string, string][] = [
       ['Channel', video.snippet?.channelTitle || unavailable],
       ['YouTube publication date', video.snippet?.publishedAt?.slice(0, 10) || unavailable],
-      ['Original song release year', 'Unavailable (not independently verified)'],
       ['Duration', durationLabel(video.contentDetails?.duration)],
       ['Views', views && /^\d+$/.test(views) ? BigInt(views).toLocaleString() : unavailable],
       ['Video ID', video.id],
@@ -115,6 +136,7 @@ export function mountMusicTimeline(app: HTMLElement) {
       ['Topics', video.topicDetails?.topicCategories?.join(', ') || unavailable],
       ['Description', video.snippet?.description || unavailable],
     ];
+    if (mode.value === 'discover') values.splice(2, 0, ['Original song release year', 'Unavailable (not independently verified)']);
     for (const [label, value] of values) {
       const term = document.createElement('dt');
       const detail = document.createElement('dd');
@@ -146,7 +168,7 @@ export function mountMusicTimeline(app: HTMLElement) {
     active?.close();
     result.replaceChildren(title, watch, player, hint, metadata, note, raw);
     result.hidden = false;
-    const themeId = theme.value;
+    const themeId = mode.value === 'discover' ? theme.value : `deck:${theme.value}`;
     active = mountYouTubePlayer(player, video.id, report => {
       hint.textContent = report.message;
       record(themeId, video.id, report);
@@ -154,13 +176,81 @@ export function mountMusicTimeline(app: HTMLElement) {
     return active.outcome;
   }
 
+  function setThemes() {
+    const current = theme.value;
+    const themes = mode.value === 'discover' ? MUSIC_THEMES : MUSIC_DECKS;
+    theme.replaceChildren(...Object.entries(themes).map(([id, label]) => new Option(label, id)));
+    if (Object.hasOwn(themes, current)) theme.value = current;
+    resetSearch();
+  }
+
+  function showFilters(data: MusicPage) {
+    filters.querySelector('pre')!.textContent = JSON.stringify(data.filters, null, 2);
+    filters.hidden = false;
+  }
+
+  async function drawSong() {
+    const params = new URLSearchParams({ deck: theme.value, tier: mode.value });
+    if (!drawOrder) {
+      const response = await fetch(`${MUSIC_DECKS_API}?${params}`, { signal: AbortSignal.timeout(4000) });
+      const data = await response.json() as { count: number } | { error: string };
+      if ('error' in data) { status.textContent = data.error; return; }
+      if (!response.ok || !Number.isInteger(data.count) || data.count < 0 || data.count > 500) throw new Error();
+      deckCount = data.count;
+      drawOrder = Array.from({ length: deckCount }, (_, index) => index);
+      for (let i = drawOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [drawOrder[i], drawOrder[j]] = [drawOrder[j], drawOrder[i]];
+      }
+    }
+    const index = repeatPick ?? drawOrder.pop();
+    if (index === undefined) { status.textContent = 'Deck finished. Reset or choose another theme.'; return; }
+    repeatPick = index;
+    active?.close();
+    active = undefined;
+    result.hidden = picked.hidden = filters.hidden = true;
+    status.textContent = 'Looking up the drawn song on YouTube…';
+    params.set('entry', String(index));
+    const response = await fetch(`${MUSIC_API}?${params}`, { signal: AbortSignal.timeout(18000) });
+    const data = await response.json() as (MusicPage | { error: string }) & { track?: DeckTrack };
+    if (data.track) {
+      const track = data.track;
+      picked.querySelector('h2')!.textContent = track.title;
+      picked.querySelector('.muted')!.textContent = [
+        track.artist || 'Performer not verified', track.film, `${DECK_YEAR_LABELS[track.yearBasis]}: ${track.year}`,
+      ].filter(Boolean).join(' · ');
+      picked.hidden = false;
+    }
+    if ('error' in data) { status.textContent = data.error; return; }
+    if (!response.ok) throw new Error();
+    repeatPick = undefined;
+    showFilters(data);
+    const candidates = data.videos.filter(video => VIDEO_ID.test(video.id)).slice(0, MAX_ATTEMPTS);
+    const progress = `Song ${deckCount - drawOrder.length} of ${deckCount}.`;
+    if (!candidates.length) {
+      status.textContent = `${progress} No matching embed candidate found. Try the next song.`;
+      return;
+    }
+    for (const [i, video] of candidates.entries()) {
+      status.textContent = `${progress} Checking video ${i + 1} of ${candidates.length}…`;
+      if (await showVideo(video) !== 'unavailable') {
+        status.textContent = progress;
+        return;
+      }
+    }
+    status.textContent = `${progress} YouTube rejected the matching embeds we tried. Try the next song.`;
+  }
+
+  setThemes();
+  mode.addEventListener('change', setThemes);
   theme.addEventListener('change', resetSearch);
   reset.addEventListener('click', resetSearch);
   next.addEventListener('click', async () => {
     if (busy) return;
     busy = true;
-    next.disabled = reset.disabled = theme.disabled = true;
+    next.disabled = reset.disabled = theme.disabled = mode.disabled = true;
     try {
+      if (mode.value !== 'discover') { await drawSong(); return; }
       let fetched = false;
       let unavailableCount = 0;
       const canFetch = () => !pages || (pageToken && pages < MAX_PAGES);
@@ -179,8 +269,7 @@ export function mountMusicTimeline(app: HTMLElement) {
           if (!response.ok) throw new Error();
           pages++;
           pageToken = data.nextPageToken;
-          filters.querySelector('pre')!.textContent = JSON.stringify(data.filters, null, 2);
-          filters.hidden = false;
+          showFilters(data);
           queue = data.videos.filter(video => VIDEO_ID.test(video.id) && !seen.has(video.id));
         }
         let video = queue.shift();
@@ -205,8 +294,10 @@ export function mountMusicTimeline(app: HTMLElement) {
     } catch {
       status.textContent = 'Could not load music discovery. Check the PartyHub server and try again.';
     } finally {
-      next.disabled = !!pages && !queue.length && (!pageToken || pages >= MAX_PAGES);
-      reset.disabled = theme.disabled = busy = false;
+      next.disabled = mode.value === 'discover'
+        ? !!pages && !queue.length && (!pageToken || pages >= MAX_PAGES)
+        : !!drawOrder && !drawOrder.length && repeatPick === undefined;
+      reset.disabled = theme.disabled = mode.disabled = busy = false;
     }
   });
 }
