@@ -14,7 +14,7 @@ const board = `<ol class="pictures-board" aria-label="Picture board">
 
 export function showPicturesLobby(app: HTMLElement, id: string) {
   document.title = `${name} · PartyHub`;
-  app.classList.add('pictures-page');
+  app.classList.add('pictures-page', 'pictures-display');
   app.innerHTML = `
     <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
       <button class="room-button end-room" type="button" data-end-room hidden>End room</button>
