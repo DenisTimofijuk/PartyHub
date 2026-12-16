@@ -67,9 +67,11 @@ Select **Rules** on the room directory, shared display or any phone. The in-game
 
 With four or more connected players, the host can use the shuffle button beside **Randomize Teams & Spymasters**. The phones update immediately; players can still change their assignments before the host selects **Start Game**.
 
-For picture play, copy JPG/JPEG, PNG or WebP files you have permission to use directly into `local-assets/codenames-pictures/cards/`, then restart PartyHub. No import or conversion is needed. The game skips exact duplicate files and deals 20 distinct pictures on the shared display and operative phones. Spymaster phones keep the numbered private key. With fewer than 20 usable files, the room uses numbered placeholders.
+Artwork is supplied locally, not bundled with PartyHub. For picture play, put JPG/JPEG, PNG or WebP files you have permission to use in the Git-ignored `local-assets/codenames-pictures/cards/` directory, or set `PARTYHUB_PICTURES_DIR` to an absolute deck path outside your checkout. Restart PartyHub after changing the deck. No import or conversion is needed. The game skips exact duplicate files and deals 20 distinct pictures on the shared display and operative phones. Spymaster phones keep the numbered private key. With fewer than 20 usable files, the room uses numbered placeholders.
 
-For Docker or TrueNAS, mount the card directory read-only at `/app/local-assets/codenames-pictures/cards`; alternatively set `PARTYHUB_PICTURES_DIR` to an absolute directory inside the container. Cards stay out of the Docker build context and the server never downloads them. Use artwork only within its permissions; the draft's owner-supplied scans have no verified redistribution grant.
+For Docker or TrueNAS, mount the host card directory read-only at `/app/local-assets/codenames-pictures/cards`. If you mount it elsewhere inside the container, set `PARTYHUB_PICTURES_DIR` to that container path. Cards stay out of the Docker build context and the server never downloads them.
+
+Updating from a checkout that previously tracked the deck? Before switching branches or pulling the update, copy the deck outside the checkout and verify the copy (for example, with `diff -qr`). Point PartyHub at that copy or restore the files to the ignored path after updating.
 
 At the bottom of the modal, **Official rules** opens the original English Red/Blue PDF separately, leaving the game open. Without a local copy it opens the [original rulebook mirror](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf) from #36; the legacy publisher URL now redirects to the word game.
 
