@@ -53,6 +53,7 @@ export interface ClientEvents {
   'race:ready': (ready: boolean, reply: (result: RaceReply) => void) => void;
   'race:laps': (laps: number, reply: (result: RaceReply) => void) => void;
   'race:lobby': (reply: (result: RaceReply) => void) => void;
+  'pictures:start': (reply: (result: PictureReply) => void) => void;
   'pictures:team': (team: PictureTeam, reply: (result: PictureReply) => void) => void;
   'pictures:spymaster': (claim: boolean, reply: (result: PictureReply) => void) => void;
   'lobby:watch': () => void;

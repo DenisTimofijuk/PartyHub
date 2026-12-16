@@ -1,5 +1,5 @@
 import type { Server, Socket } from 'socket.io';
-import { isPictureTeam, type PictureAssignment, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
+import { isPictureTeam, picturesReady, type PicturePhase, type PictureAssignment, type PictureReply, type PictureSetup, type PictureTeam } from '../shared/codenames-pictures.js';
 import type { ClientEvents, JoinRequest, ServerEvents } from '../shared/lobby.js';
 import type { LobbyPlayer, SocketData } from './lobby.js';
 
@@ -7,6 +7,7 @@ type SetupSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Member = { player: LobbyPlayer; team: PictureTeam };
 
 export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string) {
+  let phase: PicturePhase = 'setup';
   const members = new Map<string, Member>();
   const spymaster: Record<PictureTeam, string | undefined> = { red: undefined, blue: undefined };
 
@@ -15,12 +16,12 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
   const fail = (message: string): PictureReply => ({ ok: false, message });
 
   function snapshot(): PictureSetup {
-    const setup: PictureSetup = { red: { players: [], ready: false }, blue: { players: [], ready: false } };
+    const setup: PictureSetup = { phase, red: { players: [], ready: false }, blue: { players: [], ready: false } };
     for (const member of members.values()) {
       const connected = member.player.sockets.size > 0;
       const assigned = role(member);
-      // Keep a vacant-but-reserved spymaster visible; reconnecting operatives return to the roster.
-      if (connected || assigned === 'spymaster') {
+      // During play keep the entire locked roster visible, even when a player drops.
+      if (phase === 'playing' || connected || assigned === 'spymaster') {
         setup[member.team].players.push({ nickname: member.player.nickname, role: assigned, connected });
       }
     }
@@ -46,6 +47,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
 
   return {
     register(player: LobbyPlayer, { team }: JoinRequest) {
+      if (phase !== 'setup') return 'The game has already started. New players cannot join this round.';
       if (!isPictureTeam(team)) return 'Choose Red or Blue to join.';
       members.set(player.id, { player, team });
     },
@@ -65,8 +67,21 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
         const player = currentPlayer();
         return player && members.get(player.id);
       }
+      socket.on('pictures:start', reply => {
+        if (typeof reply !== 'function') return;
+        if (!socket.data.host || !socket.rooms.has(watchers) || currentPlayer()) {
+          return reply(fail('Only the host display can start the game.'));
+        }
+        if (phase !== 'setup') return reply(fail('The game has already started.'));
+        if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
+        if (!picturesReady(snapshot())) return reply(fail('Both teams must be ready before starting.'));
+        phase = 'playing';
+        publish();
+        reply({ ok: true });
+      });
       socket.on('pictures:team', (team, reply) => {
         if (typeof reply !== 'function') return;
+        if (phase !== 'setup') return reply(fail('Teams and roles are locked.'));
         const member = currentMember();
         if (!member || !isPictureTeam(team)) return reply(fail('Join the lobby and choose Red or Blue.'));
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
@@ -79,6 +94,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
       });
       socket.on('pictures:spymaster', (claim, reply) => {
         if (typeof reply !== 'function') return;
+        if (phase !== 'setup') return reply(fail('Teams and roles are locked.'));
         const member = currentMember();
         if (!member || typeof claim !== 'boolean') return reply(fail('Join a team to change your role.'));
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
@@ -105,7 +121,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     disconnected(_socket: SetupSocket, player: LobbyPlayer) {
       if (!player.sockets.size) publish();
     },
-    canForgetPlayers: () => true,
+    canForgetPlayers: () => phase === 'setup',
     forgetPlayer(id: string) {
       const member = members.get(id);
       if (member) release(member);

@@ -15,5 +15,11 @@ export interface PictureTeamSetup {
   ready: boolean;
 }
 
-export type PictureSetup = Record<PictureTeam, PictureTeamSetup>;
+export type PicturePhase = 'setup' | 'playing';
+export type PictureSetup = Record<PictureTeam, PictureTeamSetup> & { phase: PicturePhase };
+
+export function picturesReady(setup: PictureSetup) {
+  return setup.red.ready && setup.blue.ready;
+}
+
 export type PictureReply = { ok: true } | { ok: false; message: string };
