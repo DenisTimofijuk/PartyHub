@@ -1,5 +1,5 @@
-import type { PictureAssignment, PictureClueIntent, PictureKey, PicturePlay, PictureReply, PictureSelectIntent, PictureSetup, PictureTeam } from './codenames-pictures.js';
-import type { DriveInput, DriverState, RaceReply, RaceSnapshot } from './racing.js';
+import type { PictureAssignment, PictureClueIntent, PictureKey, PicturePlay, PictureReply, PictureSelectIntent, PictureSetup, PictureTeam } from '../games/codenames-pictures/shared/codenames-pictures.js';
+import type { DriveInput, DriverState, RaceReply, RaceSnapshot } from '../games/micro-racing/shared/racing.js';
 
 export const ROOM_GAMES = {
   'micro-racing': { path: '/micro-racing', api: '/api/racing-rooms', name: 'Micro Racing' },

@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
-import { type ClientEvents, type ServerEvents } from '../shared/lobby.js';
+import { type ClientEvents, type ServerEvents } from '../../../shared/lobby.js';
 import { MAX_DRIVERS, type RaceReply } from '../shared/racing.js';
-import type { SocketData } from './lobby.js';
+import type { SocketData } from '../../../server/lobby.js';
 import { MicroRace, parseDriveInput, STEP_MS, type Driver } from './racing.js';
 
 type LobbyIO = Server<ClientEvents, ServerEvents, never, SocketData>;

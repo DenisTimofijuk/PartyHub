@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { generatePictureKey } from '../dist/server/server/pictures-key.js';
+import { generatePictureKey } from '../dist/server/games/codenames-pictures/server/pictures-key.js';
 
 test('both starting teams get 8 of 20 cards, and each shuffle draw uses the remaining range', () => {
   for (const [index, startingTeam] of ['red', 'blue'].entries()) {

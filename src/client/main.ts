@@ -1,8 +1,10 @@
 import { ROOM_GAMES, readDirectoryPath, readRoomPath } from '../shared/lobby.js';
 import { mountRoomDirectory } from './rooms.js';
-import { showRaceLobby, showRacePlayer } from './micro-racing.js';
-import { showPicturesLobby, showPicturesPlayer } from './codenames-pictures.js';
+import { showRaceLobby, showRacePlayer } from '../games/micro-racing/client/micro-racing.js';
+import { showPicturesLobby, showPicturesPlayer } from '../games/codenames-pictures/client/codenames-pictures.js';
 import './style.css';
+import '../games/micro-racing/client/style.css';
+import '../games/codenames-pictures/client/style.css';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const path = window.location.pathname;

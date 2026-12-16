@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PicturesRound } from '../dist/server/server/pictures-round.js';
+import { PicturesRound } from '../dist/server/games/codenames-pictures/server/pictures-round.js';
 
 const key = (startingTeam = 'red') => ({
   startingTeam,

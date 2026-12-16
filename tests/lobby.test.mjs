@@ -8,9 +8,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { createApp } from '../dist/server/server/app.js';
-import { loadPicturesDeck } from '../dist/server/server/pictures-deck.js';
+import { loadPicturesDeck } from '../dist/server/games/codenames-pictures/server/pictures-deck.js';
 import { isPhoneOrigin } from '../dist/server/shared/join-origin.js';
-import { MAX_DRIVERS } from '../dist/server/shared/racing.js';
+import { MAX_DRIVERS } from '../dist/server/games/micro-racing/shared/racing.js';
 
 // Test rooms default to an empty deck regardless of an operator's local installation.
 const emptyDeck = fileURLToPath(new URL('./fixtures/empty-deck', import.meta.url));

@@ -1,11 +1,11 @@
 import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
-import { ROOM_GAMES } from '../shared/lobby.js';
-import { joinForm, mountPlayerJoin } from './player-join.js';
+import { ROOM_GAMES } from '../../../shared/lobby.js';
+import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { mountPictureRules, pictureRules } from './pictures-rules.js';
 import { keyPanel } from './pictures-key.js';
 import { mountPicturesPlay, pictureBoard, playPanel } from './pictures-play.js';
 import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
-import { connectRoom, mountEndRoom, showJoinLink } from './rooms.js';
+import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
 
 const game = 'codenames-pictures';
 const { name, path } = ROOM_GAMES[game];

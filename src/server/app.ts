@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { loadPicturesDeck } from './pictures-deck.js';
+import { loadPicturesDeck } from '../games/codenames-pictures/server/pictures-deck.js';
 import { Server } from 'socket.io';
 import type { SocketData } from './lobby.js';
 import { createRooms } from './rooms.js';

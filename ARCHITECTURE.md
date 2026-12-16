@@ -40,12 +40,13 @@ The server owns membership, game lifecycle, authoritative rules, timers, simulat
 
 Use event-driven updates for turn-based puzzles. For real-time games use a fixed simulation step independent of rendering and a measured snapshot cadence; interpolate on the projector if needed. Start with simple movement and controls; tune latency, tick rate and bandwidth on actual Wi-Fi rather than inventing performance targets. Avoid trusting timing or position supplied by phones. Support touch cancel, focus loss and stale-input expiry to avoid stuck controls.
 
-## Suggested layout (create only when needed)
+## Source layout
 
-- src/server/: lobby, connection handling, game lifecycle, server-side game modules.
-- src/client/: host, projector, player interfaces and game-specific rendering/controls.
-- src/shared/: message/state types and genuinely shared utilities (no secrets).
-- tests/: focused rules and integration tests as needed.
+- `src/server/`: HTTP entry point, rooms, lobby, and connection lifecycle.
+- `src/client/`: browser entry point, room navigation, join/resume UI, and shared styles.
+- `src/shared/`: cross-game contracts and utilities (no secrets).
+- `src/games/<game>/`: each game's client views and styles, server rules, and shared game types. Create only the subdirectories the game needs. The existing games are [Micro Racing](src/games/micro-racing/) and [Codenames: Pictures](src/games/codenames-pictures/).
+- `tests/`: focused rules and integration tests.
 
 The platform should provide the minimum lifecycle and routing used by the implemented games. Avoid a generic engine, plugin loader, ECS, rules DSL or scenario editor before evidence shows a need. Game-specific simulations, roles, puzzles and scoring remain in their modules. Extract a reusable puzzle/scenario format only after more than one real scenario warrants it.
 

@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { mountPictureRules, pictureRules } from './pictures-rules.js';
+import { mountPictureRules, pictureRules } from '../games/codenames-pictures/client/pictures-rules.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { io, type Socket } from 'socket.io-client';
 import { ROOM_GAMES, ROOM_ID, roomPath, type RoomGame, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';

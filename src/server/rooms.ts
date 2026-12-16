@@ -2,9 +2,9 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { ROOM_ID, type ClientEvents, type CreatedRoom, type RoomInfo, type RoomGame, type ServerEvents } from '../shared/lobby.js';
 import { createLobby, type SocketData } from './lobby.js';
-import type { PicturesDeck } from './pictures-deck.js';
-import { attachPicturesSetup } from './pictures-setup.js';
-import { attachRaceSession } from './race-session.js';
+import type { PicturesDeck } from '../games/codenames-pictures/server/pictures-deck.js';
+import { attachPicturesSetup } from '../games/codenames-pictures/server/pictures-setup.js';
+import { attachRaceSession } from '../games/micro-racing/server/race-session.js';
 
 type RoomIO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type RoomSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
