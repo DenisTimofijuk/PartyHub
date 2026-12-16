@@ -1,6 +1,7 @@
 import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
 import { ROOM_GAMES } from '../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from './player-join.js';
+import { pictureRules } from './pictures-rules.js';
 import { keyPanel } from './pictures-key.js';
 import { mountPicturesPlay, pictureBoard, playPanel } from './pictures-play.js';
 import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
@@ -14,7 +15,7 @@ export function showPicturesLobby(app: HTMLElement, id: string) {
   app.classList.add('pictures-page', 'pictures-display');
   app.innerHTML = `
     <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
-      <button class="room-button end-room" type="button" data-end-room hidden>End room</button>
+      <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
     </nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
@@ -59,7 +60,7 @@ export function showPicturesPlayer(app: HTMLElement, id: string) {
   document.title = `Join ${name} · PartyHub`;
   app.classList.add('player-page', 'pictures-page');
   app.innerHTML = `
-    <a class="back" href="${path}">← Switch room</a>
+    <nav class="room-nav"><a class="back" href="${path}">← Switch room</a>${pictureRules}</nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
     <section class="panel">

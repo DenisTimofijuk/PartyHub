@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { pictureRules } from './pictures-rules.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { io, type Socket } from 'socket.io-client';
 import { ROOM_GAMES, ROOM_ID, roomPath, type RoomGame, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
@@ -33,7 +34,8 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame) {
   const { name, api } = ROOM_GAMES[game];
   const racing = game === 'micro-racing';
   app.innerHTML = `
-    <a class="back" href="/">← All games</a>
+    ${racing ? '<a class="back" href="/">← All games</a>'
+      : `<nav class="room-nav"><a class="back" href="/">← All games</a>${pictureRules}</nav>`}
     <p class="eyebrow">${name}</p>
     <h1>${racing ? 'Race rooms' : 'Picture rooms'}</h1>
     <p class="lead">Host a new ${racing ? 'race' : 'room'} on this screen, or join an existing room.</p>

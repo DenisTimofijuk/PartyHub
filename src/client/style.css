@@ -208,3 +208,24 @@ body.tv-racing { overflow: hidden; }
 }
 .pictures-board li[data-picture-revealed] { box-shadow: inset 0 0 0 2px currentColor; }
 .pictures-display .pictures-board li[data-picture-cell] { min-height: 0; }
+
+.picture-nav-actions { display: flex; align-items: center; gap: .65rem; }
+.room-nav:has(.picture-rules) { position: relative; }
+.picture-rules summary {
+  display: flex; align-items: center; gap: .35rem; min-height: 2.75rem;
+  padding: .25rem .65rem; border: 1px solid var(--line); border-radius: .55rem;
+  color: var(--accent); background: var(--panel); font-weight: 750; cursor: pointer;
+}
+.picture-rules summary::-webkit-details-marker { display: none; }
+.picture-rules summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.picture-rules .panel {
+  position: absolute; z-index: 2; inset-inline-end: 0; top: calc(100% + .35rem);
+  width: min(18rem, calc(100vw - 3rem)); padding: .9rem; font-size: .9rem;
+  box-shadow: 0 .4rem 1rem #111622a6;
+}
+.picture-rules p { margin: .4rem 0 .7rem; }
+.picture-agents { display: flex; flex-wrap: wrap; gap: .2rem .75rem; }
+.picture-agents [data-agents-red] { color: var(--team-red); }
+.picture-agents [data-agents-blue] { color: var(--team-blue); }
+.picture-end-turn { border: 1px solid var(--line); background: #222c41; color: inherit; margin: .25rem 0; }
+.picture-end-turn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }

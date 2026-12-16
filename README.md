@@ -61,6 +61,20 @@ Use a hostname that resolves on your network, or substitute the server’s LAN I
 
 Stop it with `npm run docker:stop`. To also remove the local image for the current package version, use `npm run docker:clean`. This removes the PartyHub test container and image only, preserving shared build cache and other projects.
 
+### Codenames: Pictures rulebook
+
+Select **Rules** on the room directory, shared display or any phone, then **Open official rulebook**. The rules open separately, leaving the room tab connected.
+
+For offline LAN use, save the unchanged [Czech Games Edition English rulebook for the original Red/Blue edition (2016, mirror)](https://boardgamechamps.com/wp-content/uploads/2025/02/codenames-pictures-rules-en.pdf) outside the checkout. The [original publisher URL](https://czechgames.com/files/rules/codenames-pictures-rules-en.pdf) now redirects to the word-game page. No PDF is shipped with PartyHub. Without a local copy, **Rules** links to the [publisher’s current Pictures PDF](https://filemanager.czechgames.com/storage/files/codenames-pictures/rules/CP%20rulebook%20EN%2021.pdf), which uses Orange/Purple instead of Red/Blue.
+
+To use the saved PDF when running from source:
+
+```sh
+PARTYHUB_PICTURES_RULEBOOK="$HOME/Downloads/codenames-pictures-rules-en.pdf" npm start
+```
+
+For Docker or TrueNAS, mount the file read-only at `/rules/codenames-pictures-rules-en.pdf` and set `PARTYHUB_PICTURES_RULEBOOK` to that container path. Ensure the container user can read the file. Keep this optional mount on your trusted LAN; do not commit the PDF or copy it into a published image.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):

@@ -6,9 +6,15 @@ import { createRooms } from './rooms.js';
 import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type ClientEvents, type ServerEvents } from '../shared/lobby.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
+// The legacy Red/Blue publisher URL now redirects to the word-game page.
+const publisherPicturesRules = 'https://filemanager.czechgames.com/storage/files/codenames-pictures/rules/CP%20rulebook%20EN%2021.pdf';
 const clientDir = new URL('../../client/', import.meta.url);
 
-export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbsentMs?: number) {
+export function createApp(
+  joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN,
+  hostAbsentMs?: number,
+  picturesRulebook = process.env.PARTYHUB_PICTURES_RULEBOOK,
+) {
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
   }
@@ -36,6 +42,18 @@ export function createApp(joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN, hostAbs
       }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
+    if (path === '/codenames-pictures/rulebook.pdf') {
+      res.setHeader('Cache-Control', 'no-store');
+      // Only serve the file selected by the operator. The URL never contributes to its path.
+      const pdf = picturesRulebook ? await readFile(picturesRulebook).catch(() => undefined) : undefined;
+      if (pdf?.subarray(0, 5).toString() === '%PDF-') {
+        res.setHeader('Content-Disposition', 'inline; filename="codenames-pictures-rules-en.pdf"');
+        res.setHeader('Content-Length', pdf.length);
+        return send(200, 'application/pdf', pdf);
+      }
+      res.setHeader('Location', publisherPicturesRules);
+      return send(302, 'text/plain; charset=utf-8', 'Opening the publisher’s rulebook.');
+    }
     if (path === '/config.json') {
       res.setHeader('Cache-Control', 'no-store');
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
