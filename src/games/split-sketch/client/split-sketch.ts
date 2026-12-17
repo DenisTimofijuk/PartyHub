@@ -1,9 +1,12 @@
 import { ROOM_GAMES } from '../../../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
-import { MIN_SKETCH_PLAYERS, MAX_SKETCH_PLAYERS, MAX_SKETCH_ANSWER, sketchOutcomeText, type SketchReply, type SketchRole, type SketchState } from '../shared/sketch.js';
+import { MIN_SKETCH_PLAYERS, MAX_SKETCH_PLAYERS, MAX_SKETCH_ANSWER, sketchOutcomeText, SKETCH_MINUTES, SKETCH_TEAMS,
+  type BattleState, type SketchMinutes, type SketchMode, type SketchReply, type SketchRole, type SketchState, type SketchTeamStatus } from '../shared/sketch.js';
 import { mountSketchCanvas, paintComposite } from './sketch-canvas.js';
 import { mountSketchCountdown } from './sketch-countdown.js';
+
+import { mountBattleDisplay, scoreText, teamName, winnerText } from './sketch-battle.js';
 
 const game = 'split-sketch';
 const { name, path } = ROOM_GAMES[game];
@@ -49,16 +52,27 @@ function showSketchLobby(app: HTMLElement, id: string) {
         <p id="sketch-guesser" class="eyebrow" hidden></p>
         <p id="sketch-clock" class="sketch-clock" hidden></p>
         <p id="sketch-progress" class="status" role="status"></p>
+        <fieldset id="battle-settings" class="battle-settings" hidden>
+          <legend>Game setup</legend>
+          <label for="sketch-mode">Mode</label>
+          <select id="sketch-mode"><option value="cooperative">Cooperative</option><option value="battle">Team Battle</option></select>
+          <div id="battle-options" hidden>
+            <label for="battle-minutes">Match length</label>
+            <select id="battle-minutes">${SKETCH_MINUTES.map(minutes => `<option value="${minutes}">${minutes} minutes</option>`).join('')}</select>
+            <button type="button" class="room-button" id="battle-shuffle">Shuffle teams</button>
+          </div>
+        </fieldset>
         <div class="sketch-actions">
           <button class="room-button" type="button" id="sketch-start" hidden>Start game</button>
           <button class="room-button" type="button" id="sketch-next" hidden>Next round</button>
           <button class="room-button" type="button" id="sketch-reset" hidden>Cancel round</button>
           <button class="room-button end-room" type="button" id="sketch-lobby" hidden>End game</button>
         </div>
-        <p id="sketch-error" class="status" role="status" hidden></p>
         <ul class="roster" id="sketch-roster"></ul>
       </aside>
-    </div>`;
+    </div>
+    <section id="battle-display" hidden></section>
+    <p id="sketch-error" class="status" role="status" hidden></p>`;
   const count = app.querySelector('#sketch-count')!;
   const roster = app.querySelector('#sketch-roster')!;
   const guesser = app.querySelector<HTMLElement>('#sketch-guesser')!;
@@ -80,17 +94,62 @@ function showSketchLobby(app: HTMLElement, id: string) {
   let pending = false;
   let players = 0;
   let state: SketchState | undefined;
+  let battleState: BattleState | undefined;
+  let names: string[] = [];
+  const battle = mountBattleDisplay(app.querySelector('#battle-display')!);
+  const setup = app.querySelector<HTMLFieldSetElement>('#battle-settings')!;
+  const mode = setup.querySelector<HTMLSelectElement>('#sketch-mode')!;
+  const minutes = setup.querySelector<HTMLSelectElement>('#battle-minutes')!;
+  const options = setup.querySelector<HTMLElement>('#battle-options')!;
+  const shuffle = setup.querySelector<HTMLButtonElement>('#battle-shuffle')!;
+  const lobbyContent = app.querySelector<HTMLElement>('.sketch-lobby')!;
+  const lead = app.querySelector<HTMLElement>('.lead')!;
 
   const finalResult = () => state?.phase === 'result' && state.number === state.totalRounds;
   const gameProgress = () => state?.phase === 'lobby' ? state.resume : state;
   function render() {
+    const activeBattle = battleState && battleState.phase !== 'lobby' ? battleState : undefined;
+    app.classList.toggle('sketch-battle-active', Boolean(activeBattle));
+    lobbyContent.hidden = lead.hidden = Boolean(activeBattle);
+    battle.button.hidden = !host;
+    battle.button.disabled = !socket.connected || pending;
+    battle.button.textContent = activeBattle?.phase === 'finished' ? 'Return to lobby' : 'End match';
+    const setupState = battleState?.phase === 'lobby' ? battleState : undefined;
+    const battleLobby = setupState?.mode === 'battle';
+    const red = setupState?.roster.filter(player => player.team === 'red').length ?? 0;
+    const blue = setupState?.roster.filter(player => player.team === 'blue').length ?? 0;
+    const even = [4, 6, 8].includes(players);
+    const ready = even && red === blue && red + blue === players;
+    setup.hidden = !host || !setupState || state?.phase !== 'lobby' || Boolean(state.resume);
+    if (setupState) {
+      mode.value = setupState.mode;
+      minutes.value = String(setupState.minutes);
+    }
+    options.hidden = !battleLobby;
+    setup.disabled = !socket.connected || pending;
+    shuffle.disabled = !even;
+    roster.replaceChildren(...(players && battleLobby && setupState ? setupState.roster.map(player => {
+      const row = document.createElement('li');
+      row.textContent = player.nickname;
+      const team = document.createElement('span');
+      team.className = 'battle-badge';
+      if (player.team) team.dataset.team = player.team;
+      team.textContent = player.team ? teamName(player.team) : 'No team';
+      row.append(' ', team);
+      return row;
+    }) : (players ? names : ['No players yet.']).map(nickname => {
+      const row = document.createElement('li');
+      row.textContent = nickname;
+      return row;
+    })));
     const canStart = socket.connected && !pending && players >= MIN_SKETCH_PLAYERS && players <= MAX_SKETCH_PLAYERS;
     const final = finalResult();
     const current = gameProgress();
     start.hidden = !host || state?.phase !== 'lobby';
     start.textContent = current ? 'Restart round' : 'Start game';
     next.hidden = !host || state?.phase !== 'result' || final;
-    start.disabled = next.disabled = !canStart;
+    start.disabled = !canStart || (battleLobby && !ready);
+    next.disabled = !canStart;
     reset.hidden = !host || (state?.phase !== 'drawing' && state?.phase !== 'guessing');
     reset.disabled = lobby.disabled = !socket.connected || pending;
     lobby.hidden = !host || !current;
@@ -116,7 +175,8 @@ function showSketchLobby(app: HTMLElement, id: string) {
         + (host && !final && !canStart && !pending ? ' Connect 2–8 players for the next round.' : '');
     } else {
       progress.textContent = current ? 'Round canceled. Restart when everyone is ready.'
-        : state?.phase === 'lobby' ? 'Connect 2–8 players to play.' : '';
+        : battleLobby ? (ready ? 'Teams are ready.' : 'Connect equal Red and Blue teams of 2–4 players.')
+          : state?.phase === 'lobby' ? 'Connect 2–8 players to play.' : '';
     }
   }
 
@@ -155,16 +215,26 @@ function showSketchLobby(app: HTMLElement, id: string) {
     void act(() => socket.timeout(4000).emitWithAck('sketch:lobby', current.gameId));
   });
 
+  for (const input of [mode, minutes]) {
+    input.addEventListener('change', () => {
+      const settings = { mode: mode.value as SketchMode, minutes: Number(minutes.value) as SketchMinutes };
+      void act(() => socket.timeout(4000).emitWithAck('sketch:settings', settings));
+    });
+  }
+  shuffle.addEventListener('click', () => void act(() => socket.timeout(4000).emitWithAck('sketch:shuffle')));
+  battle.button.addEventListener('click', () => {
+    if (!battleState || battleState.phase === 'lobby') return;
+    if (battleState.phase === 'playing' && !window.confirm('End this match and return everyone to the lobby?')) return;
+    const gameId = battleState.gameId;
+    void act(() => socket.timeout(4000).emitWithAck('sketch:lobby', gameId));
+  });
+  socket.on('sketch:battle', view => { battleState = view; battle.render(view); render(); });
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('room:role', value => { host = value; render(); });
   socket.on('lobby:state', lobby => {
     players = lobby.count;
     count.textContent = `${players} connected`;
-    roster.replaceChildren(...(players ? lobby.players : ['No players yet.']).map(nickname => {
-      const row = document.createElement('li');
-      row.textContent = nickname;
-      return row;
-    }));
+    names = lobby.players;
     render();
   });
   socket.on('sketch:state', next => {
@@ -180,8 +250,9 @@ function showSketchLobby(app: HTMLElement, id: string) {
   });
   const offline = () => {
     count.textContent = 'Lobby offline. Reconnecting…';
-    roster.replaceChildren();
+    players = 0;
     clock.set('');
+    battle.offline();
     render();
   };
   socket.on('disconnect', offline);
@@ -201,6 +272,14 @@ function showSketchPlayer(app: HTMLElement, id: string) {
       <p class="status" id="player-status" role="status">Connecting…</p>
       <div id="waiting" hidden>
         <h2 id="sketch-player"></h2>
+        <p class="battle-badge" id="phone-team" hidden></p>
+        <div id="phone-team-select" hidden>
+          <div class="sketch-actions">
+            ${SKETCH_TEAMS.map(team => `<button type="button" data-team="${team}">Join ${teamName(team)}</button>`).join('')}
+          </div>
+          <p role="status" class="status" id="phone-team-error"></p>
+        </div>
+        <p class="sketch-score" id="phone-battle-final" hidden></p>
         <p class="muted" id="sketch-wait">Waiting for the next round.</p>
         <p id="sketch-phone-clock" class="sketch-clock" hidden></p>
         <div id="sketch-guessing" hidden>
@@ -261,6 +340,13 @@ function showSketchPlayer(app: HTMLElement, id: string) {
   const submit = app.querySelector<HTMLButtonElement>('#sketch-submit')!;
   const socket = connectRoom(game, id, true);
   let role: SketchRole | null = null;
+  let teamStatus: SketchTeamStatus | undefined;
+  const teamBadge = app.querySelector<HTMLElement>('#phone-team')!;
+  const teamSelect = app.querySelector<HTMLElement>('#phone-team-select')!;
+  const teamError = app.querySelector<HTMLElement>('#phone-team-error')!;
+  const battleFinal = app.querySelector<HTMLElement>('#phone-battle-final')!;
+  let changingTeam = false;
+  const teamButtons = [...teamSelect.querySelectorAll('button')];
   const assignment = () => role?.role === 'drawer' ? role : null;
   let online = false;
   let sending: string | null = null;
@@ -309,10 +395,28 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     const guess = role?.role === 'guesser' ? role : null;
     drawing.hidden = !task;
     guessing.hidden = !guess;
-    player.hidden = waiting.hidden = Boolean(role);
+    const currentTeam = teamStatus?.team;
+    const teamLobby = teamStatus?.phase === 'lobby' && teamStatus.mode === 'battle';
+    const playing = teamStatus?.phase === 'playing';
+    const final = teamStatus?.phase === 'finished' ? teamStatus : undefined;
+    teamBadge.hidden = !teamLobby && !playing && !final;
+    teamBadge.textContent = currentTeam ? `${teamName(currentTeam)} team` : 'No team';
+    teamBadge.dataset.team = currentTeam ?? '';
+    teamSelect.hidden = !teamLobby;
+    battleFinal.hidden = !final;
+    battleFinal.textContent = final ? `${winnerText(final.scores)} · ${scoreText(final.scores)}` : '';
+    for (const button of teamButtons) {
+      const selected = button.dataset.team === currentTeam;
+      button.setAttribute('aria-pressed', String(selected));
+      button.disabled = changingTeam || !online || selected;
+    }
+    player.hidden = Boolean(role);
+    waiting.hidden = Boolean(role || final);
+    waiting.textContent = playing && !currentTeam ? 'Match in progress. You can pick a team in the lobby.'
+      : playing ? 'Waiting for teammates or the next round.' : teamLobby ? 'Choose your team and wait for the host.' : 'Waiting for the next round.';
     tools.hidden = Boolean(task?.submitted);
     const revealed = guess?.phase === 'guessing';
-    guessPrompt.textContent = guess ? (revealed ? 'Guess the picture on the shared screen' : 'Wait for the drawings') : '';
+    guessPrompt.textContent = guess ? (revealed ? (playing && currentTeam ? `Guess the picture in the ${teamName(currentTeam)} panel` : 'Guess the picture on the shared screen') : 'Wait for the drawings') : '';
     guessDetail.textContent = guess ? (revealed ? 'Type your answer below. Your guess stays private.'
       : 'The picture appears when everyone submits or time runs out.') : '';
     answerForm.hidden = !revealed;
@@ -342,6 +446,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     render();
   }, () => {
     role = null;
+    teamStatus = undefined;
     stopDraftSync();
     clock.set('');
     render();
@@ -361,6 +466,30 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     render();
     if (continuingDraft) queueDraft();
   });
+
+  socket.on('sketch:team-status', value => {
+    teamStatus = value;
+    teamError.textContent = '';
+    render();
+  });
+  for (const button of teamButtons) {
+    button.addEventListener('click', async () => {
+      const team = SKETCH_TEAMS.find(value => value === button.dataset.team);
+      if (!team || !socket.connected || changingTeam) return;
+      changingTeam = true;
+      teamError.textContent = '';
+      render();
+      try {
+        const reply = await socket.timeout(4000).emitWithAck('sketch:team', team);
+        if (!reply.ok) teamError.textContent = reply.message;
+      } catch {
+        teamError.textContent = 'The room didn’t respond. Try again.';
+      } finally {
+        changingTeam = false;
+        render();
+      }
+    });
+  }
 
   undo.addEventListener('click', () => { error = ''; canvas.undo(); });
   clear.addEventListener('click', () => { error = ''; canvas.clear(); });
