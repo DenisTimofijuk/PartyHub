@@ -27,7 +27,7 @@ export interface SketchAssignment {
 
 export type CompositeLayer = { paths: string[] } | { strokes: Strokes };
 export type SketchOutcome = 'correct' | 'guessing-timeout';
-type GameProgress = { gameId: string; number: number; totalRounds: number; score: number };
+export type GameProgress = { gameId: string; number: number; totalRounds: number; score: number };
 type RoundProgress = GameProgress & { roundId: string; guesser: string };
 type Result = GameProgress & { outcome: SketchOutcome; answer: string };
 
@@ -39,7 +39,7 @@ export const sketchOutcomeText: Record<SketchOutcome, string> = {
 export type SketchRole = SketchAssignment
   | { role: 'guesser'; roundId: string; phase: 'drawing' | 'guessing'; remainingMs: number }
   | { role: 'drawer-waiting'; roundId: string }
-  | (Result & { role: 'result'; roundId: string });
+  | (Omit<Result, 'totalRounds'> & { totalRounds?: number; role: 'result'; roundId: string });
 
 export type SketchState =
   | { phase: 'lobby'; resume?: GameProgress }
@@ -47,10 +47,31 @@ export type SketchState =
   | (RoundProgress & { phase: 'guessing'; remainingMs: number; usedDrafts: boolean; layers: CompositeLayer[] })
   | (RoundProgress & Result & { phase: 'result'; layers: CompositeLayer[] });
 
+export const SKETCH_TEAMS = ['red', 'blue'] as const;
+export type SketchTeam = typeof SKETCH_TEAMS[number];
+export const SKETCH_MINUTES = [5, 7, 10] as const;
+export type SketchMinutes = typeof SKETCH_MINUTES[number];
+export type SketchMode = 'cooperative' | 'battle';
+export type BattleScore = Record<SketchTeam, number>;
+// Distribute over the round phase variants to retain their phase-specific fields.
+type TeamView<S> = S extends { roundId: string } ? Omit<S, 'gameId' | 'totalRounds'> & { remainingMs?: number } : never;
+export type BattleTeamView = { phase: 'waiting'; number: number; score: number } | TeamView<SketchState>;
+export type BattleState =
+  | { phase: 'lobby'; mode: SketchMode; minutes: SketchMinutes; roster: { nickname: string; team: SketchTeam | null }[] }
+  | { phase: 'playing'; gameId: string; remainingMs: number; teams: Record<SketchTeam, BattleTeamView> }
+  | { phase: 'finished'; gameId: string; scores: BattleScore };
+export type SketchTeamStatus =
+  | { phase: 'lobby'; mode: SketchMode; team: SketchTeam | null }
+  | { phase: 'playing'; team: SketchTeam | null }
+  | { phase: 'finished'; team: SketchTeam | null; scores: BattleScore };
+
 export type SketchReply = { ok: true } | { ok: false; message: string };
 export type SketchAnswerReply = { ok: true; correct: boolean } | Extract<SketchReply, { ok: false }>;
 
 export interface SketchClientEvents {
+  'sketch:settings': (settings: { mode: SketchMode; minutes: SketchMinutes }, reply: (result: SketchReply) => void) => void;
+  'sketch:team': (team: SketchTeam, reply: (result: SketchReply) => void) => void;
+  'sketch:shuffle': (reply: (result: SketchReply) => void) => void;
   'sketch:start': (reply: (result: SketchReply) => void) => void;
   'sketch:next': (roundId: string, reply: (result: SketchReply) => void) => void;
   'sketch:reset': (roundId: string, reply: (result: SketchReply) => void) => void;
@@ -61,6 +82,8 @@ export interface SketchClientEvents {
 }
 
 export interface SketchServerEvents {
+  'sketch:battle': (state: BattleState) => void;
+  'sketch:team-status': (status: SketchTeamStatus) => void;
   'sketch:state': (state: SketchState) => void;
   'sketch:role': (role: SketchRole | null) => void;
 }

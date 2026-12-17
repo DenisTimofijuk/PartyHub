@@ -1,296 +1,336 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { MAX_POINTS, MAX_STROKES, MIN_SKETCH_PLAYERS, MAX_SKETCH_PLAYERS, MAX_SKETCH_ANSWER,
-  type Bounds, type CompositeLayer, type SketchReply, type SketchOutcome, type SketchRole, type SketchState, type Strokes } from '../shared/sketch.js';
-import { normalizeSketchAnswer, type loadSketchTargets } from './sketch-content.js';
+import { MAX_SKETCH_PLAYERS, MIN_SKETCH_PLAYERS, SKETCH_MINUTES, SKETCH_TEAMS,
+  type BattleState, type SketchMinutes, type SketchMode, type SketchReply, type SketchState,
+  type SketchTeam, type SketchTeamStatus } from '../shared/sketch.js';
+import { createSketchLane, fail, remaining, shuffle, type SketchDurations, type SketchLane, type Target } from './sketch-round.js';
+export type { SketchDurations } from './sketch-round.js';
 
-type Target = ReturnType<typeof loadSketchTargets>[number];
-type Drawer = { player: LobbyPlayer; part: Target['parts'][number]; strokes?: Strokes; draft?: Strokes; draftRate?: { until: number; count: number } };
-type Step = { phase: 'drawing'; due: number }
-  | { phase: 'guessing'; due: number; layers: CompositeLayer[]; usedDrafts: boolean; nextAnswerAt: number }
-  | { phase: 'result'; outcome: SketchOutcome; layers: CompositeLayer[] };
-type Round = { id: string; number: number; target: Target; guesser: LobbyPlayer; drawers: Drawer[]; step: Step };
-type Game = { id: string; length: number; counted: number; score: number; lastGuessed: Map<string, number>; seen: Set<Target>; lastTarget?: Target };
-export type SketchDurations = { drawing: number; guessing: number };
 const defaultDurations: SketchDurations = { drawing: 90_000, guessing: 30_000 };
-
-function validDrawing(value: unknown, [x, y, width, height]: Bounds): value is Strokes {
-  if (!Array.isArray(value) || !value.length || value.length > MAX_STROKES) return false;
-  let points = 0;
-  return value.every(stroke => Array.isArray(stroke) && stroke.length > 0
-    && (points += stroke.length) <= MAX_POINTS
-    && stroke.every(point => Array.isArray(point) && point.length === 2
-      && Number.isFinite(point[0]) && Number.isFinite(point[1])
-      && point[0] >= x && point[0] <= x + width && point[1] >= y && point[1] <= y + height));
-}
+const opponent = (team: SketchTeam): SketchTeam => team === 'red' ? 'blue' : 'red';
+type Team = { members: LobbyPlayer[]; lane: SketchLane };
+type Battle = {
+  id: string;
+  due: number;
+  finished: boolean;
+  teams: Record<SketchTeam, Team>;
+};
 
 export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string,
   roster: () => LobbyPlayer[], targets: Target[], durations: SketchDurations = defaultDurations): LobbyGame {
-  let game: Game | undefined;
-  let round: Round | undefined;
-  let clock: ReturnType<typeof setTimeout> | undefined;
-  const fail = (message: string): Extract<SketchReply, { ok: false }> => ({ ok: false, message });
   const playerSockets = (player: LobbyPlayer) =>
     [...player.sockets].filter(id => io.sockets.sockets.get(id)?.data.host === false);
+  const connected = (player: LobbyPlayer) => playerSockets(player).length > 0;
+  const players = () => roster().filter(connected);
+  let coop: { id: string; length: number; lane: SketchLane } | undefined;
+  let mode: SketchMode = 'cooperative';
+  let minutes: SketchMinutes = 7;
+  const choices = new Map<string, SketchTeam>();
+  let battle: Battle | undefined;
+  let clock: ReturnType<typeof setTimeout> | undefined;
+  let armedDue = Infinity;
+  const resultMs = durations.result ?? 3000;
 
-  const progress = (number: number) => ({ gameId: game!.id, number, totalRounds: game!.length, score: game!.score });
-  const remaining = (due: number) => Math.max(0, Math.ceil(due - performance.now()));
-  const playersIn = ({ guesser, drawers }: Round) => [guesser, ...drawers.map(({ player }) => player)];
-
-  function snapshot(): SketchState {
-    if (!round) return game ? { phase: 'lobby', resume: progress(game.counted + 1) } : { phase: 'lobby' };
-    const { id, number, guesser, target, drawers, step } = round;
-    const base = { ...progress(number), roundId: id, guesser: guesser.nickname };
-    if (step.phase === 'result') {
-      return { ...base, phase: 'result', outcome: step.outcome, answer: target.name, layers: step.layers };
-    }
-    const time = { remainingMs: remaining(step.due) };
-    if (step.phase === 'guessing') return { ...base, ...time, phase: 'guessing', layers: step.layers, usedDrafts: step.usedDrafts };
-    return {
-      ...base, ...time, phase: 'drawing', total: drawers.length,
-      submitted: drawers.filter(drawer => drawer.strokes).length,
-      offline: drawers.filter(drawer => !drawer.strokes && !playerSockets(drawer.player).length).length,
-    };
+  const teamFor = (player: LobbyPlayer): SketchTeam | null => battle
+    ? SKETCH_TEAMS.find(team => battle!.teams[team].members.includes(player)) ?? null
+    : choices.get(player.id) ?? null;
+  function laneFor(player: LobbyPlayer | undefined) {
+    if (!player) return undefined;
+    if (!battle) return coop?.lane;
+    const team = teamFor(player);
+    return !battle.finished && team ? battle.teams[team].lane : undefined;
   }
 
-  function roleFor(player: LobbyPlayer, restoreDraft = false): SketchRole | null {
-    if (!round) return null;
-    const { id, number, guesser, target, drawers, step } = round;
-    const drawer = drawers.find(candidate => candidate.player === player);
-    if (player !== guesser && !drawer) return null;
-    if (step.phase === 'result') {
-      return { ...progress(number), role: 'result', roundId: id, outcome: step.outcome, answer: target.name };
+  function coopState(): SketchState {
+    if (!coop) return { phase: 'lobby' };
+    const { id: gameId, length: totalRounds, lane } = coop;
+    const view = lane.view();
+    if (!view) return { phase: 'lobby', resume: { gameId, totalRounds, number: lane.counted + 1, score: lane.score } };
+    if (view.phase === 'result') {
+      const { remainingMs: _, ...result } = view;
+      return { ...result, gameId, totalRounds };
     }
-    if (player === guesser) {
-      return { role: 'guesser', roundId: id, phase: step.phase, remainingMs: remaining(step.due) };
-    }
-    if (step.phase === 'guessing') return { role: 'drawer-waiting', roundId: id };
-    return {
-      role: 'drawer', roundId: id, remainingMs: remaining(step.due), target: target.name, component: drawer!.part.id,
-      instruction: drawer!.part.instruction, bounds: drawer!.part.bounds, anchors: drawer!.part.anchors,
-      submitted: Boolean(drawer!.strokes),
-      ...(restoreDraft && !drawer!.strokes ? { draft: drawer!.draft } : {}),
-    };
+    return { ...view, gameId, totalRounds };
   }
 
-  const publish = () => io.to(watchers).emit('sketch:state', snapshot());
-  function notify(player: LobbyPlayer) {
+  const scores = (current: Battle) => ({ red: current.teams.red.lane.score, blue: current.teams.blue.lane.score });
+  function battleState(): BattleState {
+    if (!battle) return { phase: 'lobby', mode, minutes,
+      roster: players().map(player => ({ nickname: player.nickname, team: teamFor(player) })) };
+    if (battle.finished) return { phase: 'finished', gameId: battle.id, scores: scores(battle) };
+    const view = ({ lane }: Team) => lane.view(battle!.due)
+      ?? { phase: 'waiting' as const, number: lane.counted + 1, score: lane.score };
+    return { phase: 'playing', gameId: battle.id, remainingMs: remaining(battle.due),
+      teams: { red: view(battle.teams.red), blue: view(battle.teams.blue) } };
+  }
+
+  function privateStatus(player: LobbyPlayer): SketchTeamStatus {
+    const team = teamFor(player);
+    if (!battle) return { phase: 'lobby', mode, team };
+    return battle.finished ? { phase: 'finished', team, scores: scores(battle) } : { phase: 'playing', team };
+  }
+  const roleFor = (player: LobbyPlayer, restoreDraft = false) => laneFor(player)
+    ?.roleFor(player, (battle ?? coop)!.id, restoreDraft, battle?.due, coop?.length) ?? null;
+  function notifyRole(player: LobbyPlayer) {
     const recipients = playerSockets(player);
     if (recipients.length) io.to(recipients).emit('sketch:role', roleFor(player));
   }
+  function notifyTeam(player: LobbyPlayer) {
+    const recipients = playerSockets(player);
+    if (recipients.length) io.to(recipients).emit('sketch:team-status', privateStatus(player));
+  }
+  const publishBattle = () => io.to(watchers).emit('sketch:battle', battleState());
+  const publishRound = () => battle ? publishBattle() : io.to(watchers).emit('sketch:state', coopState());
 
-  function clearClock() {
+  function armClock() {
+    const due = battle ? (battle.finished ? Infinity : Math.min(battle.due,
+      ...SKETCH_TEAMS.map(team => battle!.teams[team].lane.round?.step.due ?? Infinity)))
+      : coop?.lane.round?.step.due ?? Infinity;
+    if (due === armedDue && clock !== undefined) return;
     clearTimeout(clock);
     clock = undefined;
-  }
-
-  function finish(current: Round, outcome: SketchOutcome) {
-    if (current.step.phase !== 'guessing') return;
-    clearClock();
-    const { layers } = current.step;
-    current.step = { phase: 'result', outcome, layers };
-    if (outcome === 'correct') game!.score++;
-    game!.lastGuessed.set(current.guesser.id, ++game!.counted);
-    publish();
-    playersIn(current).forEach(notify);
-  }
-
-  function expireDue() {
-    if (!round || round.step.phase === 'result' || performance.now() < round.step.due) return false;
-    if (round.step.phase === 'drawing') beginGuessing(round, true);
-    else finish(round, 'guessing-timeout');
-    return true;
-  }
-
-  function armClock(current: Round) {
-    clearClock();
-    const step = current.step;
-    if (step.phase === 'result') return;
-    clock = setTimeout(() => {
-      if (round !== current || current.step !== step) return;
-      if (!expireDue()) armClock(current); // Timers can wake just before the monotonic deadline.
-    }, Math.max(1, remaining(step.due))).unref();
-  }
-
-  function startRound(): SketchReply {
-    const players = roster().filter(player => playerSockets(player).length);
-    if (players.length < MIN_SKETCH_PLAYERS || players.length > MAX_SKETCH_PLAYERS) {
-      return fail('Connect 2–8 players to start a round.');
+    armedDue = due;
+    if (Number.isFinite(due)) {
+      clock = setTimeout(() => {
+        clock = undefined;
+        tick();
+      }, Math.max(1, remaining(due))).unref();
     }
-    const candidates = targets.filter(target => target.parts.length >= players.length - 1);
-    if (!candidates.length) return fail('No target has enough parts for this group.');
-    game ??= { id: randomUUID(), length: players.length, counted: 0, score: 0, lastGuessed: new Map(), seen: new Set() };
-    const unused = candidates.filter(target => !game!.seen.has(target));
-    const notLast = candidates.filter(target => target !== game!.lastTarget);
-    const pool = unused.length ? unused : notLast.length ? notLast : candidates;
-    const target = pool[randomInt(pool.length)];
-    const lastGuessed = game.lastGuessed;
-    // Least recently completed turn wins, using the stable room roster for ties.
-    const guesser = players.reduce((oldest, player) =>
-      (lastGuessed.get(player.id) ?? 0) < (lastGuessed.get(oldest.id) ?? 0) ? player : oldest);
-    const parts = [...target.parts].sort((a, b) => b.weight - a.weight).slice(0, players.length - 1);
-    for (let i = parts.length - 1; i > 0; i--) {
-      const j = randomInt(i + 1);
-      [parts[i], parts[j]] = [parts[j], parts[i]];
-    }
+  }
 
-    round = {
-      id: randomUUID(), number: game.counted + 1, target, guesser,
-      drawers: players.filter(player => player !== guesser).map((player, index) => ({ player, part: parts[index] })),
-      step: { phase: 'drawing', due: performance.now() + durations.drawing },
-    };
-    armClock(round);
-    publish();
-    players.forEach(notify);
+  function startTeam(current: Battle, team: SketchTeam) {
+    if (performance.now() >= current.due) return false;
+    const { lane, members } = current.teams[team];
+    // Reservation includes a round whose answer is still visible during results.
+    const reserved = current.teams[opponent(team)].lane.round?.target;
+    return lane.start(members, targets.filter(target => target !== reserved));
+  }
+
+  function tick() {
+    if (battle && !battle.finished && performance.now() >= battle.due) {
+      battle.finished = true;
+      for (const team of SKETCH_TEAMS) battle.teams[team].lane.clear();
+      armClock();
+      publishBattle();
+      players().forEach(player => { notifyTeam(player); notifyRole(player); });
+      return;
+    }
+    const changed = new Set<LobbyPlayer>();
+    let progressed = false;
+    function advance(lane: SketchLane, team?: SketchTeam) {
+      const step = lane.round?.step;
+      if (!step || performance.now() < step.due) return;
+      if (step.phase === 'drawing') lane.reveal(true);
+      else if (step.phase === 'guessing') lane.finish('guessing-timeout', team ? resultMs : Infinity);
+      else if (team) {
+        lane.clear();
+        startTeam(battle!, team);
+      }
+      progressed = true;
+      (team ? battle!.teams[team].members : lane.participants()).forEach(player => changed.add(player));
+    }
+    if (battle && !battle.finished) {
+      for (const team of SKETCH_TEAMS) {
+        if (performance.now() >= battle.due) return tick();
+        const lane = battle.teams[team].lane;
+        if (lane.round) advance(lane, team);
+        else if (startTeam(battle, team)) {
+          progressed = true;
+          lane.participants().forEach(player => changed.add(player));
+        }
+      }
+      if (performance.now() >= battle.due) return tick();
+    } else if (coop) advance(coop.lane);
+    armClock();
+    if (progressed) {
+      publishRound();
+      changed.forEach(notifyRole);
+    }
+  }
+
+  function start(): SketchReply {
+    const active = players();
+    if (battle || coop?.lane.round) return fail('A round is already active.');
+    if (mode === 'battle') {
+      const red = active.filter(player => choices.get(player.id) === 'red');
+      const blue = active.filter(player => choices.get(player.id) === 'blue');
+      if (red.length < 2 || red.length > 4 || red.length !== blue.length || red.length + blue.length !== active.length) {
+        return fail('Connect equal Red and Blue teams of 2–4 players.');
+      }
+      if (targets.filter(target => target.parts.length >= red.length - 1).length < 2) {
+        return fail('Two different compatible targets are required.');
+      }
+      battle = { id: randomUUID(), due: performance.now() + (durations.battle ?? minutes * 60_000),
+        finished: false, teams: {
+          red: { members: red, lane: createSketchLane(connected, durations) },
+          blue: { members: blue, lane: createSketchLane(connected, durations) },
+        } };
+      active.forEach(notifyTeam);
+      tick();
+      return { ok: true };
+    }
+    return startCoop(active);
+  }
+
+  function startCoop(active = players()): SketchReply {
+    if (active.length < MIN_SKETCH_PLAYERS || active.length > MAX_SKETCH_PLAYERS) return fail('Connect 2–8 players to start a round.');
+    const current = coop ?? { id: randomUUID(), length: active.length, lane: createSketchLane(connected, durations) };
+    if (!current.lane.start(active, targets)) return fail('No target has enough parts for this group.');
+    coop = current;
+    armClock();
+    publishRound();
+    active.forEach(notifyRole);
     return { ok: true };
   }
 
-  function beginGuessing(current: Round, usedDrafts: boolean) {
-    // Canceling before a reveal doesn't spend a target. Once shown, don't
-    // show it again this game just because the host restarts the round.
-    game!.seen.add(current.target);
-    game!.lastTarget = current.target;
-    const replaced = new Map(current.drawers.map(drawer => {
-      // Nothing drawn means a blank part, never the original identifying piece.
-      const strokes = drawer.strokes ?? drawer.draft ?? [];
-      drawer.draft = undefined;
-      return [drawer.part.id, strokes] as const;
-    }));
-    const layers = current.target.parts.map(part => {
-      const strokes = replaced.get(part.id);
-      return strokes ? { strokes } : { paths: part.paths };
-    });
-    current.step = { phase: 'guessing', due: performance.now() + durations.guessing, layers, usedDrafts, nextAnswerAt: 0 };
-    armClock(current);
-    publish();
-    playersIn(current).forEach(notify);
-  }
-
-  function clearRound() {
-    clearClock();
-    const previous = round;
-    round = undefined;
-    return previous;
+  function clearGame() {
+    coop = battle = undefined;
+    armClock();
   }
 
   return {
     attach(socket, member) {
       const host = () => socket.data.host && socket.rooms.has(watchers) && !member();
+      const player = () => socket.data.host ? undefined : member();
+      socket.on('sketch:settings', (value, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!host() || coop || battle) return reply(fail('Only the host can change settings in the lobby.'));
+        if ((value?.mode !== 'cooperative' && value?.mode !== 'battle') || !SKETCH_MINUTES.includes(value?.minutes)) {
+          return reply(fail('Choose a mode and 5, 7 or 10 minutes.'));
+        }
+        mode = value.mode;
+        minutes = value.minutes;
+        publishBattle();
+        players().forEach(notifyTeam);
+        reply({ ok: true });
+      });
+      socket.on('sketch:team', (team, reply) => {
+        if (typeof reply !== 'function') return;
+        const who = player();
+        if (!who || coop || battle || mode !== 'battle') return reply(fail('Choose your team in the Team Battle lobby.'));
+        if (!SKETCH_TEAMS.includes(team)) return reply(fail('Choose Red or Blue.'));
+        choices.set(who.id, team);
+        publishBattle();
+        notifyTeam(who);
+        reply({ ok: true });
+      });
+      socket.on('sketch:shuffle', reply => {
+        if (typeof reply !== 'function') return;
+        if (!host() || coop || battle || mode !== 'battle') return reply(fail('Only the host can shuffle teams in the lobby.'));
+        const active = players();
+        if (![4, 6, 8].includes(active.length)) return reply(fail('Connect 4, 6 or 8 players before shuffling.'));
+        shuffle(active).forEach((who, index) => choices.set(who.id, index < active.length / 2 ? 'red' : 'blue'));
+        publishBattle();
+        active.forEach(notifyTeam);
+        reply({ ok: true });
+      });
       socket.on('sketch:start', reply => {
         if (typeof reply !== 'function') return;
         if (!host()) return reply(fail('Only the host display can start a round.'));
-        if (round) return reply(fail('A round is already active.'));
-        reply(startRound());
+        reply(start());
       });
       socket.on('sketch:next', (id, reply) => {
         if (typeof reply !== 'function') return;
         if (!host()) return reply(fail('Only the host display can advance the round.'));
-        expireDue();
+        tick();
+        const round = coop?.lane.round;
         if (round?.step.phase !== 'result' || round.id !== id) return reply(fail('Wait for the current round result.'));
-        if (game!.counted >= game!.length) return reply(fail('Return to the lobby to play again.'));
-        reply(startRound());
+        if (coop!.lane.counted >= coop!.length) return reply(fail('Return to the lobby to play again.'));
+        reply(startCoop());
       });
       socket.on('sketch:reset', (id, reply) => {
         if (typeof reply !== 'function') return;
         if (!host()) return reply(fail('Only the host display can reset the round.'));
-        expireDue();
-        if (!round || round.id !== id) return reply(fail('That round is no longer active.'));
-        if (round.step.phase === 'result') return reply(fail('This round has finished.'));
-        playersIn(clearRound()!).forEach(notify);
-        publish();
+        tick();
+        const lane = coop?.lane;
+        if (!lane?.round || lane.round.id !== id) return reply(fail('That round is no longer active.'));
+        if (lane.round.step.phase === 'result') return reply(fail('This round has finished.'));
+        const previous = lane.participants();
+        lane.clear();
+        armClock();
+        previous.forEach(notifyRole);
+        publishRound();
         reply({ ok: true });
       });
       socket.on('sketch:lobby', (id, reply) => {
         if (typeof reply !== 'function') return;
         if (!host()) return reply(fail('Only the host display can end the game.'));
-        if (!game || game.id !== id) return reply(fail('That game is no longer active.'));
-        const previous = clearRound();
-        game = undefined;
-        if (previous) playersIn(previous).forEach(notify);
-        publish();
+        if ((!coop && !battle) || (battle ?? coop)!.id !== id) return reply(fail('That game is no longer active.'));
+        clearGame();
+        players().forEach(who => { notifyTeam(who); notifyRole(who); });
+        publishRound();
+        publishBattle();
         reply({ ok: true });
       });
+
+      // The request names only the round. The authenticated identity selects its lane.
+      const live = (lane: SketchLane, step: NonNullable<SketchLane['round']>['step']) => () => {
+        if ((battle && performance.now() >= battle.due) || performance.now() >= step.due) {
+          tick();
+          return false;
+        }
+        return lane.round?.step === step;
+      };
       socket.on('sketch:draft', payload => {
-        const player = member();
-        const current = round;
-        const drawer = current?.drawers.find(candidate => candidate.player === player);
-        if (socket.data.host || !current || current.id !== payload?.roundId || !drawer || drawer.strokes) return;
-        if (expireDue() || current.step.phase !== 'drawing') return;
-        const now = performance.now();
-        // Allow ordinary snapshots to bunch up on Wi-Fi but cap validation per drawer.
-        if (!drawer.draftRate || now >= drawer.draftRate.until) drawer.draftRate = { until: now + 1000, count: 0 };
-        if (drawer.draftRate.count >= 20) return;
-        drawer.draftRate.count++;
-        if (!Array.isArray(payload.strokes) || (payload.strokes.length && !validDrawing(payload.strokes, drawer.part.bounds))) return;
-        if (!expireDue()) drawer.draft = payload.strokes;
+        tick();
+        const who = player(), lane = laneFor(who), step = lane?.round?.step;
+        if (lane && step) lane.draft(who, payload?.roundId, payload?.strokes, live(lane, step));
       });
       let rejected: { id: string; retryAfter: number } | undefined;
       socket.on('sketch:submit', (payload, reply) => {
         if (typeof reply !== 'function') return;
-        const player = member();
-        const current = round;
-        const drawer = current?.drawers.find(candidate => candidate.player === player);
-        if (socket.data.host || !current || !drawer) return reply(fail('You are not assigned to draw in this round.'));
-        if (current.id !== payload?.roundId) return reply(fail('That round is no longer active.'));
-        expireDue();
-        if (drawer.strokes) return reply({ ok: true }); // A retry never overwrites submitted art.
-        if (current.step.phase !== 'drawing') return reply(fail('Drawing has ended.'));
-        const now = performance.now();
-        if (rejected?.id === current.id && now < rejected.retryAfter) {
-          return reply(fail('Please wait a moment and try again.'));
+        tick();
+        const who = player(), lane = laneFor(who), round = lane?.round;
+        if (!lane || !round || !who) return reply(fail('You are not assigned to draw in this round.'));
+        const step = round.step;
+        const firstSubmission = lane.drawingPresence(who);
+        const outcome = lane.submit(who, payload?.roundId, payload?.strokes, live(lane, step), invalid => {
+          if (invalid) rejected = { id: round.id, retryAfter: performance.now() + 150 };
+          return rejected?.id === round.id && performance.now() < rejected.retryAfter;
+        });
+        if (outcome.ok && firstSubmission) {
+          armClock();
+          if (round.step !== step) lane.participants().forEach(notifyRole);
+          else if (step.phase === 'drawing') notifyRole(who);
+          publishRound();
         }
-        if (!validDrawing(payload.strokes, drawer.part.bounds)) {
-          rejected = { id: current.id, retryAfter: now + 150 };
-          return reply(fail('Draw inside the canvas and stay within the drawing limit.'));
-        }
-        // Check again after validation so a slow request can't advance an expired drawing.
-        if (expireDue()) return reply(fail('Drawing has ended.'));
-        drawer.strokes = payload.strokes;
-        drawer.draft = undefined;
-        if (current.drawers.every(drawer => drawer.strokes)) {
-          beginGuessing(current, false);
-        } else {
-          notify(drawer.player);
-          publish();
-        }
-        reply({ ok: true });
+        reply(outcome);
       });
       socket.on('sketch:answer', (payload, reply) => {
         if (typeof reply !== 'function') return;
-        const current = round;
-        if (!current || socket.data.host || member() !== current.guesser) return reply(fail('Only the guesser can answer.'));
-        if (current.id !== payload?.roundId) return reply(fail('That round is no longer active.'));
-        expireDue();
-        if (current.step.phase !== 'guessing') return reply(fail('This round is not accepting answers.'));
-        const now = performance.now();
-        if (now < current.step.nextAnswerAt) return reply(fail('Please wait a moment before guessing again.'));
-        current.step.nextAnswerAt = now + 250;
-        const text = payload.text;
-        const normalized = typeof text === 'string' && text.length <= MAX_SKETCH_ANSWER ? normalizeSketchAnswer(text) : '';
-        if (!normalized) return reply(fail(`Enter an answer of 1–${MAX_SKETCH_ANSWER} characters.`));
-        if (expireDue()) return reply(fail('Guessing has ended.'));
-        const correct = current.target.answers.has(normalized);
-        if (correct) finish(current, 'correct');
-        reply({ ok: true, correct });
+        tick();
+        const who = player(), lane = laneFor(who), step = lane?.round?.step;
+        if (!lane || !step) return reply(fail('Only the current guesser can answer.'));
+        const outcome = lane.answer(who, payload?.roundId, payload?.text, live(lane, step), battle ? resultMs : Infinity);
+        if (outcome.ok && outcome.correct) {
+          armClock();
+          publishRound();
+          lane.participants().forEach(notifyRole);
+        }
+        reply(outcome);
       });
     },
-    watch(socket) { expireDue(); socket.emit('sketch:state', snapshot()); },
-    joined(socket, player) {
-      expireDue();
-      socket.emit('sketch:role', socket.data.host ? null : roleFor(player, true));
-      if (round?.step.phase === 'drawing' && round.drawers.some(drawer => drawer.player === player && !drawer.strokes)) publish();
+    watch(socket) {
+      tick();
+      socket.emit('sketch:state', coopState());
+      socket.emit('sketch:battle', battleState());
     },
-    disconnected(_socket, player) {
-      expireDue();
-      if (round?.step.phase === 'drawing' && round.drawers.some(drawer => drawer.player === player && !drawer.strokes)) publish();
+    joined(socket, who) {
+      tick();
+      if (!socket.data.host) socket.emit('sketch:team-status', privateStatus(who));
+      socket.emit('sketch:role', socket.data.host ? null : roleFor(who, true));
+      if (!battle) publishBattle();
+      if (laneFor(who)?.drawingPresence(who)) publishRound();
     },
-    canForgetPlayers: () => !round,
-    forgetPlayer(id) { game?.lastGuessed.delete(id); },
-    dispose() {
-      clearRound();
-      game = undefined;
+    disconnected(_socket, who) {
+      tick();
+      if (!battle) publishBattle();
+      if (laneFor(who)?.drawingPresence(who)) publishRound();
     },
+    canForgetPlayers: () => !coop?.lane.round && !battle,
+    forgetPlayer(id) { choices.delete(id); coop?.lane.forget(id); },
+    dispose() { clearGame(); choices.clear(); },
   };
 }

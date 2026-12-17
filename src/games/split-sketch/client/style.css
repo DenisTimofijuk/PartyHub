@@ -52,3 +52,52 @@
   .sketch-phone .back { margin-bottom: .6rem; }
   .sketch-phone h1 { margin-bottom: .85rem; }
 }
+
+.battle-settings {
+  display: grid;
+  gap: .45rem;
+  margin: .75rem 0;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+.battle-settings select { width: 100%; }
+#battle-options label { display: block; margin-top: .45rem; }
+#battle-shuffle { margin-top: .6rem; }
+.sketch-battle-active { padding: clamp(.85rem, 3vh, 1.75rem) 0; }
+.sketch-battle-active .back { margin-bottom: .3rem; }
+.sketch-battle-active h1 { font-size: clamp(1.85rem, 4vw, 3rem); }
+.battle-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+#battle-title { margin: 0; }
+.battle-clock { font-size: clamp(1.65rem, 3.5vw, 3rem); margin: 0; }
+.battle-header { margin-bottom: .65rem; }
+.battle-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.5rem, 1.7vw, 1.25rem);
+}
+.sketch-page [data-team="red"] { --team-color: #ffafb2; --team-bg: #462434; }
+.sketch-page [data-team="blue"] { --team-color: #afe0ff; --team-bg: #203d56; }
+.battle-team { border-top: 4px solid var(--team-color); min-width: 0; }
+.battle-team h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--team-color);
+  font-size: clamp(1.25rem, 2.8vw, 2.2rem);
+  margin: 0;
+}
+.battle-points { font-size: 1.35em; font-variant-numeric: tabular-nums; }
+.battle-round, .battle-progress { overflow-wrap: anywhere; margin: .55rem 0; }
+.battle-team .sketch-art { max-height: 49vh; object-fit: contain; }
+.battle-badge {
+  display: inline-block;
+  color: var(--team-color, inherit);
+  background: var(--team-bg, #30334a);
+  border-radius: .4rem;
+  padding: .15rem .5rem;
+  font-size: .9rem;
+  font-weight: 750;
+}
+#phone-team-select button { color: var(--team-color); background: var(--team-bg); }
+#phone-team-select button[aria-pressed="true"] { opacity: 1; outline: 2px solid currentColor; }
