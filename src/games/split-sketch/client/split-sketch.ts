@@ -171,7 +171,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
       progress.textContent = state.usedDrafts
         ? 'Time’s up. Drafts are in, and the guesser is answering.' : 'The guesser is answering on their phone.';
     } else if (state?.phase === 'result') {
-      progress.textContent = `${sketchOutcomeText[state.outcome]}. The answer was ${state.answer}.`
+      progress.textContent = `${sketchOutcomeText[state.outcome]}. The answer was ${state.answer} / ${state.answerLt}.`
         + (host && !final && !canStart && !pending ? ' Connect 2–8 players for the next round.' : '');
     } else {
       progress.textContent = current ? 'Round canceled. Restart when everyone is ready.'
@@ -301,7 +301,6 @@ function showSketchPlayer(app: HTMLElement, id: string) {
         <div id="sketch-drawing" hidden>
           <p class="eyebrow" id="sketch-target"></p>
           <h2 id="sketch-component"></h2>
-          <p id="sketch-instruction"></p>
           <div class="sketch-tools" id="sketch-tools">
             <canvas class="sketch-art" aria-label="Finger drawing canvas"></canvas>
             <div class="sketch-actions">
@@ -334,7 +333,6 @@ function showSketchPlayer(app: HTMLElement, id: string) {
   const feedback = app.querySelector('#sketch-feedback')!;
   const target = app.querySelector('#sketch-target')!;
   const component = app.querySelector('#sketch-component')!;
-  const instruction = app.querySelector('#sketch-instruction')!;
   const undo = app.querySelector<HTMLButtonElement>('#sketch-undo')!;
   const clear = app.querySelector<HTMLButtonElement>('#sketch-clear')!;
   const submit = app.querySelector<HTMLButtonElement>('#sketch-submit')!;
@@ -417,7 +415,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     tools.hidden = Boolean(task?.submitted);
     const revealed = guess?.phase === 'guessing';
     guessPrompt.textContent = guess ? (revealed ? (playing && currentTeam ? `Guess the picture in the ${teamName(currentTeam)} panel` : 'Guess the picture on the shared screen') : 'Wait for the drawings') : '';
-    guessDetail.textContent = guess ? (revealed ? 'Type your answer below. Your guess stays private.'
+    guessDetail.textContent = guess ? (revealed ? 'Type your answer in English or Lithuanian. Your guess stays private.'
       : 'The picture appears when everyone submits or time runs out.') : '';
     answerForm.hidden = !revealed;
     answerInput.disabled = !revealed || !online || !clock.active();
@@ -426,15 +424,14 @@ function showSketchPlayer(app: HTMLElement, id: string) {
       : answering ? 'Checking…' : !clock.active() ? 'Guessing time is up.' : answerError;
     drawerWaiting.hidden = role?.role !== 'drawer-waiting';
     result.hidden = role?.role !== 'result';
-    outcome.textContent = role?.role === 'result' ? `${sketchOutcomeText[role.outcome]}. The answer was ${role.answer}.` : '';
+    outcome.textContent = role?.role === 'result' ? `${sketchOutcomeText[role.outcome]}. The answer was ${role.answer} / ${role.answerLt}.` : '';
     score.textContent = role?.role === 'result' ? (role.number === role.totalRounds
       ? `Final score: ${role.score} / ${role.totalRounds}` : `Team score: ${role.score}`) : '';
     if (task) {
-      target.textContent = task.target;
-      component.textContent = `Draw the ${task.component.replace(/^head-/, 'head and ').replaceAll('-', ' ')}`;
-      instruction.textContent = task.instruction;
+      target.textContent = `${task.target} / ${task.targetLt}`;
+      component.textContent = `${task.component} / ${task.componentLt}`;
     } else {
-      target.textContent = component.textContent = instruction.textContent = '';
+      target.textContent = component.textContent = '';
     }
     canvas.show(task, canDraw());
   }

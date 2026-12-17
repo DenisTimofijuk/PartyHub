@@ -1,15 +1,16 @@
 {
   "id": "sheep",
   "name": "Sheep",
+  "nameLt": "Avis",
   "category": "animals",
   "acceptedAnswers": ["sheep", "ewe"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [130, 155, 32, 43], "anchors": [[140, 163],[154, 163]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [172, 155, 36, 44], "anchors": [[180, 163],[199, 163]]},
-    {"id": "tail", "weight": 5, "instruction": "Draw a short curved tail that hangs towards the back.", "bounds": [224, 94, 44, 36], "anchors": [[232, 103],[243, 112]]},
-    {"id": "body", "weight": 10, "instruction": "Draw a round woolly body with a few big, soft bumps.", "bounds": [92, 72, 164, 99], "anchors": [[127, 99],[232, 103],[243, 112],[231, 154],[210, 163],[199, 163],[180, 163],[154, 163],[140, 163],[129, 163],[106, 157],[103, 141]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [97, 149, 40, 61], "anchors": [[106, 157],[129, 163]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [202, 146, 44, 64], "anchors": [[210, 163],[231, 154]]},
-    {"id": "head-neck", "weight": 9, "instruction": "Draw a soft face and a long ear that droops out to the side.", "bounds": [34, 78, 101, 72], "anchors": [[127, 99],[103, 141]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "instructionLt": "Nupiešk tolimąją priekinę koją su plokščia kanopa.", "bounds": [130, 155, 32, 43], "anchors": [[140, 163],[154, 163]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "instructionLt": "Nupiešk sulenktą tolimąją užpakalinę koją su kanopa.", "bounds": [172, 155, 36, 44], "anchors": [[180, 163],[199, 163]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 5, "instruction": "Draw a short curved tail that hangs towards the back.", "instructionLt": "Nupiešk trumpą lenktą uodegą, nusvirusią atgal.", "bounds": [224, 94, 44, 36], "anchors": [[232, 103],[243, 112]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 10, "instruction": "Draw a round woolly body with a few big, soft bumps.", "instructionLt": "Nupiešk apvalų vilnotą liemenį su keliais dideliais glotniais iškilimais.", "bounds": [92, 72, 164, 99], "anchors": [[127, 99],[232, 103],[243, 112],[231, 154],[210, 163],[199, 163],[180, 163],[154, 163],[140, 163],[129, 163],[106, 157],[103, 141]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "instructionLt": "Nupiešk priekinę koją su plokščia kanopa.", "bounds": [97, 149, 40, 61], "anchors": [[106, 157],[129, 163]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "instructionLt": "Nupiešk sulenktą užpakalinę koją taip, kad abi kanopos būtų viename aukštyje.", "bounds": [202, 146, 44, 64], "anchors": [[210, 163],[231, 154]]},
+    {"id": "head-neck", "label": "Head and neck", "labelLt": "Galva ir kaklas", "weight": 9, "instruction": "Draw a soft face and a long ear that droops out to the side.", "instructionLt": "Nupiešk švelnių bruožų snukį ir ilgą į šoną nulėpusią ausį.", "bounds": [34, 78, 101, 72], "anchors": [[127, 99],[103, 141]]}
   ]
 }

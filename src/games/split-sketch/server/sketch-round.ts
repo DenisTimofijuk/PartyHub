@@ -71,7 +71,7 @@ export function createSketchLane(connected: (player: LobbyPlayer) => boolean, du
     const base = { roundId: id, guesser: guesser.nickname, score, number: counted + (step.phase === 'result' ? 0 : 1) };
     const time = { remainingMs: remaining(Math.min(step.due, limit)) };
     if (step.phase === 'result') {
-      return { ...base, ...time, phase: step.phase, outcome: step.outcome, answer: target.name, layers: step.layers };
+      return { ...base, ...time, phase: step.phase, outcome: step.outcome, answer: target.name, answerLt: target.nameLt, layers: step.layers };
     }
     if (step.phase === 'guessing') return { ...base, ...time, phase: step.phase, layers: step.layers, usedDrafts: step.usedDrafts };
     return {
@@ -88,14 +88,15 @@ export function createSketchLane(connected: (player: LobbyPlayer) => boolean, du
     if (player !== guesser && !drawer) return null;
     if (step.phase === 'result') {
       return { gameId, number: counted, score, ...(totalRounds === undefined ? {} : { totalRounds }),
-        role: 'result', roundId: id, outcome: step.outcome, answer: target.name };
+        role: 'result', roundId: id, outcome: step.outcome, answer: target.name, answerLt: target.nameLt };
     }
     const remainingMs = remaining(Math.min(step.due, limit));
     if (player === guesser) return { role: 'guesser', roundId: id, phase: step.phase, remainingMs };
     if (step.phase === 'guessing') return { role: 'drawer-waiting', roundId: id };
     return {
-      role: 'drawer', roundId: id, remainingMs, target: target.name, component: drawer!.part.id,
-      instruction: drawer!.part.instruction, bounds: drawer!.part.bounds, anchors: drawer!.part.anchors,
+      role: 'drawer', roundId: id, remainingMs, target: target.name, targetLt: target.nameLt,
+      component: drawer!.part.label, componentLt: drawer!.part.labelLt,
+      bounds: drawer!.part.bounds, anchors: drawer!.part.anchors,
       submitted: Boolean(drawer!.strokes),
       ...(restoreDraft && !drawer!.strokes ? { draft: drawer!.draft } : {}),
     };

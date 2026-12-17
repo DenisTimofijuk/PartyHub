@@ -1,15 +1,16 @@
 {
   "id": "elephant",
   "name": "Elephant",
+  "nameLt": "Dramblys",
   "category": "animals",
   "acceptedAnswers": ["elephant"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a short, thick leg behind the front leg, with a flat foot.", "bounds": [133, 148, 36, 48], "anchors": [[140, 155], [162, 155]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Draw the far back leg like a slightly tilted pillar.", "bounds": [184, 148, 36, 48], "anchors": [[191, 155], [213, 155]]},
-    {"id": "tail", "weight": 5, "instruction": "Curve a thin tail downward and give it a small pointed tip.", "bounds": [249, 97, 39, 65], "anchors": [[256, 104], [259, 117]]},
-    {"id": "body", "weight": 9, "instruction": "Draw a broad curved back and a low belly; leave gaps for legs and tail.", "bounds": [93, 53, 174, 109], "anchors": [[131, 76], [256, 104], [259, 117], [244, 147], [218, 155], [213, 155], [191, 155], [162, 155], [140, 155], [136, 155], [110, 150], [100, 135]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw a wide front leg with a flat foot and a slight taper.", "bounds": [98, 142, 46, 68], "anchors": [[110, 150], [136, 155]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Draw a chunky back leg and line up its flat foot with the front one.", "bounds": [210, 139, 45, 71], "anchors": [[218, 155], [244, 147]]},
-    {"id": "head-trunk", "weight": 10, "instruction": "Draw the domed head and an upturned trunk. Add one big ear and one eye.", "bounds": [27, 56, 123, 100], "anchors": [[131, 76], [100, 135]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw a short, thick leg behind the front leg, with a flat foot.", "instructionLt": "Už priekinės kojos nupiešk trumpą storą koją plokščia apačia.", "bounds": [133, 148, 36, 48], "anchors": [[140, 155], [162, 155]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw the far back leg like a slightly tilted pillar.", "instructionLt": "Nupiešk tolimąją užpakalinę koją kaip šiek tiek pasvirusį stulpą.", "bounds": [184, 148, 36, 48], "anchors": [[191, 155], [213, 155]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 5, "instruction": "Curve a thin tail downward and give it a small pointed tip.", "instructionLt": "Nulenk ploną uodegą žemyn ir nupiešk mažą smailų galiuką.", "bounds": [249, 97, 39, 65], "anchors": [[256, 104], [259, 117]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 9, "instruction": "Draw a broad curved back and a low belly; leave gaps for legs and tail.", "instructionLt": "Nupiešk plačią lenktą nugarą ir žemą pilvą. Palik tarpus kojoms ir uodegai.", "bounds": [93, 53, 174, 109], "anchors": [[131, 76], [256, 104], [259, 117], [244, 147], [218, 155], [213, 155], [191, 155], [162, 155], [140, 155], [136, 155], [110, 150], [100, 135]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw a wide front leg with a flat foot and a slight taper.", "instructionLt": "Nupiešk plačią, šiek tiek siaurėjančią priekinę koją plokščia apačia.", "bounds": [98, 142, 46, 68], "anchors": [[110, 150], [136, 155]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Draw a chunky back leg and line up its flat foot with the front one.", "instructionLt": "Nupiešk storą užpakalinę koją taip, kad abi pėdos būtų viename aukštyje.", "bounds": [210, 139, 45, 71], "anchors": [[218, 155], [244, 147]]},
+    {"id": "head-trunk", "label": "Head and trunk", "labelLt": "Galva ir straublys", "weight": 10, "instruction": "Draw the domed head and an upturned trunk. Add one big ear and one eye.", "instructionLt": "Nupiešk apvalią galvą ir užriestą straublį. Pridėk vieną didelę ausį ir vieną akį.", "bounds": [27, 56, 123, 100], "anchors": [[131, 76], [100, 135]]}
   ]
 }

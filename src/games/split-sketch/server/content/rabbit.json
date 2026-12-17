@@ -1,15 +1,16 @@
 {
   "id": "rabbit",
   "name": "Rabbit",
+  "nameLt": "Triušis",
   "category": "animals",
   "acceptedAnswers": ["rabbit", "bunny", "bunny rabbit"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a short far front leg with a little paw.", "bounds": [105, 166, 35, 35], "anchors": [[121, 174],[132, 174]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Draw the far hind foot jutting forwards.", "bounds": [137, 166, 41, 29], "anchors": [[150, 174],[163, 174]]},
-    {"id": "tail", "weight": 9, "instruction": "Draw a small rounded puff where the rump ends.", "bounds": [227, 128, 40, 38], "anchors": [[235, 143],[239, 157]]},
-    {"id": "body", "weight": 8, "instruction": "Draw the high curved back and low belly of a crouched rabbit.", "bounds": [90, 99, 157, 83], "anchors": [[122, 121],[235, 143],[239, 157],[217, 164],[173, 174],[163, 174],[150, 174],[132, 174],[121, 174],[116, 174],[101, 170],[99, 154]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the low front leg with a small rounded paw.", "bounds": [82, 162, 42, 46], "anchors": [[101, 170],[116, 174]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Curve the big hind thigh and add a long, flat foot.", "bounds": [143, 156, 83, 53], "anchors": [[173, 174],[217, 164]]},
-    {"id": "head-ears", "weight": 10, "instruction": "Draw a small round face with two tall ears leaning back.", "bounds": [48, 37, 82, 125], "anchors": [[122, 121],[99, 154]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw a short far front leg with a little paw.", "instructionLt": "Nupiešk trumpą tolimąją priekinę koją su maža letenėle.", "bounds": [105, 166, 35, 35], "anchors": [[121, 174],[132, 174]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw the far hind foot jutting forwards.", "instructionLt": "Nupiešk į priekį kyšančią tolimosios užpakalinės kojos pėdą.", "bounds": [137, 166, 41, 29], "anchors": [[150, 174],[163, 174]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 9, "instruction": "Draw a small rounded puff where the rump ends.", "instructionLt": "Pasturgalio gale nupiešk mažą apvalų uodegos kuokštelį.", "bounds": [227, 128, 40, 38], "anchors": [[235, 143],[239, 157]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 8, "instruction": "Draw the high curved back and low belly of a crouched rabbit.", "instructionLt": "Nupiešk aukštai išriestą nugarą ir žemą pritūpusio triušio pilvą.", "bounds": [90, 99, 157, 83], "anchors": [[122, 121],[235, 143],[239, 157],[217, 164],[173, 174],[163, 174],[150, 174],[132, 174],[121, 174],[116, 174],[101, 170],[99, 154]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the low front leg with a small rounded paw.", "instructionLt": "Nupiešk žemai esančią priekinę koją su maža apvalia letenėle.", "bounds": [82, 162, 42, 46], "anchors": [[101, 170],[116, 174]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Curve the big hind thigh and add a long, flat foot.", "instructionLt": "Nubrėžk stambios užpakalinės šlaunies linkį ir pridėk ilgą plokščią pėdą.", "bounds": [143, 156, 83, 53], "anchors": [[173, 174],[217, 164]]},
+    {"id": "head-ears", "label": "Head and ears", "labelLt": "Galva ir ausys", "weight": 10, "instruction": "Draw a small round face with two tall ears leaning back.", "instructionLt": "Nupiešk mažą apvalų snukutį ir dvi ilgas atgal palinkusias ausis.", "bounds": [48, 37, 82, 125], "anchors": [[122, 121],[99, 154]]}
   ]
 }

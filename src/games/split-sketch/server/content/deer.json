@@ -1,15 +1,16 @@
 {
   "id": "deer",
   "name": "Deer",
+  "nameLt": "Elnias",
   "category": "animals",
   "acceptedAnswers": ["deer", "stag", "buck"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [129, 142, 35, 54], "anchors": [[142, 150],[156, 150]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [174, 142, 43, 57], "anchors": [[182, 150],[203, 150]]},
-    {"id": "tail", "weight": 5, "instruction": "Draw a short leaf-shaped tail tipped upwards.", "bounds": [235, 86, 36, 36], "anchors": [[243, 105],[248, 114]]},
-    {"id": "body", "weight": 9, "instruction": "Draw a slender back, rounded rump and a tucked-up belly.", "bounds": [101, 84, 155, 74], "anchors": [[143, 97],[243, 105],[248, 114],[230, 145],[214, 150],[203, 150],[182, 150],[156, 150],[142, 150],[132, 150],[111, 146],[111, 129]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [100, 138, 40, 71], "anchors": [[111, 146],[132, 150]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [206, 137, 45, 72], "anchors": [[214, 150],[230, 145]]},
-    {"id": "head-antlers", "weight": 10, "instruction": "Draw a slender muzzle and tall neck, with two simply branched antlers.", "bounds": [38, 14, 113, 123], "anchors": [[143, 97],[111, 129]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "instructionLt": "Nupiešk tolimąją priekinę koją su plokščia kanopa.", "bounds": [129, 142, 35, 54], "anchors": [[142, 150],[156, 150]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "instructionLt": "Nupiešk sulenktą tolimąją užpakalinę koją su kanopa.", "bounds": [174, 142, 43, 57], "anchors": [[182, 150],[203, 150]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 5, "instruction": "Draw a short leaf-shaped tail tipped upwards.", "instructionLt": "Nupiešk trumpą lapo formos uodegą pakeltu galiuku.", "bounds": [235, 86, 36, 36], "anchors": [[243, 105],[248, 114]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 9, "instruction": "Draw a slender back, rounded rump and a tucked-up belly.", "instructionLt": "Nupiešk liauną nugarą, apvalų pasturgalį ir įtrauktą pilvą.", "bounds": [101, 84, 155, 74], "anchors": [[143, 97],[243, 105],[248, 114],[230, 145],[214, 150],[203, 150],[182, 150],[156, 150],[142, 150],[132, 150],[111, 146],[111, 129]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "instructionLt": "Nupiešk priekinę koją su plokščia kanopa.", "bounds": [100, 138, 40, 71], "anchors": [[111, 146],[132, 150]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "instructionLt": "Nupiešk sulenktą užpakalinę koją taip, kad abi kanopos būtų viename aukštyje.", "bounds": [206, 137, 45, 72], "anchors": [[214, 150],[230, 145]]},
+    {"id": "head-antlers", "label": "Head and antlers", "labelLt": "Galva ir ragai", "weight": 10, "instruction": "Draw a slender muzzle and tall neck, with two simply branched antlers.", "instructionLt": "Nupiešk siaurą snukį, aukštą kaklą ir du nedaug šakotus ragus.", "bounds": [38, 14, 113, 123], "anchors": [[143, 97],[111, 129]]}
   ]
 }

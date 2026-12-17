@@ -47,7 +47,7 @@ export function mountBattleDisplay(panel: HTMLElement) {
           + (view.offline ? ` ${view.offline} offline.` : '');
         else if (view.phase === 'guessing') progress.textContent = view.usedDrafts
           ? 'Time’s up. Drafts are in. The guesser is answering.' : 'The guesser is answering on their phone.';
-        else progress.textContent = `${sketchOutcomeText[view.outcome]}. The answer was ${view.answer}.`;
+        else progress.textContent = `${sketchOutcomeText[view.outcome]}. The answer was ${view.answer} / ${view.answerLt}.`;
         const picture = view && 'layers' in view ? view : undefined;
         art.hidden = !picture;
         if (picture && lastArt !== picture.roundId) paintComposite(art, picture.layers);

@@ -20,10 +20,10 @@ const within = ({ bounds: [x, y] }, offset = 0) => [[[x + 5, y + 6 + offset], [x
 
 async function authored(name) {
   const root = new URL(`../../dist/server/games/split-sketch/server/content/${name.toLowerCase().replaceAll(' ', '-')}`, import.meta.url);
-  const { parts } = JSON.parse(await readFile(new URL(root.href + '.json'), 'utf8'));
+  const { nameLt, parts } = JSON.parse(await readFile(new URL(root.href + '.json'), 'utf8'));
   const svg = await readFile(new URL(root.href + '.svg'), 'utf8');
   return parts.map(part => ({
-    ...part,
+    ...part, nameLt,
     original: { paths: [...svg.match(new RegExp(`<g id="${part.id}">([\\s\\S]*?)</g>`))[1]
       .matchAll(/<path d="([^"]+)"/g)].map(match => match[1]) },
   }));
@@ -61,13 +61,16 @@ async function setup(t, count, durations) {
       total: active.length - 1, submitted: 0, offline: 0 });
     const drawers = assignments.flatMap((entry, i) => entry.role === 'drawer' ? [{ role: entry, socket: active[i].socket }] : []);
     const target = await authored(drawers[0].role.target);
-    const top = [...target].sort((a, b) => b.weight - a.weight).slice(0, drawers.length).map(part => part.id).sort();
+    const top = [...target].sort((a, b) => b.weight - a.weight).slice(0, drawers.length).map(part => part.label).sort();
     assert.deepEqual(drawers.map(({ role }) => role.component).sort(), top);
     for (const { role } of drawers) {
-      const part = target.find(part => part.id === role.component);
+      const part = target.find(part => part.label === role.component);
       assert.deepEqual(role.bounds, part.bounds);
       assert.deepEqual(role.anchors, part.anchors);
-      assert.equal(role.instruction, part.instruction);
+      assert.equal(role.componentLt, part.labelLt);
+      assert.equal(role.targetLt, part.nameLt);
+      assert.deepEqual(Object.keys(role).sort(),
+        ['role', 'roundId', 'remainingMs', 'target', 'targetLt', 'component', 'componentLt', 'bounds', 'anchors', 'submitted'].sort());
       assert.equal(role.target, drawers[0].role.target);
       assert.equal(role.submitted, false);
     }
@@ -85,15 +88,16 @@ async function setup(t, count, durations) {
     assert.deepEqual(untimed(await privateReveal), { role:'guesser', roundId:state.roundId, phase:'guessing' });
     const reveal = await publicReveal;
     assert.deepEqual(untimed(reveal), { ...gameFields(state), phase:'guessing', roundId:state.roundId, guesser:state.guesser, usedDrafts:false,
-      layers:target.map(part => replacement.get(part.id) ?? part.original) });
+      layers:target.map(part => replacement.get(part.label) ?? part.original) });
     return reveal;
   }
-  async function solve(turn) {
+  async function solve(turn, text = turn.drawers[0].role.target) {
     const result = stage(display, 'result');
     const correct = turn.drawers[0].role.target;
-    assert.deepEqual(await answer(turn.guesser.socket, turn.state.roundId, `  ${correct.toUpperCase()}  `), { ok:true, correct:true });
+    assert.deepEqual(await answer(turn.guesser.socket, turn.state.roundId, `  ${text.toUpperCase()}  `), { ok:true, correct:true });
     const final = await result;
     assert.equal(final.answer,correct);
+    assert.equal(final.answerLt,turn.drawers[0].role.targetLt);
     assert.equal(final.outcome,'correct');
     assert.equal(final.score,turn.state.score + 1);
     return final;
@@ -181,14 +185,14 @@ test('two-player game validates private answers, scores once, and replays withou
   const result = await firstResult;
   assert.equal(result.score,1);
   assert.deepEqual(result.layers,composite.layers);
-  assert.deepEqual(await ownResult,{...gameFields(result), role:'result', roundId:role.roundId, outcome:'correct',answer:role.target});
+  assert.deepEqual(await ownResult,{...gameFields(result), role:'result', roundId:role.roundId, outcome:'correct',answer:role.target,answerLt:role.targetLt});
   const next = await begin(players, role.roundId);
   assert.notEqual(next.guesser, turn.guesser);
   assert.notEqual(next.drawers[0].role.target, turn.drawers[0].role.target);
   assert.equal((await submit(next.drawers[0].socket, role.roundId, within(next.drawers[0].role))).ok, false);
   assert.equal((await answer(next.guesser.socket,role.roundId,role.target)).ok,false);
   await reveal(next);
-  const final = await solve(next);
+  const final = await solve(next, next.drawers[0].role.targetLt.normalize('NFD'));
   assert.deepEqual(gameFields(final),{gameId:result.gameId,number:2,totalRounds:2,score:2});
   assert.equal((await ack(host).emitWithAck('sketch:next', next.state.roundId)).ok,false);
   const lobby = stage(display,'lobby');
@@ -330,8 +334,8 @@ test('drawing deadline uses private drafts (including blanks) and always starts 
   assert.equal(composite.score,0);
   assert.equal(composite.remainingMs > 0 && composite.remainingMs <= 350,true);
   assert.equal('answer' in composite,false);
-  assert.deepEqual(composite.layers,first.target.map(part=>part.id===submitted.role.component
-    ? {strokes:manual} : part.id===sketching.role.component ? {strokes:saved} : part.original));
+  assert.deepEqual(composite.layers,first.target.map(part=>part.label===submitted.role.component
+    ? {strokes:manual} : part.label===sketching.role.component ? {strokes:saved} : part.original));
   player.socket = await client(auth(room));
   const resumedRole = signal(player.socket,'sketch:role');
   await ack(player.socket).emitWithAck('player:resume',{token:player.identity.token});
@@ -351,7 +355,7 @@ test('drawing deadline uses private drafts (including blanks) and always starts 
   const blank = await blankReveal;
   assert.equal(blank.usedDrafts,true);
   const drawnParts = new Set(second.drawers.map(drawer=>drawer.role.component));
-  assert.deepEqual(blank.layers,second.target.map(part=>drawnParts.has(part.id) ? {strokes:[]} : part.original));
+  assert.deepEqual(blank.layers,second.target.map(part=>drawnParts.has(part.label) ? {strokes:[]} : part.original));
   const result2 = await stage(display,'result');
   assert.equal(result2.outcome,'guessing-timeout');
   assert.equal(result2.score,1);
