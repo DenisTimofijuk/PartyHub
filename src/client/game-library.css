@@ -172,7 +172,7 @@
 .library-box img { width: 100%; height: auto; display: block; aspect-ratio: 2 / 3; border-radius: inherit; }
 .library-box:focus-visible { outline-offset: calc(var(--box-glow-width) + 2px); }
 .library-box[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #fff5c9, 0 0 0 var(--box-glow-width) #ffbf22,
+  box-shadow: 0 0 0 2px #fff5c9, 0 0 2.5px calc(var(--box-glow-width) - 1px) #ffbf22,
     0 0 .65rem .22rem #ffc13ecc, var(--box-shadow);
 }
 .library-box[aria-pressed='true']::after {
