@@ -80,14 +80,14 @@ body.sketch-room.studio-system-font:not(.room-entry) { --library-display: ui-rou
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sketch-display #battle-options:not([hidden]) { display: contents; }
-  .sketch-display #battle-shuffle { grid-column: 2; justify-self: start; }
 }
 .sketch-display .battle-settings select {
   min-height: 2.75rem; padding: .45rem .6rem;
   color: var(--library-ink); background: #21112f;
   border: 1px solid var(--line); border-radius: .5rem; font: inherit;
 }
-.sketch-display #battle-shuffle,
+.sketch-display .studio-shuffle { margin-inline-start: auto; }
+.sketch-display #battle-shuffle { display: grid; background: #291738; }
 .sketch-display #sketch-reset {
   background: #40264f;
   color: var(--library-ink);

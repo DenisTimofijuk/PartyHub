@@ -1,3 +1,4 @@
+import { shuffleIcon } from '../../../client/shuffle-icon.js';
 import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { ROOM_GAMES } from '../../../shared/lobby.js';
@@ -86,11 +87,14 @@ function showSketchLobby(app: HTMLElement, id: string) {
               <label for="battle-minutes">Match length</label>
               <select id="battle-minutes">${SKETCH_MINUTES.map(minutes => `<option value="${minutes}">${minutes} minutes</option>`).join('')}</select>
             </div>
-            <button type="button" class="room-button" id="battle-shuffle">Shuffle teams</button>
           </div>
         </fieldset>
         <div class="sketch-actions">
           <button class="room-button" type="button" id="sketch-start" hidden>Start game</button>
+          <div class="studio-shuffle room-shuffle" hidden>
+            <span id="battle-shuffle-label">Shuffle teams</span>
+            <button class="room-button" type="button" id="battle-shuffle" aria-labelledby="battle-shuffle-label" disabled>${shuffleIcon}</button>
+          </div>
           <button class="room-button" type="button" id="sketch-next" hidden>Next round</button>
           <button class="room-button" type="button" id="sketch-reset" hidden>Cancel round</button>
           <button class="room-button end-room" type="button" id="sketch-lobby" hidden>End game</button>
@@ -132,7 +136,8 @@ function showSketchLobby(app: HTMLElement, id: string) {
   const mode = setup.querySelector<HTMLSelectElement>('#sketch-mode')!;
   const minutes = setup.querySelector<HTMLSelectElement>('#battle-minutes')!;
   const options = setup.querySelector<HTMLElement>('#battle-options')!;
-  const shuffle = setup.querySelector<HTMLButtonElement>('#battle-shuffle')!;
+  const shuffle = app.querySelector<HTMLButtonElement>('#battle-shuffle')!;
+  const shuffleControl = app.querySelector<HTMLElement>('.studio-shuffle')!;
   const lobbyContent = app.querySelector<HTMLElement>('.sketch-lobby')!;
   const lead = app.querySelector<HTMLElement>('.lead')!;
 
@@ -167,7 +172,8 @@ function showSketchLobby(app: HTMLElement, id: string) {
     }
     options.hidden = !battleLobby;
     setup.disabled = !socket.connected || pending;
-    shuffle.disabled = !even;
+    shuffleControl.hidden = setup.hidden || !battleLobby;
+    shuffle.disabled = setup.disabled || !even;
     roster.replaceChildren(...(players && battleLobby && setupState ? setupState.roster.map(player => {
       const row = document.createElement('li');
       row.textContent = player.nickname;
