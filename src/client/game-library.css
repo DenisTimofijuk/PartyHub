@@ -76,6 +76,15 @@
   box-shadow: inset 0 1px 14px #a37aff33, .45rem 1.4rem 2.2rem #100719ac, 0 .4rem .8rem #14092091;
 }
 .library-hero-box { position: relative; margin-left: clamp(.4rem, 1vw, 1.2rem); filter: drop-shadow(.4rem 1rem .75rem #090410df) drop-shadow(.07rem .16rem .15rem #150b28ef); }
+@media (prefers-reduced-motion: no-preference) {
+  .library-hero-box { animation: library-hero-rock 9s ease-in-out infinite; }
+}
+@keyframes library-hero-rock {
+  0%, 100% { transform: perspective(65rem) rotateX(-1deg) rotateY(0deg) rotateZ(0deg) translateZ(0); }
+  25% { transform: perspective(65rem) rotateX(-2deg) rotateY(5deg) rotateZ(.6deg) translateZ(5px); }
+  50% { transform: perspective(65rem) rotateX(3deg) rotateY(0deg) rotateZ(0deg) translateZ(-6px); }
+  75% { transform: perspective(65rem) rotateX(1deg) rotateY(-5deg) rotateZ(-.6deg) translateZ(4px); }
+}
 .library-hero-box::before {
   content: ''; position: absolute; inset: .15rem 99% .14rem auto; width: clamp(.65rem, 1.15vw, 1.55rem);
   background: linear-gradient(150deg, #ffae46, #9d421e 37%, #3b193c 65%, #792b42);
