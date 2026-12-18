@@ -7,6 +7,7 @@ import './style.css';
 import { mountGameLibrary } from './game-library.js';
 import '../games/micro-racing/client/style.css';
 import '../games/codenames-pictures/client/style.css';
+import '../games/codenames-pictures/client/pictures-live.css';
 import '../games/split-sketch/client/style.css';
 import './library-theme.css';
 import './room-entry.css';

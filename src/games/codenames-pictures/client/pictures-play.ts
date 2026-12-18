@@ -10,6 +10,8 @@ export function pictureBoard(phone = false) {
     ${Array.from({ length: PICTURE_CARD_COUNT }, (_, i) => `<li>
       <img class="picture-card-art" alt="" width="512" height="512" draggable="false" hidden>
       <span class="picture-card-face">${numberLabel(i)}</span>
+      <span class="picture-card-number" aria-hidden="true">${numberLabel(i)}</span>
+      <span class="picture-card-timer" aria-hidden="true" hidden></span>
       <span class="picture-card-votes" hidden></span>
       ${phone ? '<button class="picture-card-action" type="button" hidden></button>' : ''}
     </li>`).join('')}
@@ -17,12 +19,12 @@ export function pictureBoard(phone = false) {
 }
 
 export function playPanel(phone = false) {
-  return `<section class="${phone ? '' : 'panel '}picture-play" aria-label="Turn" hidden>
-    <p class="eyebrow" data-picture-turn role="status"></p>
+  return `<section class="${phone ? '' : 'panel picture-wood-panel '}picture-play" aria-label="Turn" hidden>
+    ${phone ? '' : '<p class="eyebrow" data-picture-turn role="status"></p>'}
     <div class="picture-result" role="status" hidden><h2></h2><p></p></div>
-    <p class="picture-agents">
+    ${phone ? '' : `<p class="picture-agents">
       <strong data-agents-red></strong><strong data-agents-blue></strong>
-    </p>
+    </p>`}
     <p class="picture-clue" hidden></p>
     <p class="picture-guesses muted" hidden></p>
     <p class="muted picture-consensus" hidden></p>
@@ -40,9 +42,10 @@ export function playPanel(phone = false) {
 
 export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof connectRoom>, phone = false) {
   const panel = app.querySelector<HTMLElement>('.picture-play')!;
-  const turn = panel.querySelector<HTMLElement>('[data-picture-turn]')!;
-  const red = panel.querySelector<HTMLElement>('[data-agents-red]')!;
-  const blue = panel.querySelector<HTMLElement>('[data-agents-blue]')!;
+  const turn = panel.querySelector<HTMLElement>('[data-picture-turn]');
+  const actionStatus = app.querySelector<HTMLElement>('.picture-action-status');
+  const red = panel.querySelector<HTMLElement>('[data-agents-red]');
+  const blue = panel.querySelector<HTMLElement>('[data-agents-blue]');
   const guesses = panel.querySelector<HTMLElement>('.picture-guesses')!;
   const endTurn = panel.querySelector<HTMLButtonElement>('.picture-end-turn');
   const clue = panel.querySelector<HTMLElement>('.picture-clue')!;
@@ -60,6 +63,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     tile,
     art: tile.querySelector<HTMLImageElement>('.picture-card-art')!,
     face: tile.querySelector<HTMLElement>('.picture-card-face')!,
+    timer: tile.querySelector<HTMLElement>('.picture-card-timer')!,
     votes: tile.querySelector<HTMLElement>('.picture-card-votes')!,
     action: tile.querySelector<HTMLButtonElement>('.picture-card-action'),
   }));
@@ -75,6 +79,18 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
 
   function render() {
     panel.hidden = !state;
+    const active = Boolean(state && state.stage !== 'finished' && (!phone || player));
+    if (active) {
+      app.dataset.picturesPlay = phone ? player!.role : 'display';
+    } else {
+      delete app.dataset.picturesPlay;
+    }
+    if (actionStatus) {
+      // Use the same eligibility as the clue form and card controls, not just team colour.
+      const action = editableClue() ? 'Your turn to give a clue.' : editableVote() ? 'Your turn to guess.' : '';
+      app.toggleAttribute('data-picture-your-turn', Boolean(action));
+      if (actionStatus.textContent !== action) actionStatus.textContent = action;
+    }
     // Phone clients only request artwork for a confirmed operative assignment.
     const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
     board.toggleAttribute('data-picture-images', Boolean(pictures));
@@ -94,7 +110,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       }
     }
     const selected = ownVote()?.choice;
-    tiles.forEach(({ tile, art, face, votes, action }, index) => {
+    const choice = state?.countdown?.choice;
+    tiles.forEach(({ tile, art, face, votes, timer, action }, index) => {
       const covered = revealed.get(index + 1);
       const role = covered ?? map?.cells[index];
       const picture = pictures?.[index];
@@ -120,6 +137,9 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       else tile.removeAttribute('aria-label');
       const names = marks.get(index + 1) ?? [];
       votes.hidden = names.length === 0;
+      tile.toggleAttribute('data-picture-voted', names.length > 0);
+      timer.hidden = !active || choice !== index + 1;
+      timer.textContent = timer.hidden ? '' : String(state?.countdown?.seconds ?? '');
       votes.title = names.join(', ');
       // Two visible characters per player, with a suffix to distinguish identical initials.
       const badges = names.map(name => Array.from(name.replace(/\s/gu, '')).slice(0, 2).join(''));
@@ -143,16 +163,18 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       returnToLobby.disabled = pending || !socket.connected;
     }
     if (!state) {
-      for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) element.textContent = '';
+      for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) if (element) element.textContent = '';
       return;
     }
-    red.textContent = `Red agents: ${state.remainingAgents.red}`;
-    blue.textContent = `Blue agents: ${state.remainingAgents.blue}`;
+    if (red) red.textContent = `Red agents: ${state.remainingAgents.red}`;
+    if (blue) blue.textContent = `Blue agents: ${state.remainingAgents.blue}`;
     guesses.hidden = state.stage !== 'guess';
     guesses.textContent = `Guesses left: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];
-    turn.hidden = Boolean(state.result);
-    turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
+    if (turn) {
+      turn.hidden = Boolean(state.result);
+      turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
+    }
     result.hidden = !state.result;
     winner.textContent = state.result ? `${teamName[state.result.winner]} wins!` : '';
     reason.textContent = state.result?.reason === 'agents' ? 'All their agents were found.'
@@ -164,8 +186,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     consensus.textContent = state.votes.length
       ? `${agreeing}/${state.votes.length} agree · ${state.votes.filter(vote => vote.choice !== null).length} selected${ending.length ? ` · End turn: ${ending.join(', ')}` : ''}`
       : `Waiting for a connected ${team} operative.`;
-    countdown.hidden = !state.countdown && !(phone && state.stage === 'guess');
-    const choice = state.countdown?.choice;
+    // Keep an empty status line on the TV so consensus never moves the board.
+    countdown.hidden = !state.countdown && (phone ? state.stage !== 'guess' : !active);
     countdown.textContent = state.countdown
       ? `${choice === 'end-turn' ? 'Ending turn' : `Card ${String(choice).padStart(2, '0')}`} in ${state.countdown.seconds}…` : '';
     if (form) {

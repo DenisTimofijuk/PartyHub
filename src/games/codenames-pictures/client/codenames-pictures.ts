@@ -1,5 +1,6 @@
 import { isPictureTeam, PICTURE_TEAMS, type PictureAssignment, type PictureKey, type PictureReply, type PictureSetup } from '../shared/codenames-pictures.js';
 import { ROOM_GAMES } from '../../../shared/lobby.js';
+import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { mountPictureRules, pictureRules } from './pictures-rules.js';
 import { keyPanel } from './pictures-key.js';
@@ -22,29 +23,51 @@ export const picturesViews = {
   },
 };
 
+function mountPicturesTheme(app: HTMLElement) {
+  const { classList } = document.body;
+  const loading = document.createElement('p');
+  loading.className = 'pictures-loading';
+  loading.setAttribute('role', 'status');
+  loading.textContent = 'Loading Codenames…';
+  app.before(loading);
+  classList.add('pictures-room', 'pictures-loading-fonts');
+  void loadLibraryFonts(libraryDisplayFont, librarySignFont).then(([display, chalk]) => {
+    classList.toggle('pictures-system-font', !display);
+    classList.toggle('pictures-chalk-font', chalk);
+    classList.remove('pictures-loading-fonts');
+    loading.remove();
+  });
+}
+
 function showPicturesLobby(app: HTMLElement, id: string) {
   document.title = `${name} · PartyHub`;
+  mountPicturesTheme(app);
   app.classList.add('pictures-page', 'pictures-display');
   app.innerHTML = `
-    <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
-      <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
-    </nav>
-    <p class="eyebrow">Room ${id.toUpperCase()}</p>
-    <h1>${name}</h1>
+    <div class="picture-display-heading">
+      <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
+        <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
+      </nav>
+      <p class="eyebrow">Room ${id.toUpperCase()}</p>
+      <h1 class="picture-room-title library-chalk">${name}</h1>
+    </div>
     <div class="pictures-layout">
       <section aria-label="Shared board">${pictureBoard()}</section>
       <aside class="pictures-sidebar">
         ${playPanel()}
-        <section class="panel" id="pictures-join-panel" hidden>
+        <section class="panel picture-wood-panel" id="pictures-join-panel" hidden>
           <h2>Join with your phone</h2>
           <div class="qr-area"><p id="qr-status" role="status">Preparing join link…</p>
             <img id="qr" alt="Scan to open the Codenames: Pictures join page" hidden>
           </div>
           <a id="join-link" class="join-link" hidden></a>
         </section>
-        <section class="panel picture-display-roster" aria-label="Team rosters">
-          <p class="eyebrow" id="pictures-status" role="status">Connecting to lobby…</p>
-          <h2><span id="pictures-count">—</span> connected</h2>
+        <section class="panel picture-wood-panel picture-display-roster" aria-labelledby="picture-roster-title">
+          <header class="picture-roster-heading">
+            <h2 id="picture-roster-title">Live roster</h2>
+            <p class="picture-roster-count" role="status"><strong id="pictures-count">—</strong> connected</p>
+          </header>
+          <p class="muted" id="pictures-status" role="status">Connecting to lobby…</p>
           ${setupPanel}
         </section>
       </aside>
@@ -59,7 +82,7 @@ function showPicturesLobby(app: HTMLElement, id: string) {
   mountPicturesPlay(app, socket);
   socket.on('pictures:setup', state => { joinPanel.hidden = state.phase !== 'setup'; });
   socket.on('lobby:state', state => {
-    status.textContent = 'Live roster';
+    status.textContent = '';
     count.textContent = String(state.count);
   });
   const offline = () => {
@@ -74,12 +97,15 @@ function showPicturesLobby(app: HTMLElement, id: string) {
 
 function showPicturesPlayer(app: HTMLElement, id: string) {
   document.title = `Join ${name} · PartyHub`;
+  mountPicturesTheme(app);
   app.classList.add('player-page', 'pictures-page');
   app.innerHTML = `
     <nav class="room-nav"><a class="back" href="${path}">← Switch room</a>${pictureRules}</nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
-    <h1>${name}</h1>
+    <h1 class="picture-room-title library-chalk">${name}</h1>
     <section class="panel">
+      <span class="picture-turn-glow library-edge-sweep" aria-hidden="true"></span>
+      <span class="picture-action-status" role="status"></span>
       <div id="picture-join-fields">${joinForm('Scout', `
         <label for="picture-join-team">Team</label>
         <select id="picture-join-team" required>

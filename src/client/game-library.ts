@@ -1,5 +1,5 @@
 import { ROOM_GAMES, roomGames, type RoomGame } from '../shared/lobby.js';
-import { loadLibraryFonts, libraryDisplayFont } from './library-fonts.js';
+import { loadLibraryFonts, libraryDisplayFont, librarySignFont } from './library-fonts.js';
 import './game-library.css';
 
 const details: Record<RoomGame, { description: string; players: string; style: string; genre: string }> = {
@@ -51,14 +51,14 @@ export function mountGameLibrary(app: HTMLElement) {
       </div>
     </section>
     <section class="library-collection" aria-labelledby="library-label">
-      <header class="library-collection-head"><h2 id="library-label">${icon('crown')}<span>Game <span>Library</span></span></h2></header>
+      <header class="library-collection-head"><h2 class="library-chalk" id="library-label">${icon('crown')}<span>Game <span>Library</span></span></h2></header>
       <div class="library-cabinet">
         <div class="library-vine" aria-hidden="true"></div>
         <div class="library-shelves" role="group" aria-label="Choose a game" aria-description="Use the arrow keys to select a game.">
           ${roomGames.map(id => `<button class="library-box" type="button" aria-label="${ROOM_GAMES[id].name}"
             aria-pressed="false" tabindex="-1">
             <img src="${cover(id)}" alt="" width="1024" height="1536">
-            <span class="library-box-spark" aria-hidden="true"></span>
+            <span class="library-box-spark library-edge-sweep" aria-hidden="true"></span>
           </button>`).join('')}
         </div>
       </div>
@@ -118,7 +118,7 @@ export function mountGameLibrary(app: HTMLElement) {
   select(0);
 
   // Let the art load in parallel, but reveal the headings only in their final font.
-  void loadLibraryFonts(libraryDisplayFont, '400 1rem Kalam').then(([displayReady, signReady]) => {
+  void loadLibraryFonts(libraryDisplayFont, librarySignFont).then(([displayReady, signReady]) => {
     app.classList.toggle('library-system-font', !displayReady);
     app.classList.toggle('library-chalk-font', signReady);
     app.querySelector('.library-loading')?.remove();

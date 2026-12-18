@@ -12,15 +12,54 @@
   font-display: swap;
 }
 
-.library-room, .room-entry {
+.library-room, .room-entry, .pictures-room {
   --library-ink: #fff7ea;
   --library-gold: #ffce27;
   --library-deep: #200d37;
   --library-display: Nunito, ui-rounded, system-ui, sans-serif;
   --library-wood: linear-gradient(90deg, #3e1b18, #8b472c 21%, #d38552 55%, #804023 78%, #401a17);
+  --library-room-background:
+    radial-gradient(ellipse at 60% 0, #9d58464d, transparent 26rem),
+    radial-gradient(ellipse at 53% 14%, #54265d, #200d37 66%, #1a0d2b);
   --library-button: linear-gradient(#ffe676, #ffcf23 56%, #f5a909);
   --library-button-hover: #ffe66c;
   --library-button-border: #ffe99b;
   --library-button-shadow: 0 .22em #a55618, 0 0 1.2rem #f7a62250;
   --library-focus: #fff8f1;
 }
+
+:is(.game-library, .pictures-room.pictures-chalk-font:not(.room-entry)) .library-chalk {
+  color: #f5dedb;
+  opacity: .75;
+  filter: blur(.25px);
+  /* Let the wall show through the chalk dust without clipping the handwriting. */
+  mask-image: url('./chalk-grain.svg');
+  mask-clip: no-clip;
+}
+@media (forced-colors: active) {
+  :is(.game-library, .pictures-room.pictures-chalk-font:not(.room-entry)) .library-chalk { opacity: 1; filter: none; mask-image: none; }
+}
+
+@property --library-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@supports (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) {
+    .library-edge-sweep::before {
+      content: ''; position: absolute; inset: 0;
+      padding: var(--library-sweep-width);
+      border-radius: var(--library-sweep-radius);
+      /* Two opposite pools of light, feathered from clear to amber to warm cream. */
+      background: conic-gradient(from var(--library-glow-angle),
+        transparent 0deg 62deg, #ffc25375 75deg, #fff2c7ee 90deg, #ffc25375 105deg,
+        transparent 118deg 242deg, #ffc25375 255deg, #fff2c7ee 270deg, #ffc25375 285deg,
+        transparent 298deg 360deg);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      animation: library-edge-lap var(--library-sweep-time, 4.8s) linear infinite;
+    }
+  }
+}
+@keyframes library-edge-lap { to { --library-glow-angle: 360deg; } }
