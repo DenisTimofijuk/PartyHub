@@ -27,7 +27,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
   app.classList.add('sketch-page');
   app.innerHTML = `
     <nav class="room-nav"><a class="back" href="${path}">← Split Sketch rooms</a>
-      <button class="room-button end-room" type="button" data-end-room hidden>End room</button>
+      <div class="victory-controls"><button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
     </nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1>${name}</h1>
@@ -97,6 +97,8 @@ function showSketchLobby(app: HTMLElement, id: string) {
   let battleState: BattleState | undefined;
   let names: string[] = [];
   const battle = mountBattleDisplay(app.querySelector('#battle-display')!);
+  const battleActions = battle.button.parentElement!;
+  const victoryControls = app.querySelector('.victory-controls')!;
   const setup = app.querySelector<HTMLFieldSetElement>('#battle-settings')!;
   const mode = setup.querySelector<HTMLSelectElement>('#sketch-mode')!;
   const minutes = setup.querySelector<HTMLSelectElement>('#battle-minutes')!;
@@ -109,7 +111,11 @@ function showSketchLobby(app: HTMLElement, id: string) {
   const gameProgress = () => state?.phase === 'lobby' ? state.resume : state;
   function render() {
     const activeBattle = battleState && battleState.phase !== 'lobby' ? battleState : undefined;
+    const finishedBattle = activeBattle?.phase === 'finished';
     app.classList.toggle('sketch-battle-active', Boolean(activeBattle));
+    app.classList.toggle('sketch-battle-finished', finishedBattle);
+    const controls = finishedBattle ? victoryControls : battleActions;
+    if (battle.button.parentElement !== controls) controls.prepend(battle.button);
     lobbyContent.hidden = lead.hidden = Boolean(activeBattle);
     battle.button.hidden = !host;
     battle.button.disabled = !socket.connected || pending;
@@ -228,7 +234,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     const gameId = battleState.gameId;
     void act(() => socket.timeout(4000).emitWithAck('sketch:lobby', gameId));
   });
-  socket.on('sketch:battle', view => { battleState = view; battle.render(view); render(); });
+  socket.on('sketch:battle', view => { battleState = view; render(); battle.render(view); });
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('room:role', value => { host = value; render(); });
   socket.on('lobby:state', lobby => {
