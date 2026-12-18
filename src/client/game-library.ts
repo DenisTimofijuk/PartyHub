@@ -50,18 +50,19 @@ export function mountGameLibrary(app: HTMLElement) {
         </ul>
         <a class="library-browse">Browse rooms <span aria-hidden="true">›</span></a>
       </div>
+      <div class="library-leaves" aria-hidden="true"></div>
     </section>
     <section class="library-collection" aria-labelledby="library-label">
       <header class="library-collection-head"><h2 id="library-label">${icon('crown')} Game Library</h2></header>
       <div class="library-cabinet">
-        <img class="library-vine" alt="" src="/game-library/vine.svg">
+        <div class="library-vine" aria-hidden="true"></div>
         <div class="library-shelves" role="group" aria-label="Choose a game" aria-description="Use the arrow keys to select a game.">
           ${roomGames.map(id => `<button class="library-box" type="button" aria-label="${ROOM_GAMES[id].name}"
             aria-pressed="false" tabindex="-1"><img src="${cover(id)}" alt="" width="1024" height="1536"></button>`).join('')}
         </div>
+        <div class="library-table" aria-hidden="true"></div>
       </div>
-    </section>
-    <div class="library-foreground" aria-hidden="true"><div class="library-table"></div><div class="library-leaves"></div></div>`;
+    </section>`;
 
   const image = app.querySelector<HTMLImageElement>('.library-hero')!;
   const title = app.querySelector('.library-title')!;

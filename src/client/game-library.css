@@ -11,16 +11,19 @@
   --library-deep: #200d37;
   --library-display: Nunito, ui-rounded, system-ui, sans-serif;
   --library-wood: linear-gradient(90deg, #3e1b18, #8b472c 21%, #d38552 55%, #804023 78%, #401a17);
+  display: grid;
+  align-items: center;
   color: var(--library-ink);
-  background: #210f36;
+  background: radial-gradient(ellipse at center, #321947, #1a0d2b 82%);
 }
 .library-room .site-header { display: none; }
 .game-library {
   position: relative;
   isolation: isolate;
   width: 100%;
-  max-width: 128rem;
-  min-height: 100svh;
+  /* Cap the scene, not its contents, so TV and ultrawide layouts keep the same framing. */
+  max-width: 1905px;
+  min-height: min(100svh, 66rem);
   margin: auto;
   padding: clamp(1.25rem, 2.55vw, 3rem) clamp(1rem, 2.3vw, 2.75rem) clamp(5rem, 13vh, 9rem);
   display: grid;
@@ -169,7 +172,7 @@
 .library-box[aria-pressed='true'] {
   box-shadow: 0 0 0 2px #fff2b0, 0 0 0 4px #ffbf22, 0 0 1.2rem .25rem #ffb218b8, var(--box-shadow);
 }
-.library-lights, .library-vine, .library-foreground { position: absolute; pointer-events: none; user-select: none; }
+.library-lights, .library-vine, .library-table, .library-leaves { position: absolute; pointer-events: none; user-select: none; }
 .library-lights { left: 44%; top: -1.5rem; width: 39%; height: 6.8rem; z-index: 1; }
 .library-lights svg { display: block; width: 100%; height: 100%; }
 .library-lights i {
@@ -183,23 +186,39 @@
 .library-lights i:nth-of-type(3) { --x: 43%; --y: 27%; }
 .library-lights i:nth-of-type(4) { --x: 63%; --y: 51%; }
 .library-lights i:nth-of-type(5) { --x: 84%; --y: 38%; }
-.library-vine { z-index: 2; top: -8.7rem; left: -3.1rem; width: clamp(7rem, 10.1vw, 12.5rem); filter: drop-shadow(.3rem .5rem .3rem #1b101daf); }
-.library-foreground { inset: 0; z-index: 0; }
-.library-table, .library-leaves { position: absolute; bottom: -.35rem; background-repeat: no-repeat; background-size: contain; }
+.library-vine, .library-table, .library-leaves {
+  z-index: 3;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+.library-vine {
+  top: clamp(-12rem, -9.8vw, -5.7rem);
+  left: clamp(-5.3rem, -4.4vw, -2.35rem);
+  width: clamp(9.5rem, 17vw, 20.25rem);
+  aspect-ratio: 3 / 4;
+  background-image: url('/game-library/vine.webp');
+  filter: drop-shadow(.3rem .5rem .3rem #180c19ba);
+}
 .library-table {
-  right: -.45rem; bottom: -1.45rem; width: min(27.5vw, 34rem); aspect-ratio: 880 / 587;
-  background-image: url('/game-library/table.webp'); background-position: right bottom;
+  right: clamp(-3.4rem, -2.5vw, -.5rem);
+  bottom: clamp(-10.1rem, -11vw, -7.5rem);
+  width: clamp(17rem, 29vw, 34.5rem);
+  aspect-ratio: 880 / 587;
+  background-image: url('/game-library/table.webp');
   filter: blur(clamp(1.5px, .19vw, 4px));
 }
 .library-leaves {
-  left: -.5rem; width: min(14.5vw, 17rem); aspect-ratio: 1;
-  background-image: url('/game-library/leaves.webp'); background-position: left bottom;
+  left: clamp(-3rem, -2.4vw, -1.05rem);
+  bottom: clamp(-8rem, -6.8vw, -5rem);
+  width: clamp(9.5rem, 13.4vw, 15.25rem);
+  aspect-ratio: 1;
+  background-image: url('/game-library/leaves.webp');
   filter: blur(clamp(2px, .29vw, 6px));
 }
 @media (max-width: 56rem) {
   .game-library {
     grid-template-columns: 1fr; grid-template-areas: 'sign' 'preview' 'collection';
-    grid-template-rows: auto; row-gap: 1rem; padding-bottom: 2rem;
+    grid-template-rows: auto; row-gap: 1rem; min-height: 100svh; padding-bottom: 2rem;
     background: radial-gradient(ellipse at 43% 18%, #52266f, #29143e 58%, #1c102c);
   }
   .library-sign { padding: .4rem 0 .15rem; }
@@ -213,5 +232,5 @@
   .library-collection { width: 100%; max-width: 43rem; margin: auto; }
   .library-collection-head { min-height: 3.2rem; justify-content: center; }
   .library-shelves { --box-width: clamp(4.25rem, 21vw, 9rem); height: auto; overflow: visible; }
-  .library-lights, .library-vine, .library-foreground { display: none; }
+  .library-lights, .library-vine, .library-table, .library-leaves { display: none; }
 }
