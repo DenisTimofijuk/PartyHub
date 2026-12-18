@@ -12,6 +12,19 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(asset);
   assert.equal((await fetch(url + asset)).headers.get('content-type'), 'text/javascript');
+  for (const [path, type] of [
+    ...['micro-racing', 'codenames-pictures', 'split-sketch'].map(id => [`/game-covers/${id}.webp`, 'image/webp']),
+    ['/game-library/nunito.woff', 'font/woff'],
+    ['/game-library/kalam.woff', 'font/woff'],
+    ...['room', 'table', 'leaves', 'vine'].map(id => [`/game-library/${id}.webp`, 'image/webp']),
+    ['/game-library/shelf.svg', 'image/svg+xml'],
+    ['/game-library/string-lights.svg', 'image/svg+xml'],
+  ]) {
+    const response = await fetch(url + path, { method: 'HEAD' });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('content-type'), type);
+  }
+  assert.equal((await fetch(url + '/game-library/not-bundled.svg')).status, 404);
   assert.equal((await fetch(url + '/missing')).status, 404);
   assert.deepEqual(await (await fetch(url + '/config.json')).json(), {
     joinOrigin: 'http://games.home.arpa:8080',

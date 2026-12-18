@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="345" viewBox="0 0 900 345" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="wood" x2="0" y2="1">
+      <stop stop-color="#ffbb65"/><stop offset=".12" stop-color="#b96c37"/><stop offset=".26" stop-color="#83431f"/>
+      <stop offset=".33" stop-color="#d18246"/><stop offset=".7" stop-color="#8f4927"/><stop offset="1" stop-color="#4f241d"/>
+    </linearGradient>
+    <linearGradient id="shadow" x2="0" y2="1"><stop stop-color="#160916" stop-opacity=".85"/><stop offset="1" stop-color="#160916" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path fill="url(#shadow)" d="M0 0H900V32H0Z"/>
+  <rect x="0" y="319" width="900" height="26" fill="url(#wood)"/>
+  <g fill="none" stroke-linecap="round" stroke-width=".8" opacity=".6">
+    <path stroke="#fcc37d" d="M0 322q76-2 144 0t165 0q68-3 145 0t147 0q70-2 111 1t188-1M0 331q100 2 160 0t175 0m38 3q100-4 190 0t168 0m-32-3q90-2 201 1M60 338q145-4 256-1t265 0"/>
+    <path stroke="#4e201a" d="M0 335q112 1 176-1t181 1 179-1 250 1 114 0M0 341q102-2 208 0t198 0 210 0t284 0M173 328q96 2 156 0t106 1m165 0q49-3 129-1t171 0"/>
+  </g>
+</svg>

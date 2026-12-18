@@ -29,7 +29,7 @@ Provide the approved Game Library concept for mood and a committed cover for the
 ## Export and review
 
 - Master and delivery dimensions: 1024 × 1536 px (2:3 portrait), sRGB, opaque full-bleed artwork. If using a larger 2:3 master, resize with a high-quality filter, then export optimized WebP (start around quality 85). Inspect lettering, dark gradients and texture for compression artifacts before committing. Keep original generation masters outside the deployed assets unless needed.
-- Cover files live in [`public/game-covers/`](../public/game-covers/) as `<registered-game-id>.webp`. The assets are not wired into the UI in this stage. Use stable game IDs and the same image in shelf and large preview; CSS supplies depth, selection outline and surroundings.
+- Cover files live in [`public/game-covers/`](../public/game-covers/) as `<registered-game-id>.webp`. The Game Library uses these files directly. Use stable game IDs and the same image in shelf and large preview; CSS supplies depth, selection outline and surroundings.
 - Compare the covers side by side at full resolution and at 120 × 180 px per cover. Verify title spelling, contrast, composition, consistent branding and correct game imagery. No placeholders in production.
 - Owner approves each cover before UI02. Update this guide only when a durable design decision changes; avoid a separate guide per game.
 

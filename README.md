@@ -23,7 +23,7 @@ npm run docker:run
 
 The Dockerfile builds the application; no host-side `npm ci` or application build is needed for these Docker commands. The scripts use `denistimofijuk/partyhub` and the version in `package.json` as the image tag. They target `linux/amd64` by default; set `DOCKER_DEFAULT_PLATFORM` before building if your server needs another architecture.
 
-Open `http://<server-lan-ip>:3000` on your TV or projector, choose a game, and select **Host room**. Phones on the same network scan the room's QR code or choose **Join as player** from the room directory. Another TV can select **Open display** to watch the same room without host controls. Players can use **Switch room** to leave and join another.
+Open `http://<server-lan-ip>:3000` on your TV or projector, choose a box in the Game Library, select **Browse rooms**, then select **Host room**. Phones on the same network scan the room's QR code or choose **Join as player** from the room directory. Another TV can select **Open display** to watch the same room without host controls. Players can use **Switch room** to leave and join another.
 
 Reloading the host tab retains its controls. **End room** disconnects only that room's clients. If every host connection is gone for five minutes, PartyHub closes the room and clears its state.
 

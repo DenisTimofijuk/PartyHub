@@ -12,6 +12,9 @@ import { ROOM_GAMES, roomGames, readDirectoryPath, readRoomPath, type ClientEven
 import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
+const assetTypes: Record<string, string> = {
+  js: 'text/javascript', css: 'text/css', webp: 'image/webp', svg: 'image/svg+xml', woff: 'font/woff',
+};
 
 export function createApp(
   joinOrigin = process.env.PARTYHUB_JOIN_ORIGIN,
@@ -55,11 +58,13 @@ export function createApp(
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
     }
     const page = path === '/' || Boolean(readDirectoryPath(path) || (path && readRoomPath(path)));
-    const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/);
+    const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/)
+      ?? path?.match(/^\/game-covers\/[a-z0-9-]+\.(webp)$/)
+      ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff|webp)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
       const body = await readFile(new URL(page ? 'index.html' : path!.slice(1), clientDir));
-      send(200, page ? 'text/html; charset=utf-8' : asset![1] === 'js' ? 'text/javascript' : 'text/css', body);
+      send(200, page ? 'text/html; charset=utf-8' : assetTypes[asset![1]], body);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return send(404, 'text/plain', 'Not found');
       send(500, 'text/plain', 'Could not serve the application');
