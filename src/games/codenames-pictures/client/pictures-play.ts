@@ -1,7 +1,6 @@
 import { PICTURE_CARD_COUNT, type PictureAssignment, type PictureChoice, type PictureKey, type PicturePlay, type PictureReply } from '../shared/codenames-pictures.js';
 import { cellLabels, mountPictureKey } from './pictures-key.js';
 import { teamName } from './pictures-setup.js';
-import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import type { connectRoom } from '../../../client/rooms.js';
 
 const numberLabel = (index: number) => String(index + 1).padStart(2, '0');
@@ -20,8 +19,8 @@ export function pictureBoard(phone = false) {
 }
 
 export function playPanel(phone = false) {
-  return `<section class="${phone ? '' : 'panel '}picture-play" aria-label="Turn" hidden>
-    <p class="eyebrow" data-picture-turn role="status"></p>
+  return `<section class="${phone ? '' : 'panel picture-wood-panel '}picture-play" aria-label="Turn" hidden>
+    ${phone ? '' : '<p class="eyebrow" data-picture-turn role="status"></p>'}
     <div class="picture-result" role="status" hidden><h2></h2><p></p></div>
     <p class="picture-agents">
       <strong data-agents-red></strong><strong data-agents-blue></strong>
@@ -44,7 +43,7 @@ export function playPanel(phone = false) {
 
 export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof connectRoom>, phone = false) {
   const panel = app.querySelector<HTMLElement>('.picture-play')!;
-  const turn = panel.querySelector<HTMLElement>('[data-picture-turn]')!;
+  const turn = panel.querySelector<HTMLElement>('[data-picture-turn]');
   const red = panel.querySelector<HTMLElement>('[data-agents-red]')!;
   const blue = panel.querySelector<HTMLElement>('[data-agents-blue]')!;
   const guesses = panel.querySelector<HTMLElement>('.picture-guesses')!;
@@ -74,9 +73,6 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   let key: PictureKey | undefined;
   let pending = false;
   let isHost = false;
-  let fontReady = false;
-  // Preload offscreen. If play begins before the face is ready, keep a stable fallback for that game.
-  void loadLibraryFonts(libraryDisplayFont).then(([loaded]) => { fontReady = loaded; });
   const ownVote = () => state?.votes.find(vote => vote.id === player?.id);
   const editableClue = () => state?.stage === 'clue' && player?.role === 'spymaster' && player.team === state.activeTeam;
   const editableVote = () => state?.stage === 'guess' && player?.role === 'operative' && player.team === state.activeTeam && ownVote();
@@ -85,13 +81,10 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     panel.hidden = !state;
     const active = Boolean(state && state.stage !== 'finished' && (!phone || player));
     if (active) {
-      if (!app.dataset.picturesPlay) document.body.classList.toggle('pictures-play-fallback', !fontReady);
       app.dataset.picturesPlay = phone ? player!.role : 'display';
     } else {
       delete app.dataset.picturesPlay;
-      document.body.classList.remove('pictures-play-fallback');
     }
-    document.body.classList.toggle('pictures-live', active);
     // Phone clients only request artwork for a confirmed operative assignment.
     const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
     board.toggleAttribute('data-picture-images', Boolean(pictures));
@@ -164,7 +157,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       returnToLobby.disabled = pending || !socket.connected;
     }
     if (!state) {
-      for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) element.textContent = '';
+      for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) if (element) element.textContent = '';
       return;
     }
     red.textContent = `Red agents: ${state.remainingAgents.red}`;
@@ -172,8 +165,10 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     guesses.hidden = state.stage !== 'guess';
     guesses.textContent = `Guesses left: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];
-    turn.hidden = Boolean(state.result) || (phone && state.stage === 'guess');
-    turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
+    if (turn) {
+      turn.hidden = Boolean(state.result);
+      turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
+    }
     result.hidden = !state.result;
     winner.textContent = state.result ? `${teamName[state.result.winner]} wins!` : '';
     reason.textContent = state.result?.reason === 'agents' ? 'All their agents were found.'

@@ -12,7 +12,7 @@
   font-display: swap;
 }
 
-.library-room, .room-entry, .pictures-live {
+.library-room, .room-entry, .pictures-room {
   --library-ink: #fff7ea;
   --library-gold: #ffce27;
   --library-deep: #200d37;
@@ -26,4 +26,16 @@
   --library-button-border: #ffe99b;
   --library-button-shadow: 0 .22em #a55618, 0 0 1.2rem #f7a62250;
   --library-focus: #fff8f1;
+}
+
+:is(.game-library, .pictures-room.pictures-chalk-font:not(.room-entry)) .library-chalk {
+  color: #f5dedb;
+  opacity: .75;
+  filter: blur(.25px);
+  /* Let the wall show through the chalk dust without clipping the handwriting. */
+  mask-image: url('./chalk-grain.svg');
+  mask-clip: no-clip;
+}
+@media (forced-colors: active) {
+  :is(.game-library, .pictures-room.pictures-chalk-font:not(.room-entry)) .library-chalk { opacity: 1; filter: none; mask-image: none; }
 }

@@ -1,4 +1,5 @@
 export const libraryDisplayFont = '900 1rem Nunito';
+export const librarySignFont = '400 1rem Kalam';
 
 // Reveal with whichever local fonts arrived in time. Later arrivals cannot replace a visible fallback.
 export async function loadLibraryFonts(...fonts: string[]) {
