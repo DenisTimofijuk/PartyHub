@@ -120,12 +120,17 @@ test('2v2 runs independently, restores both roles, and keeps draws and answers p
   assert.notEqual(red.target, blue.target);
   const first = await current(view => view.phase === 'playing' && teams.every(team => view.teams[team].phase === 'drawing'));
   for (const view of Object.values(first.teams)) {
-    assert.equal('layers' in view || 'answer' in view || 'target' in view, false);
+    assert.equal('layers' in view || 'answer' in view || 'answerLt' in view || 'target' in view || 'targetLt' in view, false);
   }
   for (const team of [red, blue]) {
     const { role, socket } = team.drawers[0];
     assert.deepEqual(Object.keys(team.guesser.role).sort(), ['phase', 'remainingMs', 'role', 'roundId'].sort());
     assert.equal(role.submitted, false);
+    const target = loadSketchTargets().find(target => target.name === role.target);
+    assert.equal(role.targetLt, target.nameLt);
+    assert.equal(role.componentLt, target.parts.find(part => part.label === role.component).labelLt);
+    assert.deepEqual(Object.keys(role).sort(),
+      ['role', 'roundId', 'remainingMs', 'target', 'targetLt', 'component', 'componentLt', 'bounds', 'anchors', 'submitted'].sort());
     assert.ok(socket.connected);
   }
   rejected(await submit(red.drawers[0], blue.id));
@@ -143,21 +148,31 @@ test('2v2 runs independently, restores both roles, and keeps draws and answers p
   ok(await ack(drawing.socket, 'player:resume', { token: drawing.player.token })); // Validate the draft reached the server.
   await resume(drawing.player);
   assert.equal(drawing.player.status.team, 'red');
-  assert.deepEqual(drawing.player.role.draft, saved);
+  const { remainingMs, draft, ...restored } = drawing.player.role;
+  const { remainingMs: before, ...original } = drawing.role;
+  assert.ok(remainingMs > 0 && remainingMs <= before);
+  assert.deepEqual(restored, original);
+  assert.deepEqual(draft, saved);
   assert.equal(drawing.player.role.roundId, red.id);
   ok(await submit({ socket: drawing.player.socket, role: drawing.player.role }));
   const firstGuess = await phase('red', 'guessing', 1);
   assert.equal(firstGuess.teams.blue.phase, 'drawing');
-  assert.equal('answer' in firstGuess.teams.red, false);
+  assert.equal('answer' in firstGuess.teams.red || 'answerLt' in firstGuess.teams.red, false);
   await resume(red.guesser);
   assert.equal(red.guesser.role.phase, 'guessing');
   assert.equal(red.guesser.role.roundId, red.id);
   assert.equal(red.guesser.status.team, 'red');
   assert.deepEqual(await answer(red.guesser.socket, red.id, 'private wrong guess'), { ok: true, correct: false });
   await sleep(260);
-  const attempts = await Promise.all([answer(red.guesser.socket, red.id, red.target), answer(red.guesser.socket, red.id, red.target)]);
+  const answerLt = drawing.role.targetLt;
+  const typed = `  ${answerLt.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()}  `;
+  const ownResult = until(red.guesser.socket, 'sketch:role', role => role?.role === 'result' && role.roundId === red.id);
+  const attempts = await Promise.all([answer(red.guesser.socket, red.id, typed), answer(red.guesser.socket, red.id, typed)]);
   assert.equal(attempts.filter(result => result.ok && result.correct).length, 1);
   const redResult = await phase('red', 'result', 1);
+  assert.equal(redResult.teams.red.answer, red.target);
+  assert.equal(redResult.teams.red.answerLt, answerLt);
+  assert.equal((await ownResult).answerLt, answerLt);
   assert.equal(redResult.teams.red.score, 1);
   assert.equal(redResult.teams.blue.score, 0);
   const redNext = await turn('red', 2);
@@ -165,14 +180,15 @@ test('2v2 runs independently, restores both roles, and keeps draws and answers p
   assert.notEqual(redNext.target, red.target);
   assert.notEqual(redNext.target, blue.target);
   rejected(await answer(red.guesser.socket, red.id, red.target));
-  assert.equal(players[2].roles.some(role => role?.answer === red.target || role?.target === red.target), false);
-  assert.equal(players[3].roles.some(role => role?.answer === red.target || role?.target === red.target), false);
+  assert.equal(players[2].roles.some(role => role?.answer === red.target || role?.target === red.target || role?.answerLt === answerLt || role?.targetLt === answerLt), false);
+  assert.equal(players[3].roles.some(role => role?.answer === red.target || role?.target === red.target || role?.answerLt === answerLt || role?.targetLt === answerLt), false);
 
   const blueGuessing = await phase('blue', 'guessing', 1);
   assert.equal(blueGuessing.teams.blue.usedDrafts, true);
   assert.deepEqual(blueGuessing.teams.blue.layers.filter(layer => 'strokes' in layer), [{ strokes: [] }]);
   const blueResult = await phase('blue', 'result', 1);
   assert.equal(blueResult.teams.blue.outcome, 'guessing-timeout');
+  assert.equal(blueResult.teams.blue.answerLt, blue.drawers[0].role.targetLt);
   assert.equal(blueResult.teams.blue.score, 0);
   const blueNext = await turn('blue', 2);
   assert.equal(blueNext.guesser, blue.drawers[0].player);
@@ -196,7 +212,7 @@ test('3v3 keeps offline drawers and drafts, skips offline guessers, and resumes 
   assert.equal(red.drawers.length, 2);
   assert.deepEqual(red.drawers.map(({ role }) => role.component).sort(),
     [...loadSketchTargets().find(target => target.name === red.target).parts].sort((a, b) => b.weight - a.weight)
-      .slice(0, 2).map(part => part.id).sort());
+      .slice(0, 2).map(part => part.label).sort());
   const [disconnected, manual] = red.drawers;
   const [[first, last]] = ink(disconnected.role);
   const draft = [[first, last, first]];
@@ -244,7 +260,7 @@ test('4v4 assigns three distinct components per side and isolates a concurrent r
   for (const match of [red, blue]) {
     const picks = match.drawers.map(({ role }) => role.component).sort();
     const target = loadSketchTargets().find(candidate => candidate.name === match.target);
-    assert.deepEqual(picks, [...target.parts].sort((a, b) => b.weight - a.weight).slice(0, 3).map(part => part.id).sort());
+    assert.deepEqual(picks, [...target.parts].sort((a, b) => b.weight - a.weight).slice(0, 3).map(part => part.label).sort());
     assert.equal(new Set(picks).size, 3);
   }
   const other = await roomSetup(4);

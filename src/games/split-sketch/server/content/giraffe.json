@@ -1,15 +1,16 @@
 {
   "id": "giraffe",
   "name": "Giraffe",
+  "nameLt": "Žirafa",
   "category": "animals",
   "acceptedAnswers": ["giraffe"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "bounds": [131, 147, 35, 54], "anchors": [[144, 155],[158, 155]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "bounds": [172, 147, 43, 55], "anchors": [[180, 155],[199, 155]]},
-    {"id": "tail", "weight": 5, "instruction": "Draw a thin tail with a small tuft at its tip.", "bounds": [232, 111, 44, 61], "anchors": [[240, 119],[244, 131]]},
-    {"id": "body", "weight": 9, "instruction": "Draw a short rounded torso behind the sloping neck.", "bounds": [105, 101, 147, 62], "anchors": [[151, 112],[240, 119],[244, 131],[226, 151],[209, 155],[199, 155],[180, 155],[158, 155],[144, 155],[135, 155],[114, 151],[119, 141]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "bounds": [103, 143, 40, 75], "anchors": [[114, 151],[135, 155]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "bounds": [201, 143, 45, 75], "anchors": [[209, 155],[226, 151]]},
-    {"id": "head-neck", "weight": 10, "instruction": "Draw a tall sloping neck and a small head with two blunt knobs and an ear.", "bounds": [40, 10, 119, 139], "anchors": [[151, 112],[119, 141]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw the far front leg down to a flat hoof.", "instructionLt": "Nupiešk tolimąją priekinę koją su plokščia kanopa.", "bounds": [131, 147, 35, 54], "anchors": [[144, 155],[158, 155]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Bend the far hind leg and finish at the hoof.", "instructionLt": "Nupiešk sulenktą tolimąją užpakalinę koją su kanopa.", "bounds": [172, 147, 43, 55], "anchors": [[180, 155],[199, 155]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 5, "instruction": "Draw a thin tail with a small tuft at its tip.", "instructionLt": "Nupiešk ploną uodegą su mažu kuokšteliu gale.", "bounds": [232, 111, 44, 61], "anchors": [[240, 119],[244, 131]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 9, "instruction": "Draw a short rounded torso behind the sloping neck.", "instructionLt": "Už palinkusio kaklo nupiešk trumpą suapvalintą liemenį.", "bounds": [105, 101, 147, 62], "anchors": [[151, 112],[240, 119],[244, 131],[226, 151],[209, 155],[199, 155],[180, 155],[158, 155],[144, 155],[135, 155],[114, 151],[119, 141]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the front leg with a flat hoof.", "instructionLt": "Nupiešk priekinę koją su plokščia kanopa.", "bounds": [103, 143, 40, 75], "anchors": [[114, 151],[135, 155]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Bend the hind leg and finish at the same height as the front hoof.", "instructionLt": "Nupiešk sulenktą užpakalinę koją taip, kad abi kanopos būtų viename aukštyje.", "bounds": [201, 143, 45, 75], "anchors": [[209, 155],[226, 151]]},
+    {"id": "head-neck", "label": "Head and neck", "labelLt": "Galva ir kaklas", "weight": 10, "instruction": "Draw a tall sloping neck and a small head with two blunt knobs and an ear.", "instructionLt": "Nupiešk ilgą palinkusį kaklą, mažą galvą su dviem bukais rageliais ir ausimi.", "bounds": [40, 10, 119, 139], "anchors": [[151, 112],[119, 141]]}
   ]
 }

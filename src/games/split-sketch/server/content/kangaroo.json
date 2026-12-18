@@ -1,15 +1,16 @@
 {
   "id": "kangaroo",
   "name": "Kangaroo",
+  "nameLt": "Kengūra",
   "category": "animals",
   "acceptedAnswers": ["kangaroo"],
   "parts": [
-    {"id": "far-arm", "weight": 3, "instruction": "Draw a small bent arm reaching down.", "bounds": [102, 131, 40, 43], "anchors": [[125, 139],[134, 143]]},
-    {"id": "far-hind-leg", "weight": 4, "instruction": "Draw the long far hind leg and its extended foot.", "bounds": [129, 152, 54, 53], "anchors": [[146, 160],[161, 161]]},
-    {"id": "tail", "weight": 9, "instruction": "Sweep a long sturdy tail backwards almost to the ground.", "bounds": [216, 135, 90, 67], "anchors": [[224, 143],[234, 157]]},
-    {"id": "body", "weight": 8, "instruction": "Draw a narrow chest widening into a rounded, low rump.", "bounds": [111, 86, 131, 99], "anchors": [[151, 94],[224, 143],[234, 157],[209, 174],[175, 177],[161, 161],[141, 151],[134, 143],[125, 139],[119, 126]]},
-    {"id": "arm", "weight": 6, "instruction": "Draw the short near arm with a small paw.", "bounds": [115, 143, 39, 44], "anchors": [[141, 151],[146, 160]]},
-    {"id": "hind-leg", "weight": 7, "instruction": "Curve a big thigh into a long bent leg and a long foot.", "bounds": [147, 166, 70, 50], "anchors": [[175, 177],[209, 174]]},
-    {"id": "head-neck", "weight": 10, "instruction": "Draw a narrow muzzle, tall curved ears and an upright neck.", "bounds": [59, 28, 100, 106], "anchors": [[151, 94],[119, 126]]}
+    {"id": "far-arm", "label": "Far forelimb", "labelLt": "Tolimoji priekinė galūnė", "weight": 3, "instruction": "Draw a small bent arm reaching down.", "instructionLt": "Nupiešk mažą sulenktą žemyn nukreiptą priekinę galūnę.", "bounds": [102, 131, 40, 43], "anchors": [[125, 139],[134, 143]]},
+    {"id": "far-hind-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw the long far hind leg and its extended foot.", "instructionLt": "Nupiešk ilgą tolimąją užpakalinę koją ir ištiestą pėdą.", "bounds": [129, 152, 54, 53], "anchors": [[146, 160],[161, 161]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 9, "instruction": "Sweep a long sturdy tail backwards almost to the ground.", "instructionLt": "Nupiešk ilgą tvirtą uodegą, nusidriekiančią atgal beveik iki žemės.", "bounds": [216, 135, 90, 67], "anchors": [[224, 143],[234, 157]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 8, "instruction": "Draw a narrow chest widening into a rounded, low rump.", "instructionLt": "Nupiešk siaurą krūtinę, platėjančią į apvalų žemą pasturgalį.", "bounds": [111, 86, 131, 99], "anchors": [[151, 94],[224, 143],[234, 157],[209, 174],[175, 177],[161, 161],[141, 151],[134, 143],[125, 139],[119, 126]]},
+    {"id": "arm", "label": "Near forelimb", "labelLt": "Artimoji priekinė galūnė", "weight": 6, "instruction": "Draw the short near arm with a small paw.", "instructionLt": "Nupiešk trumpą artimąją priekinę galūnę su maža letenėle.", "bounds": [115, 143, 39, 44], "anchors": [[141, 151],[146, 160]]},
+    {"id": "hind-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Curve a big thigh into a long bent leg and a long foot.", "instructionLt": "Nuo stambios šlaunies nubrėžk ilgą sulenktą koją su ilga pėda.", "bounds": [147, 166, 70, 50], "anchors": [[175, 177],[209, 174]]},
+    {"id": "head-neck", "label": "Head and neck", "labelLt": "Galva ir kaklas", "weight": 10, "instruction": "Draw a narrow muzzle, tall curved ears and an upright neck.", "instructionLt": "Nupiešk siaurą snukį, aukštas lenktas ausis ir statų kaklą.", "bounds": [59, 28, 100, 106], "anchors": [[151, 94],[119, 126]]}
   ]
 }

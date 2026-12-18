@@ -1,15 +1,16 @@
 {
   "id": "crocodile",
   "name": "Crocodile",
+  "nameLt": "Krokodilas",
   "category": "animals",
   "acceptedAnswers": ["crocodile", "croc"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw a small bent front leg reaching forward.", "bounds": [106, 166, 43, 30], "anchors": [[127, 174],[141, 174]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Draw a small bent hind leg reaching sideways.", "bounds": [137, 166, 41, 33], "anchors": [[153, 174],[169, 174]]},
-    {"id": "tail", "weight": 5, "instruction": "Draw a long tapering tail that bends slightly upwards.", "bounds": [209, 101, 95, 74], "anchors": [[217, 140],[217, 165]]},
-    {"id": "body", "weight": 9, "instruction": "Draw a long low torso with a few broad ridges along the back.", "bounds": [86, 113, 139, 69], "anchors": [[115, 126],[217, 140],[217, 165],[201, 170],[182, 174],[169, 174],[153, 174],[141, 174],[127, 174],[118, 174],[102, 170],[94, 160]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the bent near front leg with a small foot.", "bounds": [68, 162, 58, 39], "anchors": [[102, 170],[118, 174]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Draw the bent near hind leg with its foot trailing behind.", "bounds": [174, 162, 50, 45], "anchors": [[182, 174],[201, 170]]},
-    {"id": "head-jaws", "weight": 10, "instruction": "Draw a long blunt snout, one raised eye and a zigzag mouth.", "bounds": [16, 103, 107, 65], "anchors": [[115, 126],[94, 160]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw a small bent front leg reaching forward.", "instructionLt": "Nupiešk į priekį ištiestą mažą sulenktą priekinę koją.", "bounds": [106, 166, 43, 30], "anchors": [[127, 174],[141, 174]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw a small bent hind leg reaching sideways.", "instructionLt": "Nupiešk į šoną ištiestą mažą sulenktą užpakalinę koją.", "bounds": [137, 166, 41, 33], "anchors": [[153, 174],[169, 174]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 5, "instruction": "Draw a long tapering tail that bends slightly upwards.", "instructionLt": "Nupiešk ilgą siaurėjančią uodegą, kurios galas šiek tiek kyla aukštyn.", "bounds": [209, 101, 95, 74], "anchors": [[217, 140],[217, 165]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 9, "instruction": "Draw a long low torso with a few broad ridges along the back.", "instructionLt": "Nupiešk ilgą žemą liemenį su keliomis plačiomis keteromis ant nugaros.", "bounds": [86, 113, 139, 69], "anchors": [[115, 126],[217, 140],[217, 165],[201, 170],[182, 174],[169, 174],[153, 174],[141, 174],[127, 174],[118, 174],[102, 170],[94, 160]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the bent near front leg with a small foot.", "instructionLt": "Nupiešk sulenktą artimąją priekinę koją su maža pėda.", "bounds": [68, 162, 58, 39], "anchors": [[102, 170],[118, 174]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Draw the bent near hind leg with its foot trailing behind.", "instructionLt": "Nupiešk sulenktą artimąją užpakalinę koją, kurios pėda nukreipta atgal.", "bounds": [174, 162, 50, 45], "anchors": [[182, 174],[201, 170]]},
+    {"id": "head-jaws", "label": "Head and jaws", "labelLt": "Galva ir žandikauliai", "weight": 10, "instruction": "Draw a long blunt snout, one raised eye and a zigzag mouth.", "instructionLt": "Nupiešk ilgą buką snukį, vieną iškilusią akį ir zigzago formos nasrus.", "bounds": [16, 103, 107, 65], "anchors": [[115, 126],[94, 160]]}
   ]
 }

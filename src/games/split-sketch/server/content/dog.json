@@ -1,15 +1,16 @@
 {
   "id": "dog",
   "name": "Dog",
+  "nameLt": "Šuo",
   "category": "animals",
   "acceptedAnswers": ["dog"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg and its flat paw.", "bounds": [129, 150, 35, 49], "anchors": [[141, 158],[156, 158]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Draw a bent far hind leg and a flat paw.", "bounds": [174, 150, 43, 49], "anchors": [[182, 158],[203, 158]]},
-    {"id": "tail", "weight": 9, "instruction": "Sweep a slim tail upwards with a rounded tip.", "bounds": [235, 74, 55, 60], "anchors": [[243, 113],[246, 126]]},
-    {"id": "body", "weight": 8, "instruction": "Draw a long, level back and a gently tucked belly.", "bounds": [95, 98, 160, 68], "anchors": [[134, 107],[243, 113],[246, 126],[232, 153],[214, 158],[203, 158],[182, 158],[156, 158],[141, 158],[131, 158],[109, 153],[103, 144]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the near front leg ending in a rounded paw.", "bounds": [94, 145, 45, 65], "anchors": [[109, 153],[131, 158]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Draw a bent hind leg with a rounded paw.", "bounds": [206, 145, 46, 65], "anchors": [[214, 158],[232, 153]]},
-    {"id": "head-neck", "weight": 10, "instruction": "Draw a blunt muzzle, forehead and a big floppy ear.", "bounds": [38, 63, 104, 89], "anchors": [[134, 107],[103, 144]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw the far front leg and its flat paw.", "instructionLt": "Nupiešk tolimąją priekinę koją su plokščia letena.", "bounds": [129, 150, 35, 49], "anchors": [[141, 158],[156, 158]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw a bent far hind leg and a flat paw.", "instructionLt": "Nupiešk sulenktą tolimąją užpakalinę koją su plokščia letena.", "bounds": [174, 150, 43, 49], "anchors": [[182, 158],[203, 158]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 9, "instruction": "Sweep a slim tail upwards with a rounded tip.", "instructionLt": "Nupiešk į viršų išlenktą ploną uodegą apvaliu galiuku.", "bounds": [235, 74, 55, 60], "anchors": [[243, 113],[246, 126]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 8, "instruction": "Draw a long, level back and a gently tucked belly.", "instructionLt": "Nupiešk ilgą lygią nugarą ir šiek tiek įtrauktą pilvą.", "bounds": [95, 98, 160, 68], "anchors": [[134, 107],[243, 113],[246, 126],[232, 153],[214, 158],[203, 158],[182, 158],[156, 158],[141, 158],[131, 158],[109, 153],[103, 144]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the near front leg ending in a rounded paw.", "instructionLt": "Nupiešk artimąją priekinę koją su apvalia letena.", "bounds": [94, 145, 45, 65], "anchors": [[109, 153],[131, 158]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Draw a bent hind leg with a rounded paw.", "instructionLt": "Nupiešk sulenktą užpakalinę koją su apvalia letena.", "bounds": [206, 145, 46, 65], "anchors": [[214, 158],[232, 153]]},
+    {"id": "head-neck", "label": "Head and neck", "labelLt": "Galva ir kaklas", "weight": 10, "instruction": "Draw a blunt muzzle, forehead and a big floppy ear.", "instructionLt": "Nupiešk buką snukį, kaktą ir didelę nulėpusią ausį.", "bounds": [38, 63, 104, 89], "anchors": [[134, 107],[103, 144]]}
   ]
 }

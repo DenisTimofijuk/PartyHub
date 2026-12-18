@@ -17,8 +17,9 @@ export interface SketchAssignment {
   roundId: string;
   remainingMs: number;
   target: string;
+  targetLt: string;
   component: string;
-  instruction: string;
+  componentLt: string;
   bounds: Bounds;
   anchors: Point[];
   submitted: boolean;
@@ -29,7 +30,7 @@ export type CompositeLayer = { paths: string[] } | { strokes: Strokes };
 export type SketchOutcome = 'correct' | 'guessing-timeout';
 export type GameProgress = { gameId: string; number: number; totalRounds: number; score: number };
 type RoundProgress = GameProgress & { roundId: string; guesser: string };
-type Result = GameProgress & { outcome: SketchOutcome; answer: string };
+type Result = GameProgress & { outcome: SketchOutcome; answer: string; answerLt: string };
 
 export const sketchOutcomeText: Record<SketchOutcome, string> = {
   correct: 'Correct! +1 point',

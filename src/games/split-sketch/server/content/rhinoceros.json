@@ -1,15 +1,16 @@
 {
   "id": "rhinoceros",
   "name": "Rhinoceros",
+  "nameLt": "Raganosis",
   "category": "animals",
   "acceptedAnswers": ["rhinoceros", "rhino"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg as a short column with a flat foot.", "bounds": [130, 152, 36, 47], "anchors": [[141, 160],[158, 160]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Draw the far hind leg with a broad foot.", "bounds": [177, 152, 40, 48], "anchors": [[185, 160],[207, 160]]},
-    {"id": "tail", "weight": 5, "instruction": "Draw a thin dangling tail ending in a pointed tip.", "bounds": [240, 104, 40, 61], "anchors": [[248, 112],[252, 123]]},
-    {"id": "body", "weight": 9, "instruction": "Draw a heavy rounded back and a large low belly.", "bounds": [95, 74, 166, 94], "anchors": [[131, 91],[248, 112],[252, 123],[237, 154],[216, 160],[207, 160],[185, 160],[158, 160],[141, 160],[132, 160],[106, 155],[104, 146]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the thick near front leg and a broad flat foot.", "bounds": [95, 147, 45, 63], "anchors": [[106, 155],[132, 160]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Draw the thick near hind leg and a broad flat foot.", "bounds": [208, 146, 44, 64], "anchors": [[216, 160],[237, 154]]},
-    {"id": "head-horn", "weight": 10, "instruction": "Draw a low heavy muzzle, one long horn and a smaller horn behind it.", "bounds": [32, 60, 107, 94], "anchors": [[131, 91],[104, 146]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw the far front leg as a short column with a flat foot.", "instructionLt": "Nupiešk tolimąją priekinę koją kaip trumpą stulpelį plokščia apačia.", "bounds": [130, 152, 36, 47], "anchors": [[141, 160],[158, 160]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw the far hind leg with a broad foot.", "instructionLt": "Nupiešk tolimąją užpakalinę koją su plačia pėda.", "bounds": [177, 152, 40, 48], "anchors": [[185, 160],[207, 160]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 5, "instruction": "Draw a thin dangling tail ending in a pointed tip.", "instructionLt": "Nupiešk ploną kabančią uodegą, kurios galiukas smailus.", "bounds": [240, 104, 40, 61], "anchors": [[248, 112],[252, 123]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 9, "instruction": "Draw a heavy rounded back and a large low belly.", "instructionLt": "Nupiešk stambią apvalią nugarą ir didelį žemą pilvą.", "bounds": [95, 74, 166, 94], "anchors": [[131, 91],[248, 112],[252, 123],[237, 154],[216, 160],[207, 160],[185, 160],[158, 160],[141, 160],[132, 160],[106, 155],[104, 146]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the thick near front leg and a broad flat foot.", "instructionLt": "Nupiešk storą artimąją priekinę koją su plačia plokščia pėda.", "bounds": [95, 147, 45, 63], "anchors": [[106, 155],[132, 160]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Draw the thick near hind leg and a broad flat foot.", "instructionLt": "Nupiešk storą artimąją užpakalinę koją su plačia plokščia pėda.", "bounds": [208, 146, 44, 64], "anchors": [[216, 160],[237, 154]]},
+    {"id": "head-horn", "label": "Head and horns", "labelLt": "Galva ir ragai", "weight": 10, "instruction": "Draw a low heavy muzzle, one long horn and a smaller horn behind it.", "instructionLt": "Nupiešk žemą stambų snukį, vieną ilgą ragą ir už jo esantį mažesnį ragą.", "bounds": [32, 60, 107, 94], "anchors": [[131, 91],[104, 146]]}
   ]
 }

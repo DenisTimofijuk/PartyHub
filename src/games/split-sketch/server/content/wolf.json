@@ -1,15 +1,17 @@
 {
   "id": "wolf",
   "name": "Wolf",
+  "nameLt": "Vilkas",
   "category": "animals",
   "acceptedAnswers": ["wolf", "gray wolf", "grey wolf"],
+  "acceptedAnswersLt": ["pilkasis vilkas"],
   "parts": [
-    {"id": "far-front-leg", "weight": 3, "instruction": "Draw the far front leg and its flat paw.", "bounds": [129, 147, 32, 52], "anchors": [[140, 155],[153, 155]]},
-    {"id": "far-back-leg", "weight": 4, "instruction": "Draw a bent far hind leg and a flat paw.", "bounds": [169, 147, 45, 51], "anchors": [[177, 155],[198, 155]]},
-    {"id": "tail", "weight": 9, "instruction": "Draw a full tail that slopes down and tapers to a point.", "bounds": [233, 107, 59, 65], "anchors": [[241, 115],[247, 127]]},
-    {"id": "body", "weight": 8, "instruction": "Draw a gently sloped back and a tucked-up belly.", "bounds": [99, 93, 156, 70], "anchors": [[138, 103],[241, 115],[247, 127],[229, 150],[209, 155],[198, 155],[177, 155],[153, 155],[140, 155],[130, 155],[109, 151],[110, 143]]},
-    {"id": "front-leg", "weight": 6, "instruction": "Draw the near front leg ending in a rounded paw.", "bounds": [94, 143, 44, 67], "anchors": [[109, 151],[130, 155]]},
-    {"id": "back-leg", "weight": 7, "instruction": "Draw a bent hind leg with a rounded paw.", "bounds": [201, 142, 50, 68], "anchors": [[209, 155],[229, 150]]},
-    {"id": "head-neck", "weight": 10, "instruction": "Draw a level pointed muzzle, upright ears and a slightly shaggy throat.", "bounds": [38, 55, 108, 96], "anchors": [[138, 103],[110, 143]]}
+    {"id": "far-front-leg", "label": "Far front leg", "labelLt": "Tolimoji priekinė koja", "weight": 3, "instruction": "Draw the far front leg and its flat paw.", "instructionLt": "Nupiešk tolimąją priekinę koją su plokščia letena.", "bounds": [129, 147, 32, 52], "anchors": [[140, 155],[153, 155]]},
+    {"id": "far-back-leg", "label": "Far hind leg", "labelLt": "Tolimoji užpakalinė koja", "weight": 4, "instruction": "Draw a bent far hind leg and a flat paw.", "instructionLt": "Nupiešk sulenktą tolimąją užpakalinę koją su plokščia letena.", "bounds": [169, 147, 45, 51], "anchors": [[177, 155],[198, 155]]},
+    {"id": "tail", "label": "Tail", "labelLt": "Uodega", "weight": 9, "instruction": "Draw a full tail that slopes down and tapers to a point.", "instructionLt": "Nupiešk purią žemyn nusvirusią uodegą smailėjančiu galiuku.", "bounds": [233, 107, 59, 65], "anchors": [[241, 115],[247, 127]]},
+    {"id": "body", "label": "Body", "labelLt": "Liemuo", "weight": 8, "instruction": "Draw a gently sloped back and a tucked-up belly.", "instructionLt": "Nupiešk šiek tiek nuožulnią nugarą ir įtrauktą pilvą.", "bounds": [99, 93, 156, 70], "anchors": [[138, 103],[241, 115],[247, 127],[229, 150],[209, 155],[198, 155],[177, 155],[153, 155],[140, 155],[130, 155],[109, 151],[110, 143]]},
+    {"id": "front-leg", "label": "Near front leg", "labelLt": "Artimoji priekinė koja", "weight": 6, "instruction": "Draw the near front leg ending in a rounded paw.", "instructionLt": "Nupiešk artimąją priekinę koją su apvalia letena.", "bounds": [94, 143, 44, 67], "anchors": [[109, 151],[130, 155]]},
+    {"id": "back-leg", "label": "Near hind leg", "labelLt": "Artimoji užpakalinė koja", "weight": 7, "instruction": "Draw a bent hind leg with a rounded paw.", "instructionLt": "Nupiešk sulenktą užpakalinę koją su apvalia letena.", "bounds": [201, 142, 50, 68], "anchors": [[209, 155],[229, 150]]},
+    {"id": "head-neck", "label": "Head and neck", "labelLt": "Galva ir kaklas", "weight": 10, "instruction": "Draw a level pointed muzzle, upright ears and a slightly shaggy throat.", "instructionLt": "Nupiešk tiesų smailą snukį, stačias ausis ir kiek gauruotą pagurklį.", "bounds": [38, 55, 108, 96], "anchors": [[138, 103],[110, 143]]}
   ]
 }
