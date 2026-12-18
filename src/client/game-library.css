@@ -202,24 +202,7 @@
     grid-template-rows: auto; row-gap: 1rem; padding-bottom: 2rem;
     background: radial-gradient(ellipse at 43% 18%, #52266f, #29143e 58%, #1c102c);
   }
-  .game-library::before {
-  content: ''; pointer-events: none; position: absolute; z-index: -1;
-  top: 0; left: -3rem; width: clamp(5rem, 11vw, 13rem); height: 48%;
-  opacity: .46; transform: skewY(9deg);
-  background: linear-gradient(90deg, transparent 47%, #261241 47% 54%, transparent 54%),
-    repeating-linear-gradient(0deg, #261241 0 5px, transparent 6px 6rem),
-    linear-gradient(#584cab, #d0809c);
-  border: .65rem solid #231236; box-shadow: .2rem .15rem 2rem #a86ec3a6;
-}
-.game-library::after {
-  content: ''; pointer-events: none; position: absolute; z-index: -1;
-  bottom: -1.7rem; left: 18%; width: 65%; height: 3.9rem;
-  transform: skewX(-24deg); border: .42rem double #ae784885; border-radius: .6rem;
-  background: repeating-linear-gradient(7deg, #a85a4c55 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-8deg, #352451 0 3px, #752e47 3px 6px);
-  opacity: .72;
-}
-.library-sign { padding: .4rem 0 .15rem; }
+  .library-sign { padding: .4rem 0 .15rem; }
   .library-preview { min-height: 0; width: 100%; max-width: 43rem; margin: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
   .library-hero-box { width: 100%; max-width: 14rem; justify-self: center; }
   .library-title { font-size: clamp(1.6rem, 5vw, 3rem); overflow-wrap: normal; }
