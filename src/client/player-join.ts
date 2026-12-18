@@ -19,7 +19,7 @@ export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<t
   const button = form.querySelector('button')!;
   const waiting = document.querySelector<HTMLElement>('#waiting')!;
   const status = document.querySelector('#player-status')!;
-  const setEntryTheme = mountRoomEntry(document.querySelector<HTMLElement>('#app')!, 'Loading join form…');
+  const setEntryTheme = mountRoomEntry(document.querySelector<HTMLElement>('#app')!, game, 'Loading join form…');
   let token = readPlayerToken(game, id);
   let joined = false;
 

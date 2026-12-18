@@ -56,6 +56,22 @@ body.room-entry {
   text-underline-offset: .25em;
 }
 .room-entry .player-page > :is(nav:not(.room-nav), .back) { margin-bottom: clamp(.85rem, 2vw, 1.65rem); }
+.room-entry .entry-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(.7rem, 1.5vw, 1.2rem);
+  margin-bottom: .65rem;
+}
+.room-entry .entry-heading > div { min-width: 0; }
+.room-entry .entry-cover {
+  flex: none;
+  width: clamp(2.85rem, 4vw, 4.25rem);
+  height: auto;
+  border-radius: .32rem;
+  outline: 1px solid #fcde9b88;
+  outline-offset: -1px;
+  box-shadow: .14rem .32rem .75rem #100719ac;
+}
 .room-entry .eyebrow {
   color: var(--library-gold);
   font-size: clamp(.81rem, 1.35vw, .98rem);
@@ -63,7 +79,7 @@ body.room-entry {
   letter-spacing: .13em;
 }
 .room-entry h1 {
-  margin: .25rem 0 .65rem;
+  margin: .25rem 0 0;
   font-size: clamp(2.35rem, 5.4vw, 4.65rem);
   font-weight: 1000;
   line-height: 1;
@@ -73,8 +89,8 @@ body.room-entry {
 .room-entry .player-page h1 {
   max-width: 13ch;
   font-size: clamp(2.2rem, 5vw, 3.65rem);
-  margin-bottom: clamp(1.35rem, 2.7vw, 2rem);
 }
+.room-entry .player-page .entry-heading { margin-bottom: clamp(1.35rem, 2.7vw, 2rem); }
 .room-entry .lead {
   color: var(--entry-muted);
   font-size: clamp(1rem, 2vw, 1.23rem);

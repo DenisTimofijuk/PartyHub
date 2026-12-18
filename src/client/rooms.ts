@@ -50,7 +50,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
       <ul class="roster" id="room-list"><li>Loading rooms…</li></ul>
     </section>`;
   actions?.mount(app);
-  mountRoomEntry(app, 'Loading rooms…');
+  mountRoomEntry(app, game, 'Loading rooms…');
   const create = document.querySelector<HTMLButtonElement>('#create-room')!;
   const message = document.querySelector('#directory-message')!;
   const list = document.querySelector('#room-list')!;
