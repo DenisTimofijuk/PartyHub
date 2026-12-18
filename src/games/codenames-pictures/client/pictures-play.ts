@@ -22,9 +22,9 @@ export function playPanel(phone = false) {
   return `<section class="${phone ? '' : 'panel picture-wood-panel '}picture-play" aria-label="Turn" hidden>
     ${phone ? '' : '<p class="eyebrow" data-picture-turn role="status"></p>'}
     <div class="picture-result" role="status" hidden><h2></h2><p></p></div>
-    <p class="picture-agents">
+    ${phone ? '' : `<p class="picture-agents">
       <strong data-agents-red></strong><strong data-agents-blue></strong>
-    </p>
+    </p>`}
     <p class="picture-clue" hidden></p>
     <p class="picture-guesses muted" hidden></p>
     <p class="muted picture-consensus" hidden></p>
@@ -44,8 +44,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   const panel = app.querySelector<HTMLElement>('.picture-play')!;
   const turn = panel.querySelector<HTMLElement>('[data-picture-turn]');
   const actionStatus = app.querySelector<HTMLElement>('.picture-action-status');
-  const red = panel.querySelector<HTMLElement>('[data-agents-red]')!;
-  const blue = panel.querySelector<HTMLElement>('[data-agents-blue]')!;
+  const red = panel.querySelector<HTMLElement>('[data-agents-red]');
+  const blue = panel.querySelector<HTMLElement>('[data-agents-blue]');
   const guesses = panel.querySelector<HTMLElement>('.picture-guesses')!;
   const endTurn = panel.querySelector<HTMLButtonElement>('.picture-end-turn');
   const clue = panel.querySelector<HTMLElement>('.picture-clue')!;
@@ -166,8 +166,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) if (element) element.textContent = '';
       return;
     }
-    red.textContent = `Red agents: ${state.remainingAgents.red}`;
-    blue.textContent = `Blue agents: ${state.remainingAgents.blue}`;
+    if (red) red.textContent = `Red agents: ${state.remainingAgents.red}`;
+    if (blue) blue.textContent = `Blue agents: ${state.remainingAgents.blue}`;
     guesses.hidden = state.stage !== 'guess';
     guesses.textContent = `Guesses left: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];

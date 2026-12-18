@@ -135,7 +135,7 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
 [data-pictures-play] .picture-countdown { color: var(--library-gold); }
 [data-pictures-play] .picture-clue { color: var(--library-ink); line-height: 1.04; overflow-wrap: anywhere; }
 
-/* Shared display: status first, board second, live roster still available below. */
+/* Shared display: the turn strip sits above the board and live roster. */
 .pictures-display[data-pictures-play] { width: min(112rem, calc(100% - 2rem)); }
 .pictures-display[data-pictures-play] .picture-display-heading {
   display: grid;
@@ -182,7 +182,18 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
 }
 .pictures-display[data-pictures-play] .picture-play-feedback { grid-column: 1 / -1; }
 @media (min-width: 60rem) {
-  .pictures-display[data-pictures-play] .pictures-board { height: max(16rem, calc(100dvh - 15.75rem)); }
+  .pictures-display[data-pictures-play] .pictures-layout {
+    --pictures-board-height: max(16rem, calc(100dvh - 15.75rem));
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 24vw, 25rem);
+    grid-template-areas: 'turn turn' 'board roster';
+  }
+  .pictures-display[data-pictures-play] .pictures-board { height: var(--pictures-board-height); }
+  .pictures-display[data-pictures-play] .picture-display-roster {
+    align-self: start;
+    max-height: var(--pictures-board-height);
+    overflow: auto;
+  }
+  .pictures-display[data-pictures-play] .picture-team .roster li { padding-block: .4rem; }
 }
 @media (max-width: 55rem) {
   .pictures-display[data-pictures-play] .picture-play { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -264,8 +275,6 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
 .player-page[data-pictures-play] .picture-play { display: contents; }
 .player-page[data-pictures-play] #pictures-player { font-size: 1.04rem; margin: 0; }
 .player-page[data-pictures-play] #picture-assignment { align-self: flex-start; background: #311a44; border-radius: .35rem; padding: .2em .48em; }
-.player-page[data-pictures-play] .picture-agents { font-size: .79rem; }
-[data-pictures-play="operative"] .picture-agents { order: 2; }
 .player-page[data-pictures-play] .picture-guesses { font-size: .91rem; }
 .player-page[data-pictures-play] .pictures-board { margin: .28rem 0 0; order: 1; }
 .player-page[data-pictures-play] .pictures-board li { aspect-ratio: 1; min-height: 0; font-size: .96rem; }
@@ -274,31 +283,22 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
 .player-page[data-pictures-play] .picture-countdown { min-height: 1.25em; font-size: .96rem; line-height: 1.25; }
 .player-page[data-pictures-play] .picture-end-turn { align-self: stretch; margin: 0; }
 .player-page[data-pictures-play] .picture-end-turn[aria-pressed="true"] { border-color: var(--library-gold); color: var(--library-gold); }
-/* Let the agent counters use the space alongside the two identity lines. */
-.player-page[data-pictures-play="spymaster"] #waiting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: .5rem;
-}
-[data-pictures-play="spymaster"] #waiting > *, [data-pictures-play="spymaster"] .picture-play > * {
-  grid-column: 1 / -1;
-}
-[data-pictures-play="spymaster"] #pictures-player { grid-area: 1 / 1; }
-[data-pictures-play="spymaster"] #picture-assignment { grid-area: 2 / 1; justify-self: start; }
-[data-pictures-play="spymaster"] .picture-agents {
-  grid-area: 1 / 2 / 3;
-  align-self: center;
-  justify-content: flex-end;
-  gap: .25rem .4rem;
-}
-@media (max-width: 26.5rem) {
-  [data-pictures-play="spymaster"] .picture-agents { flex-direction: column; align-items: flex-end; }
-}
 [data-pictures-play="spymaster"] .picture-clue-form {
   margin: .5rem 0 .25rem;
   grid-template-columns: minmax(0, 1fr) 3.35rem;
 }
-[data-pictures-play="spymaster"] .picture-clue-form input { background: #21112f; border-color: var(--pictures-line); }
+[data-pictures-play="spymaster"] .picture-clue-form label {
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 600;
+}
+[data-pictures-play="spymaster"] .picture-clue-form input {
+  background: #21112f;
+  border-color: var(--pictures-line);
+  color: var(--library-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
 [data-pictures-play="spymaster"] .picture-clue-form button {
   color: var(--library-deep);
   background: var(--library-button);
