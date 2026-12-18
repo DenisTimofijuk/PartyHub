@@ -141,7 +141,15 @@
 .library-collection-head h2 {
   display: flex; align-items: flex-start; gap: .35em; margin: 0;
   font: 400 clamp(1.7rem, 2.45vw, 3rem)/.87 var(--library-sign-font, var(--library-display));
-  transform: rotate(-9deg); color: #f5dedb; text-shadow: 0 2px #332047;
+  transform: rotate(-9deg); color: #f5dedb;
+  opacity: .75;
+  filter: blur(.25px);
+  /* Let the wall show through the chalk dust without clipping the handwriting. */
+  mask-image: url('./chalk-grain.svg');
+  mask-clip: no-clip;
+}
+@media (forced-colors: active) {
+  .library-collection-head h2 { opacity: 1; filter: none; mask-image: none; }
 }
 .library-collection-head svg { color: #ffb960; width: 1.05em; margin-top: .11em; }
 .library-collection-head h2 > span > span { display: block; margin-inline-start: .2em; }
