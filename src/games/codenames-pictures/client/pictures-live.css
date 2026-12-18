@@ -288,15 +288,17 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
   grid-template-columns: minmax(0, 1fr) 3.35rem;
 }
 [data-pictures-play="spymaster"] .picture-clue-form label {
-  color: var(--muted);
-  font-size: .86rem;
-  font-weight: 600;
+  color: #c4b1cc;
+  font-size: .84rem;
+  font-style: italic;
+  font-weight: 550;
 }
 [data-pictures-play="spymaster"] .picture-clue-form input {
   background: #21112f;
   border-color: var(--pictures-line);
   color: var(--library-ink);
   font-size: 1rem;
+  font-style: normal;
   font-weight: 700;
 }
 [data-pictures-play="spymaster"] .picture-clue-form button {
@@ -308,7 +310,12 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
 }
 [data-pictures-play="spymaster"] .picture-clue-form button:not(:disabled):hover { background: var(--library-button-hover); }
 [data-pictures-play="spymaster"] .picture-key { margin: .5rem 0 0; border-top: 1px solid #89658980; padding-top: .5rem; }
-[data-pictures-play="spymaster"] #picture-key-start { color: var(--library-gold); }
+.pictures-page #picture-key-title {
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 750;
+  margin: 0;
+}
 
 /* Only phones currently eligible to act get the gold turn border. */
 .picture-action-status {

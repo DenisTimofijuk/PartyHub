@@ -1,5 +1,4 @@
 import type { PictureCell, PictureKey } from '../shared/codenames-pictures.js';
-import { teamName } from './pictures-setup.js';
 
 export const cellLabels: Record<PictureCell, { symbol: string; name: string }> = {
   red: { symbol: 'R', name: 'Red' },
@@ -9,8 +8,8 @@ export const cellLabels: Record<PictureCell, { symbol: string; name: string }> =
 };
 
 export const keyPanel = `
-  <section class="picture-key" id="picture-key" aria-label="Private spymaster key" hidden>
-    <p id="picture-key-start" class="eyebrow"></p>
+  <section class="picture-key" id="picture-key" aria-labelledby="picture-key-title" hidden>
+    <h2 id="picture-key-title">Private spymaster key</h2>
     <p class="picture-key-legend muted">
       ${Object.values(cellLabels).map(({ symbol, name }) => `<span><strong>${symbol}</strong> ${name}</span>`).join('')}
     </p>
@@ -18,9 +17,7 @@ export const keyPanel = `
 
 export function mountPictureKey(app: HTMLElement) {
   const panel = app.querySelector<HTMLElement>('#picture-key')!;
-  const starter = panel.querySelector('#picture-key-start')!;
   return (key?: PictureKey) => {
     panel.hidden = !key;
-    starter.textContent = key ? `Private spymaster key · ${teamName[key.startingTeam]} starts` : '';
   };
 }
