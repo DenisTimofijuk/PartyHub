@@ -35,10 +35,7 @@ export function mountGameLibrary(app: HTMLElement) {
       <h1 class="library-brand"><i aria-hidden="true"></i>Party<span>Hub</span><i aria-hidden="true"></i></h1>
       <p>Multiplayer party games</p>
     </header>
-    <div class="library-lights" aria-hidden="true">
-      <svg viewBox="0 0 600 85" preserveAspectRatio="none"><path d="M-5 0 Q150 110 295 9 Q450 99 605 0" fill="none" stroke="#291729" stroke-width="4"/></svg>
-      <i></i><i></i><i></i><i></i><i></i>
-    </div>
+    <div class="library-lights" aria-hidden="true"></div>
     <section class="library-preview" aria-label="Selected game">
       <div class="library-hero-box"><img class="library-hero" width="1024" height="1536" alt=""></div>
       <div class="library-game-info">

@@ -17,6 +17,7 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
     ['/game-library/nunito.woff', 'font/woff'],
     ...['room', 'table', 'leaves', 'vine'].map(id => [`/game-library/${id}.webp`, 'image/webp']),
     ['/game-library/shelf.svg', 'image/svg+xml'],
+    ['/game-library/string-lights.svg', 'image/svg+xml'],
   ]) {
     const response = await fetch(url + path, { method: 'HEAD' });
     assert.equal(response.status, 200, path);
