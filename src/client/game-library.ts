@@ -59,10 +59,7 @@ export function mountGameLibrary(app: HTMLElement) {
           ${roomGames.map(id => `<button class="library-box" type="button" aria-label="${ROOM_GAMES[id].name}"
             aria-pressed="false" tabindex="-1">
             <img src="${cover(id)}" alt="" width="1024" height="1536">
-            <svg class="library-box-spark" viewBox="0 0 100 150" aria-hidden="true">
-              <rect x="0" y="0" width="100" height="150" rx="3" pathLength="100"/>
-              <rect x="0" y="0" width="100" height="150" rx="3" pathLength="100"/>
-            </svg>
+            <span class="library-box-spark" aria-hidden="true"></span>
           </button>`).join('')}
         </div>
       </div>
