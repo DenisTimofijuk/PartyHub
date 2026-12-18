@@ -5,6 +5,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: Kalam;
+  src: url('/game-library/kalam.woff') format('woff');
+  font-weight: 400;
+  font-display: swap;
+}
+
 .library-room {
   --library-ink: #fff7ea;
   --library-gold: #ffce27;
@@ -40,6 +47,7 @@
     #210f36;
 }
 .game-library.library-system-font { --library-display: ui-rounded, system-ui, sans-serif; }
+.game-library.library-chalk-font { --library-sign-font: Kalam, var(--library-display); }
 .library-awaiting-font > :not(.library-loading) { visibility: hidden; }
 .library-loading {
   position: absolute; inset: 0; display: grid; place-items: center;
@@ -128,14 +136,19 @@
 .library-collection { grid-area: collection; min-width: 0; position: relative; }
 .library-collection-head {
   min-height: clamp(4.2rem, 6vw, 7rem);
-  display: flex; justify-content: end; align-items: start; padding: 0 .7rem;
+  display: flex; justify-content: end; align-items: start; padding: .5rem .85rem 0;
 }
 .library-collection-head h2 {
-  display: flex; align-items: center; gap: .35em; margin: 0;
-  font: 850 clamp(1.7rem, 3vw, 3.55rem)/1 var(--library-display);
-  transform: rotate(-4deg); color: #f9dccb; text-shadow: 0 2px #332047;
+  display: flex; align-items: flex-start; gap: .35em; margin: 0;
+  font: 400 clamp(1.7rem, 2.45vw, 3rem)/.87 var(--library-sign-font, var(--library-display));
+  transform: rotate(-9deg); color: #f5dedb; text-shadow: 0 2px #332047;
 }
-.library-collection-head svg { color: #ffb960; width: .94em; }
+.library-collection-head svg { color: #ffb960; width: 1.05em; margin-top: .11em; }
+.library-collection-head h2 > span > span { display: block; margin-inline-start: .2em; }
+.library-collection-head h2 > span::after {
+  content: ''; display: block; width: 58%; height: .07em;
+  margin: .06em auto 0; border-radius: 50%; background: currentColor;
+}
 .library-cabinet {
   position: relative;
   border: solid transparent;
@@ -281,6 +294,8 @@
   .library-browse { font-size: clamp(1rem, 3.7vw, 1.4rem); min-height: 2.75rem; }
   .library-collection { width: 100%; max-width: 43rem; margin: auto; }
   .library-collection-head { min-height: 3.2rem; justify-content: center; }
+  .library-collection-head h2 { transform: rotate(-5deg); line-height: 1; align-items: center; }
+  .library-collection-head h2 > span > span { display: inline; margin-inline-start: 0; }
   .library-shelves { --box-width: clamp(4.25rem, 21vw, 9rem); height: auto; overflow: visible; }
   .library-lights, .library-vine, .library-table, .library-leaves { display: none; }
 }

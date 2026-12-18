@@ -15,6 +15,7 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
   for (const [path, type] of [
     ...['micro-racing', 'codenames-pictures', 'split-sketch'].map(id => [`/game-covers/${id}.webp`, 'image/webp']),
     ['/game-library/nunito.woff', 'font/woff'],
+    ['/game-library/kalam.woff', 'font/woff'],
     ...['room', 'table', 'leaves', 'vine'].map(id => [`/game-library/${id}.webp`, 'image/webp']),
     ['/game-library/shelf.svg', 'image/svg+xml'],
     ['/game-library/string-lights.svg', 'image/svg+xml'],

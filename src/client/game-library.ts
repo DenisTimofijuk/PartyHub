@@ -50,7 +50,7 @@ export function mountGameLibrary(app: HTMLElement) {
       </div>
     </section>
     <section class="library-collection" aria-labelledby="library-label">
-      <header class="library-collection-head"><h2 id="library-label">${icon('crown')} Game Library</h2></header>
+      <header class="library-collection-head"><h2 id="library-label">${icon('crown')}<span>Game <span>Library</span></span></h2></header>
       <div class="library-cabinet">
         <div class="library-vine" aria-hidden="true"></div>
         <div class="library-shelves" role="group" aria-label="Choose a game" aria-description="Use the arrow keys to select a game.">
@@ -118,14 +118,21 @@ export function mountGameLibrary(app: HTMLElement) {
 
   // Let the art load in parallel, but reveal the headings only in their final font.
   let timer: number | undefined;
-  const deadline = new Promise<boolean>(resolve => {
-    timer = window.setTimeout(() => resolve(false), 1500);
+  const deadline = new Promise<void>(resolve => {
+    timer = window.setTimeout(resolve, 1500);
   });
-  const font = document.fonts.load('900 1rem Nunito').then(faces => faces.length > 0, () => false);
-  void Promise.race([font, deadline]).then(ready => {
+  const loadFont = (font: string) => document.fonts.load(font).then(faces => faces.length > 0, () => false);
+  let displayReady = false;
+  let signReady = false;
+  const fonts = Promise.all([
+    loadFont('900 1rem Nunito').then(loaded => { displayReady = loaded; }),
+    loadFont('400 1rem Kalam').then(loaded => { signReady = loaded; }),
+  ]);
+  void Promise.race([fonts, deadline]).then(() => {
     window.clearTimeout(timer);
-    // Keep a stable fallback if the font arrives after the page is already visible.
-    app.classList.toggle('library-system-font', !ready);
+    // Keep a stable fallback if either font arrives after the page is already visible.
+    app.classList.toggle('library-system-font', !displayReady);
+    app.classList.toggle('library-chalk-font', signReady);
     app.querySelector('.library-loading')?.remove();
     app.classList.remove('library-awaiting-font');
   });
