@@ -57,7 +57,13 @@ export function mountGameLibrary(app: HTMLElement) {
         <div class="library-vine" aria-hidden="true"></div>
         <div class="library-shelves" role="group" aria-label="Choose a game" aria-description="Use the arrow keys to select a game.">
           ${roomGames.map(id => `<button class="library-box" type="button" aria-label="${ROOM_GAMES[id].name}"
-            aria-pressed="false" tabindex="-1"><img src="${cover(id)}" alt="" width="1024" height="1536"></button>`).join('')}
+            aria-pressed="false" tabindex="-1">
+            <img src="${cover(id)}" alt="" width="1024" height="1536">
+            <svg class="library-box-spark" viewBox="0 0 100 150" aria-hidden="true">
+              <rect x="0" y="0" width="100" height="150" rx="3" pathLength="100"/>
+              <rect x="0" y="0" width="100" height="150" rx="3" pathLength="100"/>
+            </svg>
+          </button>`).join('')}
         </div>
       </div>
     </section>
