@@ -172,7 +172,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     guesses.hidden = state.stage !== 'guess';
     guesses.textContent = `Guesses left: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];
-    turn.hidden = Boolean(state.result);
+    turn.hidden = Boolean(state.result) || (phone && state.stage === 'guess');
     turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
     result.hidden = !state.result;
     winner.textContent = state.result ? `${teamName[state.result.winner]} wins!` : '';
@@ -185,7 +185,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     consensus.textContent = state.votes.length
       ? `${agreeing}/${state.votes.length} agree · ${state.votes.filter(vote => vote.choice !== null).length} selected${ending.length ? ` · End turn: ${ending.join(', ')}` : ''}`
       : `Waiting for a connected ${team} operative.`;
-    countdown.hidden = !state.countdown && !(phone && state.stage === 'guess');
+    // Keep an empty status line on the TV so consensus never moves the board.
+    countdown.hidden = !state.countdown && (phone ? state.stage !== 'guess' : !active);
     countdown.textContent = state.countdown
       ? `${choice === 'end-turn' ? 'Ending turn' : `Card ${String(choice).padStart(2, '0')}`} in ${state.countdown.seconds}…` : '';
     if (form) {

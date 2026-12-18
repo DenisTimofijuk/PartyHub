@@ -18,6 +18,9 @@
   --library-deep: #200d37;
   --library-display: Nunito, ui-rounded, system-ui, sans-serif;
   --library-wood: linear-gradient(90deg, #3e1b18, #8b472c 21%, #d38552 55%, #804023 78%, #401a17);
+  --library-room-background:
+    radial-gradient(ellipse at 60% 0, #9d58464d, transparent 26rem),
+    radial-gradient(ellipse at 53% 14%, #54265d, #200d37 66%, #1a0d2b);
   --library-button: linear-gradient(#ffe676, #ffcf23 56%, #f5a909);
   --library-button-hover: #ffe66c;
   --library-button-border: #ffe99b;

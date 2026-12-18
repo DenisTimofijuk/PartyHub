@@ -5,9 +5,7 @@ body.room-entry {
   --entry-line: #896589;
   color: var(--library-ink);
   font-family: var(--library-display);
-  background:
-    radial-gradient(ellipse at 60% 0, #9d58464d, transparent 26rem),
-    radial-gradient(ellipse at 53% 14%, #54265d, #200d37 66%, #1a0d2b);
+  background: var(--library-room-background);
   min-height: 100svh;
   transition: none;
 }
