@@ -195,6 +195,10 @@ test('2v2 runs independently, restores both roles, and keeps draws and answers p
   assert.notEqual(blueNext.target, blue.target);
   const final = await current(view => view.phase === 'finished');
   assert.deepEqual(final.scores, { red: 1, blue: 0 });
+  assert.deepEqual(final.members, {
+    red: players.slice(0, 2).map(player => player.name),
+    blue: players.slice(2, 4).map(player => player.name),
+  });
   assert.deepEqual(spectator, []);
   assert.equal(JSON.stringify(history).includes('private wrong guess'), false);
   ok(await ack(host, 'sketch:lobby', final.gameId));

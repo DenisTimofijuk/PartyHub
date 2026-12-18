@@ -1,5 +1,6 @@
 import { SKETCH_TEAMS, sketchOutcomeText, type BattleScore, type BattleState, type BattleTeamView, type SketchTeam } from '../shared/sketch.js';
 import { paintComposite } from './sketch-canvas.js';
+import { mountSketchVictory } from './sketch-victory.js';
 import { mountSketchCountdown } from './sketch-countdown.js';
 
 export const teamName = (team: SketchTeam) => team === 'red' ? 'Red' : 'Blue';
@@ -8,11 +9,11 @@ export const scoreText = ({ red, blue }: BattleScore) => `Red ${red} · Blue ${b
 
 export function mountBattleDisplay(panel: HTMLElement) {
   panel.innerHTML = `
+    <div class="battle-live">
     <header class="battle-header">
       <h2 id="battle-title">Team Battle</h2>
       <p class="sketch-clock battle-clock"></p>
     </header>
-    <p class="sketch-score" id="battle-final" hidden></p>
     <div class="battle-panels">
       ${SKETCH_TEAMS.map(team => `<section class="panel battle-team" data-team="${team}" aria-label="${teamName(team)} team">
         <h3>${teamName(team)} <span class="battle-points">0</span></h3>
@@ -22,9 +23,11 @@ export function mountBattleDisplay(panel: HTMLElement) {
         <canvas class="sketch-art" aria-label="${teamName(team)} combined picture" role="img" hidden></canvas>
       </section>`).join('')}
     </div>
-    <div class="sketch-actions"><button type="button" class="room-button end-room" id="battle-lobby" hidden>End match</button></div>`;
-  const title = panel.querySelector('#battle-title')!;
-  const final = panel.querySelector<HTMLElement>('#battle-final')!;
+    <div class="sketch-actions"><button type="button" class="room-button end-room" id="battle-lobby" hidden>End match</button></div>
+    </div>
+    <section class="sketch-victory" aria-labelledby="victory-title" hidden></section>`;
+  const live = panel.querySelector<HTMLElement>('.battle-live')!;
+  const victory = mountSketchVictory(panel.querySelector('.sketch-victory')!);
   const global = mountSketchCountdown(panel.querySelector<HTMLElement>('.battle-clock')!);
   const teams = SKETCH_TEAMS.map(team => {
     const section = panel.querySelector<HTMLElement>(`[data-team="${team}"]`)!;
@@ -36,8 +39,8 @@ export function mountBattleDisplay(panel: HTMLElement) {
     let lastArt: string | undefined;
     return {
       team,
-      render(view?: BattleTeamView, total = 0) {
-        points.textContent = String(view?.score ?? total);
+      render(view?: BattleTeamView) {
+        points.textContent = String(view?.score ?? 0);
         round.textContent = view ? `Round ${view.number}` + ('guesser' in view ? ` · Guesser: ${view.guesser}` : '') : '';
         clock.set(view?.phase === 'result' ? 'Next round' : view?.phase === 'guessing' ? 'Guessing' : 'Drawing',
           view && 'remainingMs' in view ? view.remainingMs : undefined);
@@ -63,12 +66,10 @@ export function mountBattleDisplay(panel: HTMLElement) {
     render(state: BattleState | undefined) {
       panel.hidden = !state || state.phase === 'lobby';
       const playing = state?.phase === 'playing' ? state : undefined;
-      const finished = state?.phase === 'finished' ? state : undefined;
-      title.textContent = finished ? winnerText(finished.scores) : 'Team Battle';
-      final.hidden = !finished;
-      final.textContent = finished ? `Final score: ${scoreText(finished.scores)}` : '';
+      live.hidden = !playing;
+      victory(state);
       global.set('Match', playing?.remainingMs);
-      for (const team of teams) team.render(playing?.teams[team.team], finished?.scores[team.team]);
+      for (const team of teams) team.render(playing?.teams[team.team]);
     },
     offline() { global.set(''); teams.forEach(team => team.offline()); },
   };

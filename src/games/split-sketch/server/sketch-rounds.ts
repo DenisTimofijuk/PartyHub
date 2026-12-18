@@ -59,7 +59,11 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
   function battleState(): BattleState {
     if (!battle) return { phase: 'lobby', mode, minutes,
       roster: players().map(player => ({ nickname: player.nickname, team: teamFor(player) })) };
-    if (battle.finished) return { phase: 'finished', gameId: battle.id, scores: scores(battle) };
+    if (battle.finished) {
+      const nicknames = (team: SketchTeam) => battle!.teams[team].members.map(player => player.nickname);
+      return { phase: 'finished', gameId: battle.id, scores: scores(battle),
+        members: { red: nicknames('red'), blue: nicknames('blue') } };
+    }
     const view = ({ lane }: Team) => lane.view(battle!.due)
       ?? { phase: 'waiting' as const, number: lane.counted + 1, score: lane.score };
     return { phase: 'playing', gameId: battle.id, remainingMs: remaining(battle.due),

@@ -60,7 +60,7 @@ export type BattleTeamView = { phase: 'waiting'; number: number; score: number }
 export type BattleState =
   | { phase: 'lobby'; mode: SketchMode; minutes: SketchMinutes; roster: { nickname: string; team: SketchTeam | null }[] }
   | { phase: 'playing'; gameId: string; remainingMs: number; teams: Record<SketchTeam, BattleTeamView> }
-  | { phase: 'finished'; gameId: string; scores: BattleScore };
+  | { phase: 'finished'; gameId: string; scores: BattleScore; members: Record<SketchTeam, string[]> };
 export type SketchTeamStatus =
   | { phase: 'lobby'; mode: SketchMode; team: SketchTeam | null }
   | { phase: 'playing'; team: SketchTeam | null }
