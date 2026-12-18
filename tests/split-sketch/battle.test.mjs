@@ -377,3 +377,30 @@ test('a target remains reserved while its answer is still on the other team’s 
   assert.notEqual(next.target, blue.target);
   assert.notEqual(next.target, red.target);
 });
+
+test('live team rosters publish connection changes during guessing without changing seats', async t => {
+  const room = await setup(t, 4, { drawing: 10_000, guessing: 10_000, battle: 20_000 });
+  await settings(room.host);
+  await room.assign();
+  ok(await room.start());
+  const red = await room.turn('red', 1);
+  ok(await submit(red.drawers[0]));
+  const before = await room.phase('red', 'guessing', 1);
+  const seat = red.guesser.name;
+  assert.deepEqual(before.roster.red.find(player => player.nickname === seat), { nickname: seat, connected: true });
+  assert.equal(before.roster.blue.length, 2);
+
+  red.guesser.socket.disconnect();
+  const offline = await room.current(view => view.phase === 'playing'
+    && view.roster.red.some(player => player.nickname === seat && !player.connected));
+  assert.equal(offline.teams.red.phase, 'guessing');
+  assert.equal(offline.teams.red.roundId, red.id);
+  assert.deepEqual(offline.roster.blue, before.roster.blue);
+
+  await room.resume(red.guesser);
+  const back = await room.current(view => view.phase === 'playing'
+    && view.roster.red.some(player => player.nickname === seat && player.connected));
+  assert.deepEqual(back.roster.red, before.roster.red);
+  assert.equal(back.teams.red.roundId, red.id);
+  ok(await answer(red.guesser.socket, red.id, red.target));
+});

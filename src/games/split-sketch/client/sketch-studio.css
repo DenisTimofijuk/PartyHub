@@ -1,0 +1,416 @@
+/* Sketchbook Studio. The join form and the existing victory presentation keep their own styles. */
+body.sketch-room:not(.room-entry, :has(.sketch-battle-finished)) {
+  color: var(--library-ink);
+  font-family: var(--library-display);
+  background: var(--library-room-background);
+  --line: #8965898c;
+  --muted: #d7c6de;
+  --panel: #291738;
+}
+body.sketch-room.studio-system-font:not(.room-entry) { --library-display: ui-rounded, system-ui, sans-serif; }
+.studio-loading { text-align: center; margin: 3rem 1rem; font: 700 1.15rem system-ui, sans-serif; }
+.sketch-room.room-entry .studio-loading { display: none; }
+.studio-loading-fonts:not(.room-entry) > :is(.site-header, .sketch-page) { visibility: hidden; }
+
+:where(.sketch-room:not(.room-entry, :has(.sketch-battle-finished))) .site-header {
+  padding: .55rem max(1rem, calc((100% - 112rem) / 2));
+}
+:where(.sketch-room:not(.room-entry, :has(.sketch-battle-finished))) .brand { font-weight: 1000; }
+:where(.sketch-room:not(.room-entry, :has(.sketch-battle-finished))) .brand span { color: var(--library-gold); }
+
+:where(.sketch-room:not(.room-entry)) .sketch-page:not(.sketch-battle-finished) {
+  --accent: var(--library-gold);
+  padding-block: .7rem 1.4rem;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page :is(a, button, input, select):focus-visible {
+  outline: 3px dashed var(--library-focus);
+  outline-offset: 3px;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page .studio-title {
+  margin: .15rem 0 .65rem;
+  font-size: clamp(1.7rem, 3.2vw, 2.85rem);
+  line-height: 1;
+  letter-spacing: -.025em;
+}
+:where(.sketch-room.studio-chalk-font:not(.room-entry)) .sketch-page .studio-title {
+  font: 400 clamp(1.7rem, 3.2vw, 2.85rem)/1 Kalam, var(--library-display);
+  letter-spacing: normal;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page .back { color: inherit; margin: 0; }
+:where(.sketch-room:not(.room-entry)) .sketch-page .back,
+:where(.sketch-room:not(.room-entry)) .sketch-page .room-button {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page .room-nav { align-items: center; margin-bottom: .35rem; }
+
+.sketch-display:not(.sketch-battle-finished) { width: min(112rem, calc(100% - 2rem)); }
+.sketch-display .lead { font-size: 1rem; margin-bottom: 1rem; }
+.sketch-display .sketch-lobby { grid-template-columns: minmax(0, 1fr) minmax(18rem, 28rem); }
+.sketch-display[data-sketch-phase="lobby"]:not(.sketch-battle-active) .sketch-lobby {
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+}
+.sketch-display[data-sketch-phase="lobby"]:not(.sketch-battle-active) > :is(.eyebrow, .studio-title, .lead) {
+  margin-inline-start: max(0px, calc((100% - 70rem) / 2));
+}
+.sketch-display .studio-room-panel {
+  border: 3px solid transparent;
+  background: linear-gradient(140deg, #391e4a, #231332) padding-box, var(--library-wood) border-box;
+  box-shadow: inset 0 0 0 1px #efb3614d, 0 .4rem 1.1rem #10071980;
+}
+.sketch-display .studio-room-panel, .sketch-display .studio-composite { padding: clamp(.85rem, 1.3vw, 1.5rem); }
+.sketch-display .studio-room-panel > h2 { margin: .1rem 0 .75rem; }
+.sketch-display .studio-room-panel > p { margin-block: .35rem; }
+.sketch-display .studio-room-panel > :is(.sketch-score, .sketch-clock) { color: var(--library-ink); }
+.sketch-display .qr-area img { width: min(12rem, 100%); }
+.sketch-display[data-sketch-phase="lobby"] .qr-area img { width: min(15rem, 100%); }
+.sketch-display .sketch-lobby .roster li { font-size: clamp(.95rem, 1.15vw, 1.25rem); }
+.sketch-display .battle-settings { min-inline-size: 0; }
+.sketch-display .studio-setting {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+}
+.sketch-display #battle-options .studio-setting label { margin: 0; }
+@media (min-width: 36rem) {
+  .sketch-display .battle-settings:has(#battle-options:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sketch-display #battle-options:not([hidden]) { display: contents; }
+}
+.sketch-display .battle-settings select {
+  min-height: 2.75rem; padding: .45rem .6rem;
+  color: var(--library-ink); background: #21112f;
+  border: 1px solid var(--line); border-radius: .5rem; font: inherit;
+}
+.sketch-display .studio-shuffle { margin-inline-start: auto; }
+.sketch-display #battle-shuffle { display: grid; background: #291738; }
+.sketch-display #sketch-reset {
+  background: #40264f;
+  color: var(--library-ink);
+  border: 1px solid var(--line);
+}
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby {
+  grid-template-areas: 'paper roster' 'paper join';
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 24vw, 23rem);
+}
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) #sketch-result { grid-area: paper; }
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby aside { grid-area: roster; }
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) #sketch-join { grid-area: join; }
+.studio-composite { min-width: 0; }
+.studio-composite h2 { margin: 0 0 .5rem; font-size: clamp(1.25rem, 2vw, 1.8rem); }
+
+/* Give each paper a stable size across progress, guessing, and the answer reveal. */
+.studio-paper {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: clamp(15rem, 58dvh, 43rem);
+  min-width: 0;
+  overflow: hidden;
+  color: #38293d;
+  background: #fff5e3;
+  border-radius: .58rem;
+  box-shadow: inset 0 0 1.2rem #a9703830;
+}
+.studio-paper-progress {
+  margin: 0;
+  padding: 1rem;
+  font-size: clamp(1.1rem, 2.15vw, 2rem);
+  font-weight: 850;
+  text-align: center;
+}
+.studio-paper canvas.sketch-art {
+  width: 100%; height: 100%; max-height: none; min-height: 0; min-width: 0;
+  background: transparent; object-fit: contain;
+}
+/* The live TV uses one compact header so the papers fill the rest of the screen. */
+body:has(.sketch-display.sketch-battle-active:not(.sketch-battle-finished)) .site-header { display: none; }
+.sketch-display.sketch-battle-active:not(.sketch-battle-finished) {
+  width: min(120rem, calc(100% - 1.5rem));
+  padding-block: .85rem;
+}
+.sketch-display.sketch-battle-active:not(.sketch-battle-finished) > :is(.eyebrow, h1) { display: none; }
+.sketch-display .battle-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(27rem, 42vw, 48rem) minmax(0, 1fr);
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: clamp(.85rem, 1.45vw, 1.55rem);
+}
+.studio-battle-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem clamp(.55rem, 1.1vw, 1.25rem);
+}
+.studio-battle-brand .brand { font-size: clamp(1.2rem, 2.4vw, 2.7rem); white-space: nowrap; }
+.sketch-display .studio-battle-brand .studio-title {
+  border-inline-start: 1px solid #e8c5c279;
+  margin: 0;
+  padding-inline-start: clamp(.55rem, 1.1vw, 1.2rem);
+  font-size: clamp(1.35rem, 2.45vw, 2.75rem);
+  white-space: nowrap;
+}
+.studio-match-plaque {
+  display: grid;
+  grid-template-columns: .9fr auto 1fr;
+  align-items: center;
+  text-align: center;
+  gap: clamp(.55rem, 1.2vw, 1.25rem);
+  padding: .38rem clamp(.55rem, 1.1vw, 1.05rem);
+  border: clamp(3px, .34vw, 6px) solid transparent;
+  border-radius: clamp(.8rem, 1.4vw, 1.55rem);
+  background: linear-gradient(130deg, #351e35, #221229) padding-box, var(--library-wood) border-box;
+  box-shadow: inset 0 0 0 1px #fff0c52b, 0 .4rem .8rem #1407167d;
+}
+.studio-match-room { line-height: 1.08; }
+.studio-match-room span {
+  display: block;
+  font-size: clamp(.62rem, 1.05vw, 1.15rem);
+  font-weight: 850;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.studio-match-room strong { display: block; font-size: clamp(1rem, 1.9vw, 2rem); margin-top: .13em; }
+.sketch-display .battle-clock {
+  margin: 0;
+  padding: 0 clamp(.56rem, 1.2vw, 1.35rem);
+  border-inline: 1px solid #f8ded099;
+  color: var(--library-ink);
+  line-height: .96;
+  font-size: clamp(2.4rem, 4.65vw, 5.15rem);
+  font-weight: 1000;
+}
+.sketch-display #battle-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  margin: 0;
+  color: var(--library-gold);
+  font-size: clamp(.72rem, 1.15vw, 1.25rem);
+  font-weight: 950;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#battle-title svg { width: .9em; height: 1.8em; color: #eab557; }
+#battle-title svg:last-child { transform: scaleX(-1); }
+.studio-battle-nav .room-nav { justify-content: flex-end; gap: .35rem .65rem; }
+.sketch-display .studio-battle-nav .room-nav { margin: 0; }
+.studio-battle-nav .victory-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+.studio-battle-nav .end-room { padding-inline: .62rem; }
+@media (max-width: 70rem) {
+  .sketch-display .battle-header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .studio-match-plaque { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: min(34rem, 100%); }
+  .sketch-display .studio-battle-nav { grid-column: 2; grid-row: 1; }
+}
+
+.sketch-display .battle-team, .sketch-display .studio-composite {
+  --edge-glow-shadow: 0 0 0 1px #ffcf748f, 0 0 .7rem #ffba4645;
+}
+.sketch-display .battle-team > .edge-glow-sweep, .sketch-display .studio-composite > .edge-glow-sweep {
+  opacity: .6;
+  --edge-sweep-time: 7s;
+}
+.sketch-display .battle-panels { gap: clamp(.55rem, .95vw, 1rem); }
+.sketch-display .battle-team {
+  --studio-footer-height: clamp(5.15rem, 7.3vw, 6rem);
+  --studio-team-line: #b94b61;
+  --studio-team-surface: #5d1e30;
+  --studio-team-pill: #993e4b;
+  background: linear-gradient(148deg, var(--studio-team-surface), #261433 93%);
+  border: 2px solid var(--studio-team-line);
+  border-radius: 1rem;
+  padding: clamp(.5rem, .82vw, .95rem);
+}
+.sketch-display .battle-team[data-team="blue"] {
+  --studio-team-line: #517bc4;
+  --studio-team-surface: #252e61;
+  --studio-team-pill: #36588d;
+}
+.studio-team-header {
+  min-height: 2.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .55rem;
+  padding: .15rem 0 .62rem;
+  margin-bottom: .45rem;
+  border-bottom: 1px solid var(--studio-team-line);
+}
+.studio-team-header h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(.26rem, .6vw, .7rem);
+  color: var(--library-ink);
+  font-size: clamp(1rem, 2.18vw, 2.45rem);
+  font-weight: 950;
+  line-height: 1.12;
+}
+.studio-team-header h3 svg { width: .95em; height: .85em; }
+.studio-team-header .battle-points {
+  margin-inline-start: .22em;
+  padding: .02em .36em;
+  border: 2px solid var(--studio-team-line);
+  border-radius: .4em;
+  background: color-mix(in srgb, var(--studio-team-pill) 45%, transparent);
+  font-size: 1em;
+  font-weight: 950;
+}
+.studio-team-timing, .studio-team-clock {
+  display: flex;
+  gap: clamp(.35rem, .8vw, .85rem);
+  align-items: center;
+}
+.studio-team-phase {
+  padding: .23em .6em;
+  border-radius: 1em;
+  background: var(--studio-team-pill);
+  color: var(--library-ink);
+  font-weight: 850;
+  font-size: clamp(.85rem, 1.65vw, 1.8rem);
+  white-space: nowrap;
+}
+.studio-team-clock { gap: .24em; font-size: clamp(.9rem, 1.8vw, 2rem); }
+.studio-team-clock:has(.sketch-clock[hidden]) { display: none; }
+.studio-team-clock svg { width: .89em; height: .89em; }
+.studio-team-clock .sketch-clock { color: var(--library-ink); margin: 0; font-weight: 950; }
+.battle-team .studio-paper { height: clamp(11rem, calc(100dvh - clamp(17rem, 31vh, 22rem)), 46rem); }
+.studio-paper-wait { padding: .75rem; text-align: center; }
+.studio-paper-wait .studio-paper-progress { padding: 0; }
+.studio-progress-dots { display: flex; justify-content: center; gap: .65rem; margin-top: .65rem; }
+.studio-progress-dots span { width: .86rem; aspect-ratio: 1; border-radius: 50%; border: 2px solid #a6927d; }
+.studio-progress-dots [data-submitted] { background: #e5af55; border-color: #e5af55; }
+.studio-paper-offline { font-size: clamp(.88rem, 1.24vw, 1.2rem); margin: .55rem 0 0; }
+.studio-team-footer { height: var(--studio-footer-height); overflow: auto; }
+.studio-team-roster {
+  display: grid;
+  grid-template-columns: repeat(var(--studio-team-size, 1), minmax(0, 1fr));
+  gap: .3rem;
+  padding: 0;
+  margin: .5rem 0 0;
+  list-style: none;
+}
+.studio-team-roster li {
+  display: flex;
+  align-items: center;
+  gap: .34em;
+  min-width: 0;
+  min-height: 1.65rem;
+  padding: .12em .45em;
+  font-size: clamp(.76rem, 1.24vw, 1.15rem);
+}
+.studio-team-roster li + li { border-inline-start: 1px solid var(--studio-team-line); }
+.studio-team-roster li::before {
+  content: '';
+  flex: 0 0 .45em;
+  aspect-ratio: 1;
+  background: #a6dfb4;
+  border-radius: 50%;
+}
+.studio-team-roster li[data-connected="false"] { color: #ffb6b9; }
+.studio-team-roster li[data-connected="false"]::before { background: currentColor; }
+.studio-member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-member-status { flex: 0 0 auto; font-size: .79em; }
+.studio-team-roster [data-connected="true"] .studio-member-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.studio-team-footer :is(.battle-round, .battle-progress) {
+  margin: .28rem 0 0;
+  font-size: clamp(.78rem, 1.25vw, 1.12rem);
+  line-height: 1.25;
+}
+
+:where(.sketch-room:not(.room-entry)) .sketch-display .sketch-actions :is(#sketch-start, #sketch-next),
+:where(.sketch-room:not(.room-entry)) .sketch-phone :is(#sketch-submit, #sketch-answer button) {
+  color: var(--library-deep);
+  background: var(--library-button);
+  border: 1px solid var(--library-button-border);
+  box-shadow: var(--library-button-shadow);
+  font-weight: 900;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone {
+  width: min(31rem, calc(100% - 1rem));
+  max-width: none;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone .studio-phone-panel {
+  padding: clamp(.7rem, 3vw, 1rem);
+  background: linear-gradient(135deg, #391e4a, #241536);
+  border-radius: .9rem;
+}
+/* Keep the player's name and team together instead of giving the badge a separate row. */
+.sketch-phone .studio-phone-panel:has(#phone-team-select:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+.sketch-phone .studio-phone-panel:has(#phone-team-select:not([hidden])) #player-status {
+  order: 1;
+  margin: 0;
+  font-size: .85rem;
+}
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: .6rem;
+}
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) > * { grid-column: 1 / -1; }
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) #sketch-player { grid-area: 1 / 1; margin: 0; }
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) #phone-team {
+  grid-area: 1 / 2;
+  margin: 0;
+  padding: .35em .65em;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone[data-sketch-task] #player-status { display: none; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone .sketch-clock {
+  margin: .25rem 0;
+  color: var(--library-ink);
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone :is(#sketch-target, #sketch-component) {
+  line-height: 1.22;
+  margin: .35rem 0;
+  letter-spacing: normal;
+  text-transform: none;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-target { font-size: clamp(1.05rem, 4vw, 1.26rem); }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-component { font-size: clamp(.92rem, 3.6vw, 1.06rem); }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-tools canvas {
+  max-height: min(53dvh, 27rem);
+  background: #fff5e3;
+  margin-top: .55rem;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-tools .sketch-actions { display: grid; grid-template-columns: 1fr 1fr 1.45fr; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-tools .sketch-actions button { min-height: 2.75rem; padding-inline: .4rem; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-answer input { background: #21112f; font-size: 1rem; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone .sketch-tip { font-size: .82rem; margin: .7rem 0 .15rem; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone .status:empty { display: none; }
+
+@media (max-width: 52rem) {
+  .sketch-display .sketch-lobby,
+  .sketch-display[data-sketch-phase="lobby"]:not(.sketch-battle-active) .sketch-lobby,
+  .sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby { grid-template-areas: 'paper' 'roster' 'join'; }
+}
+@media (max-width: 36rem) {
+  .sketch-display:not(.sketch-battle-finished) { width: calc(100% - 1rem); }
+  .sketch-display .battle-header { grid-template-columns: minmax(0, 1fr); }
+  .sketch-display .studio-battle-nav { grid-column: 1; grid-row: 2; }
+  .studio-battle-nav .room-nav { justify-content: space-between; }
+  .studio-match-plaque { grid-row: 3; }
+  .sketch-display .battle-panels { grid-template-columns: minmax(0, 1fr); }
+  .studio-paper, .battle-team .studio-paper { height: auto; aspect-ratio: 4 / 3; }
+}

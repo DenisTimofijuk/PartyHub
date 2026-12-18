@@ -6,7 +6,7 @@ export function mountSketchCountdown(element: HTMLElement, expired?: () => void)
   function tick() {
     const ms = due - performance.now();
     const seconds = Math.max(0, Math.ceil(ms / 1000));
-    element.textContent = `${label}: ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    element.textContent = `${label ? `${label}: ` : ''}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     if (seconds) {
       timer = window.setTimeout(tick, Math.max(1, Math.ceil(ms - (seconds - 1) * 1000)));
     } else {

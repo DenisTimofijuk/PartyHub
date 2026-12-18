@@ -54,12 +54,13 @@ export const SKETCH_MINUTES = [5, 7, 10] as const;
 export type SketchMinutes = typeof SKETCH_MINUTES[number];
 export type SketchMode = 'cooperative' | 'battle';
 export type BattleScore = Record<SketchTeam, number>;
+export type BattleMember = { nickname: string; connected: boolean };
 // Distribute over the round phase variants to retain their phase-specific fields.
 type TeamView<S> = S extends { roundId: string } ? Omit<S, 'gameId' | 'totalRounds'> & { remainingMs?: number } : never;
 export type BattleTeamView = { phase: 'waiting'; number: number; score: number } | TeamView<SketchState>;
 export type BattleState =
   | { phase: 'lobby'; mode: SketchMode; minutes: SketchMinutes; roster: { nickname: string; team: SketchTeam | null }[] }
-  | { phase: 'playing'; gameId: string; remainingMs: number; teams: Record<SketchTeam, BattleTeamView> }
+  | { phase: 'playing'; gameId: string; remainingMs: number; teams: Record<SketchTeam, BattleTeamView>; roster: Record<SketchTeam, BattleMember[]> }
   | { phase: 'finished'; gameId: string; scores: BattleScore; members: Record<SketchTeam, string[]> };
 export type SketchTeamStatus =
   | { phase: 'lobby'; mode: SketchMode; team: SketchTeam | null }

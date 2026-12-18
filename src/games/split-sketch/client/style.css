@@ -63,7 +63,6 @@
 }
 .battle-settings select { width: 100%; }
 #battle-options label { display: block; margin-top: .45rem; }
-#battle-shuffle { margin-top: .6rem; }
 .sketch-battle-active { padding: clamp(.85rem, 3vh, 1.75rem) 0; }
 .sketch-battle-active .back { margin-bottom: .3rem; }
 .sketch-battle-active h1 { font-size: clamp(1.85rem, 4vw, 3rem); }

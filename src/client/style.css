@@ -47,6 +47,11 @@ button:disabled { opacity: .5; cursor: default; }
 .readiness-badge { border-radius: 1rem; padding: .18rem .55rem; background: #2a3549; color: var(--muted); font-size: .86rem; }
 
 .room-button { width: auto; margin: 0; padding-inline: 1.1rem; }
+.room-shuffle { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .85rem; }
+.room-shuffle .room-button {
+  display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0;
+  background: #222c41; color: var(--accent); border: 1px solid var(--line); flex-shrink: 0;
+}
 .room-directory { max-width: 46rem; margin-top: 1rem; }
 .room-row strong, .room-row a { margin-right: .4rem; }
 .room-nav { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
