@@ -4,7 +4,7 @@ import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { ROOM_GAMES } from '../../../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
-import { MIN_SKETCH_PLAYERS, MAX_SKETCH_PLAYERS, MAX_SKETCH_ANSWER, sketchOutcomeText, SKETCH_MINUTES, SKETCH_TEAMS,
+import { MIN_SKETCH_PLAYERS, MAX_SKETCH_PLAYERS, MIN_SKETCH_BATTLE_PLAYERS, MIN_SKETCH_TEAM_PLAYERS, MAX_SKETCH_ANSWER, sketchOutcomeText, SKETCH_MINUTES, SKETCH_TEAMS,
   type BattleState, type SketchMinutes, type SketchMode, type SketchReply, type SketchRole, type SketchState, type SketchTeamStatus } from '../shared/sketch.js';
 import { mountSketchCanvas, paintComposite } from './sketch-canvas.js';
 import { mountSketchCountdown } from './sketch-countdown.js';
@@ -163,8 +163,8 @@ function showSketchLobby(app: HTMLElement, id: string) {
     const battleLobby = setupState?.mode === 'battle';
     const red = setupState?.roster.filter(player => player.team === 'red').length ?? 0;
     const blue = setupState?.roster.filter(player => player.team === 'blue').length ?? 0;
-    const even = [4, 6, 8].includes(players);
-    const ready = even && red === blue && red + blue === players;
+    const canShuffle = players >= MIN_SKETCH_BATTLE_PLAYERS && players <= MAX_SKETCH_PLAYERS;
+    const ready = canShuffle && red >= MIN_SKETCH_TEAM_PLAYERS && blue >= MIN_SKETCH_TEAM_PLAYERS && red + blue === players;
     setup.hidden = !host || !setupState || state?.phase !== 'lobby' || Boolean(state.resume);
     if (setupState) {
       mode.value = setupState.mode;
@@ -173,7 +173,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     options.hidden = !battleLobby;
     setup.disabled = !socket.connected || pending;
     shuffleControl.hidden = setup.hidden || !battleLobby;
-    shuffle.disabled = setup.disabled || !even;
+    shuffle.disabled = setup.disabled || !canShuffle;
     roster.replaceChildren(...(players && battleLobby && setupState ? setupState.roster.map(player => {
       const row = document.createElement('li');
       row.textContent = player.nickname;
@@ -225,7 +225,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
         + (host && !final && !canStart && !pending ? ' Connect 2–8 players for the next round.' : '');
     } else {
       progress.textContent = current ? 'Round canceled. Restart when everyone is ready.'
-        : battleLobby ? (ready ? 'Teams are ready.' : 'Connect equal Red and Blue teams of 2–4 players.')
+        : battleLobby ? (ready ? 'Teams are ready.' : 'Assign every connected player, with at least two on each team.')
           : state?.phase === 'lobby' ? 'Connect 2–8 players to play.' : '';
     }
   }

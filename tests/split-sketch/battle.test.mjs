@@ -71,7 +71,7 @@ async function setup(t, count, durations) {
   return { ...await roomSetup(count), roomSetup };
 }
 
-test('battle lobby enforces authorization, equal teams, and all three durations', async t => {
+test('battle lobby enforces authorization, two players per team, and all three durations', async t => {
   const room = await setup(t, 4);
   const { host, display, players, current, state, choose, start, assign } = room;
   assert.equal(state.mode, 'cooperative');
@@ -203,7 +203,37 @@ test('2v2 runs independently, restores both roles, and keeps draws and answers p
   assert.equal(JSON.stringify(history).includes('private wrong guess'), false);
   ok(await ack(host, 'sketch:lobby', final.gameId));
   await current(view => view.phase === 'lobby');
-  rejected(await ack(host, 'sketch:shuffle')); // The late arrival makes five connected players.
+  ok(await ack(host, 'sketch:shuffle')); // The late arrival makes five connected players.
+  const reshuffled = await current(view => view.phase === 'lobby' && view.roster.every(player => player.team));
+  assert.deepEqual(teams.map(team => reshuffled.roster.filter(player => player.team === team).length).sort(), [2, 3]);
+});
+
+test('unequal manual teams get one guesser and the right number of drawers per side', async t => {
+  const { host, players, current, phase, add, choose, start, turn } =
+    await setup(t, 5, { drawing: 5000, guessing: 3500 });
+  ok(await settings(host));
+  for (const [i, player] of players.slice(0, 4).entries()) ok(await choose(player, i < 2 ? 'red' : 'blue'));
+  rejected(await start()); // A connected player still has no team.
+  ok(await choose(players[4], 'blue'));
+
+  ok(await start());
+  const first = await current(view => view.phase === 'playing');
+  const [red, blue] = await Promise.all([turn('red', 1), turn('blue', 1)]);
+  assert.deepEqual([red.drawers.length, blue.drawers.length], [1, 2]);
+  assert.notEqual(red.target, blue.target);
+  ok(await submit(red.drawers[0]));
+  const guessing = await phase('red', 'guessing', 1);
+  assert.equal(guessing.teams.blue.phase, 'drawing');
+  assert.equal((await answer(red.guesser.socket, red.id, red.target)).correct, true);
+  assert.equal((await phase('red', 'result', 1)).teams.red.score, 1);
+  ok(await ack(host, 'sketch:lobby', first.gameId));
+
+  for (let i = 0; i < 3; i++) ok(await choose(await add(), 'blue'));
+  ok(await start());
+  const [small, large] = await Promise.all([turn('red', 1), turn('blue', 1)]);
+  assert.deepEqual([small.drawers.length, large.drawers.length], [1, 5]);
+  assert.equal(new Set(large.drawers.map(({ role }) => role.component)).size, 5);
+  assert.notEqual(small.target, large.target);
 });
 
 test('3v3 keeps offline drawers and drafts, skips offline guessers, and resumes from a wait', async t => {

@@ -49,6 +49,8 @@ export type SketchState =
   | (RoundProgress & Result & { phase: 'result'; layers: CompositeLayer[] });
 
 export const SKETCH_TEAMS = ['red', 'blue'] as const;
+export const MIN_SKETCH_TEAM_PLAYERS = 2;
+export const MIN_SKETCH_BATTLE_PLAYERS = SKETCH_TEAMS.length * MIN_SKETCH_TEAM_PLAYERS;
 export type SketchTeam = typeof SKETCH_TEAMS[number];
 export const SKETCH_MINUTES = [5, 7, 10] as const;
 export type SketchMinutes = typeof SKETCH_MINUTES[number];
