@@ -1,0 +1,47 @@
+/* Standalone celebration accents. Game views own the placement and sequence. */
+.celebration-trophy {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 .55rem .65rem #3b190f90) drop-shadow(0 0 1.65rem #ffbc565f);
+}
+.celebration-ribbon {
+  position: relative;
+  min-width: 6.15em;
+  padding: .24em .85em;
+  border: 1px solid #ffdf87;
+  border-radius: .45em;
+  color: #4c2318;
+  background: linear-gradient(180deg, #fff2ae, #ffc94a 53%, #df8d26);
+  text-align: center;
+  font-weight: 1000;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  box-shadow: inset 0 1px #fff5c3, 0 .19em .28em #160b253d;
+}
+.celebration-ribbon::before, .celebration-ribbon::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 1.25em;
+  height: 85%;
+  top: .36em;
+  background: linear-gradient(#eaa133, #ae531e);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 29% 50%);
+}
+.celebration-ribbon::before { right: calc(100% - .25em); }
+.celebration-ribbon::after { left: calc(100% - .25em); transform: scaleX(-1); }
+@keyframes celebration-trophy-arrive {
+  0% { opacity: 0; transform: translateY(28%) scale(.66) rotate(-8deg); }
+  62% { opacity: 1; transform: translateY(-9%) scale(1.09) rotate(4deg); }
+  82% { transform: scale(.98) rotate(-2deg); }
+}
+@keyframes celebration-trophy-rock {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(3deg); }
+  70% { transform: rotate(-3deg); }
+}
+@keyframes celebration-ribbon-unfold {
+  from { opacity: 0; transform: scale(.4, .58); }
+  72% { transform: scale(1.08, 1); }
+}
