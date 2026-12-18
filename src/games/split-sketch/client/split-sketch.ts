@@ -124,7 +124,8 @@ function showSketchLobby(app: HTMLElement, id: string) {
   let state: SketchState | undefined;
   let battleState: BattleState | undefined;
   let names: string[] = [];
-  const battle = mountBattleDisplay(app.querySelector('#battle-display')!);
+  const battle = mountBattleDisplay(app.querySelector('#battle-display')!, id.toUpperCase());
+  const roomNav = app.querySelector<HTMLElement>('.room-nav')!;
   const battleActions = battle.button.parentElement!;
   const victoryControls = app.querySelector('.victory-controls')!;
   const setup = app.querySelector<HTMLFieldSetElement>('#battle-settings')!;
@@ -142,7 +143,10 @@ function showSketchLobby(app: HTMLElement, id: string) {
     const finishedBattle = activeBattle?.phase === 'finished';
     app.classList.toggle('sketch-battle-active', Boolean(activeBattle));
     app.classList.toggle('sketch-battle-finished', finishedBattle);
-    const controls = finishedBattle ? victoryControls : battleActions;
+    const liveBattle = activeBattle?.phase === 'playing';
+    if (liveBattle && roomNav.parentElement !== battle.header) battle.header.append(roomNav);
+    else if (!liveBattle && roomNav.parentElement !== app) app.prepend(roomNav);
+    const controls = activeBattle ? victoryControls : battleActions;
     if (battle.button.parentElement !== controls) controls.prepend(battle.button);
     lobbyContent.hidden = Boolean(activeBattle);
     app.dataset.sketchPhase = state?.phase ?? 'lobby';
