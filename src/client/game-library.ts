@@ -61,7 +61,7 @@ export function mountGameLibrary(app: HTMLElement) {
         </div>
       </div>
     </section>
-    <div class="library-foreground" aria-hidden="true"></div>`;
+    <div class="library-foreground" aria-hidden="true"><div class="library-table"></div><div class="library-leaves"></div></div>`;
 
   const image = app.querySelector<HTMLImageElement>('.library-hero')!;
   const title = app.querySelector('.library-title')!;

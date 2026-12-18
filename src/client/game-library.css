@@ -22,7 +22,7 @@
   max-width: 128rem;
   min-height: 100svh;
   margin: auto;
-  padding: clamp(1.25rem, 3.2vw, 3.6rem) clamp(1rem, 2.3vw, 2.75rem) clamp(4.5rem, 9vh, 7rem);
+  padding: clamp(1.25rem, 2.55vw, 3rem) clamp(1rem, 2.3vw, 2.75rem) clamp(5rem, 13vh, 9rem);
   display: grid;
   align-content: start;
   grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
@@ -30,30 +30,14 @@
   grid-template-rows: auto 1fr;
   column-gap: clamp(.85rem, 1.6vw, 2rem);
   overflow: clip;
+  /* Scenery sits behind a sharp, independent interface plane. */
   background:
-    linear-gradient(0deg, #4a2e3e 0 1%, transparent 1% 11%, #9f675844 11% 11.4%, #170f26 11.4% 12.2%, transparent 12.2%),
-    radial-gradient(ellipse at 68% 0%, #a34a405c, transparent 39%),
-    radial-gradient(ellipse at 0% 40%, #4f45a473, transparent 41%),
-    radial-gradient(ellipse at 47% 39%, #562679, #2d1646 55%, #180c29 100%);
+    linear-gradient(180deg, #1309212b, transparent 62%),
+    url('/game-library/room.webp') center bottom / cover no-repeat,
+    #210f36;
 }
-.game-library::before {
-  content: ''; pointer-events: none; position: absolute; z-index: -1;
-  top: 0; left: -3rem; width: clamp(5rem, 11vw, 13rem); height: 48%;
-  opacity: .46; transform: skewY(9deg);
-  background: linear-gradient(90deg, transparent 47%, #261241 47% 54%, transparent 54%),
-    repeating-linear-gradient(0deg, #261241 0 5px, transparent 6px 6rem),
-    linear-gradient(#584cab, #d0809c);
-  border: .65rem solid #231236; box-shadow: .2rem .15rem 2rem #a86ec3a6;
-}
-.game-library::after {
-  content: ''; pointer-events: none; position: absolute; z-index: -1;
-  bottom: -1.7rem; left: 18%; width: 65%; height: 3.9rem;
-  transform: skewX(-24deg); border: .42rem double #ae784885; border-radius: .6rem;
-  background: repeating-linear-gradient(7deg, #a85a4c55 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-8deg, #352451 0 3px, #752e47 3px 6px);
-  opacity: .72;
-}
-.library-sign { grid-area: sign; position: relative; text-align: center; padding-bottom: clamp(1rem, 2vw, 2rem); }
+.library-preview, .library-collection { position: relative; z-index: 1; }
+.library-sign { grid-area: sign; position: relative; text-align: center; padding-bottom: clamp(1rem, 1.6vw, 1.8rem); }
 .library-brand {
   display: flex; justify-content: center; align-items: center;
   font: 1000 clamp(3.2rem, 5.7vw, 7.3rem)/.95 var(--library-display);
@@ -79,16 +63,16 @@
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(.85rem, 2.7vw, 3rem);
-  min-height: clamp(30rem, 64vh, 46rem);
+  min-height: clamp(28rem, 61vh, 43rem);
   padding: clamp(1rem, 2.7vw, 3rem);
   border: 1px solid #8a65cf80;
   border-top: 2px solid #8b75f9aa;
   border-radius: clamp(1.2rem, 3vw, 2.7rem);
   background: radial-gradient(ellipse at 24% 50%, #6f40b97a, transparent 63%),
     linear-gradient(150deg, #342667, #311748 64%, #251135);
-  box-shadow: inset 0 1px 14px #a37aff30, 0 1.5rem 3rem #180d2a69;
+  box-shadow: inset 0 1px 14px #a37aff33, .45rem 1.4rem 2.2rem #100719ac, 0 .4rem .8rem #14092091;
 }
-.library-hero-box { position: relative; margin-left: clamp(.4rem, 1vw, 1.2rem); filter: drop-shadow(.4rem 1rem .75rem #120a27cc); }
+.library-hero-box { position: relative; margin-left: clamp(.4rem, 1vw, 1.2rem); filter: drop-shadow(.4rem 1rem .75rem #090410df) drop-shadow(.07rem .16rem .15rem #150b28ef); }
 .library-hero-box::before {
   content: ''; position: absolute; inset: .15rem 99% .14rem auto; width: clamp(.65rem, 1.15vw, 1.55rem);
   background: linear-gradient(150deg, #ffae46, #9d421e 37%, #3b193c 65%, #792b42);
@@ -141,7 +125,7 @@
   background: linear-gradient(142deg, #432338, #241527 68%) padding-box,
     repeating-linear-gradient(86deg, transparent 0 5px, #30140739 6px 7px, transparent 9px 13px) border-box,
     var(--library-wood) border-box;
-  box-shadow: .6rem 1.15rem 2rem #140c25bb, inset 0 .75rem 1.7rem #190c21ad;
+  box-shadow: .55rem 1.4rem 1.6rem #190b16ce, 0 .3rem .6rem #130a1acc, inset 0 .75rem 1.7rem #0d0717cf;
   border-radius: .35rem;
 }
 .library-cabinet::before {
@@ -150,11 +134,17 @@
   background: url('/game-library/shelf.svg') left bottom / 100% 11.9rem;
   box-shadow: 0 .3rem .6rem #190d19a8, 0 -.3rem 1.3rem #ffbc654f;
 }
+.library-cabinet::after {
+  content: ''; position: absolute; pointer-events: none;
+  inset: auto -.9rem -.95rem; height: 1.15rem; border-radius: .2rem;
+  background: url('/game-library/shelf.svg') left bottom / 100% 15rem;
+  box-shadow: 0 .25rem .42rem #150b17b3;
+}
 .library-shelves {
   --box-width: clamp(7rem, 12.4vw, 13.4rem);
   --shelf-height: calc(var(--box-width) * 1.5 + 2.55rem);
   position: relative;
-  height: clamp(25rem, 66vh, 48rem);
+  height: clamp(25rem, 64vh, 47rem);
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--box-width));
   grid-auto-rows: var(--shelf-height);
@@ -164,19 +154,20 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-color: #b27854 #34233b;
-  background: radial-gradient(ellipse at 54% 0%, #ffbc7b40, transparent 70%) 0 0 / 100% var(--shelf-height) local,
+  background: radial-gradient(ellipse at 43% 0%, #ffbc7b4f, transparent 70%) 0 0 / 100% var(--shelf-height) local,
     url('/game-library/shelf.svg') 0 0 / 100% var(--shelf-height) local;
 }
 .library-box {
   align-self: end; position: relative; display: block;
   width: 100%; min-height: 0; margin: 0 0 calc(var(--shelf-height) * .075);
   padding: 0; border: 0; border-radius: .28rem; -webkit-tap-highlight-color: transparent;
-  background: #442736; box-shadow: .32rem .05rem #613444, .48rem .3rem .7rem #170c22ad;
+  --box-shadow: .31rem .05rem #613444, .75rem .34rem .8rem #140a19c4, .08rem .18rem .2rem #0f0817e8;
+  background: #442736; box-shadow: var(--box-shadow);
   scroll-margin-block: .7rem;
 }
 .library-box img { width: 100%; height: auto; display: block; aspect-ratio: 2 / 3; border-radius: inherit; }
 .library-box[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #fff2b0, 0 0 0 4px #ffbf22, 0 0 1.2rem .25rem #ffb218b8;
+  box-shadow: 0 0 0 2px #fff2b0, 0 0 0 4px #ffbf22, 0 0 1.2rem .25rem #ffb218b8, var(--box-shadow);
 }
 .library-lights, .library-vine, .library-foreground { position: absolute; pointer-events: none; user-select: none; }
 .library-lights { left: 44%; top: -1.5rem; width: 39%; height: 6.8rem; z-index: 1; }
@@ -193,14 +184,23 @@
 .library-lights i:nth-of-type(4) { --x: 63%; --y: 51%; }
 .library-lights i:nth-of-type(5) { --x: 84%; --y: 38%; }
 .library-vine { z-index: 2; top: -8.7rem; left: -3.1rem; width: clamp(7rem, 10.1vw, 12.5rem); filter: drop-shadow(.3rem .5rem .3rem #1b101daf); }
-.library-foreground {
-  z-index: 2; right: 0; bottom: 0; width: min(29vw, 34rem); height: min(19vh, 13rem);
-  background: url('/game-library/table.svg') right bottom / auto 100% no-repeat;
+.library-foreground { inset: 0; z-index: 0; }
+.library-table, .library-leaves { position: absolute; bottom: -.35rem; background-repeat: no-repeat; background-size: contain; }
+.library-table {
+  right: -.45rem; bottom: -1.45rem; width: min(27.5vw, 34rem); aspect-ratio: 880 / 587;
+  background-image: url('/game-library/table.webp'); background-position: right bottom;
+  filter: blur(clamp(1.5px, .19vw, 4px));
+}
+.library-leaves {
+  left: -.5rem; width: min(14.5vw, 17rem); aspect-ratio: 1;
+  background-image: url('/game-library/leaves.webp'); background-position: left bottom;
+  filter: blur(clamp(2px, .29vw, 6px));
 }
 @media (max-width: 56rem) {
   .game-library {
     grid-template-columns: 1fr; grid-template-areas: 'sign' 'preview' 'collection';
     grid-template-rows: auto; row-gap: 1rem; padding-bottom: 2rem;
+    background: radial-gradient(ellipse at 43% 18%, #52266f, #29143e 58%, #1c102c);
   }
   .game-library::before {
   content: ''; pointer-events: none; position: absolute; z-index: -1;
@@ -230,5 +230,5 @@
   .library-collection { width: 100%; max-width: 43rem; margin: auto; }
   .library-collection-head { min-height: 3.2rem; justify-content: center; }
   .library-shelves { --box-width: clamp(4.25rem, 21vw, 9rem); height: auto; overflow: visible; }
-  .library-lights, .library-vine, .library-foreground, .game-library::before, .game-library::after { display: none; }
+  .library-lights, .library-vine, .library-foreground { display: none; }
 }

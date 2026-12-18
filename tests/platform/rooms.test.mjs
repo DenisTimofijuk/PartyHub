@@ -15,7 +15,8 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
   for (const [path, type] of [
     ...['micro-racing', 'codenames-pictures', 'split-sketch'].map(id => [`/game-covers/${id}.webp`, 'image/webp']),
     ['/game-library/nunito.woff', 'font/woff'],
-    ...['shelf', 'table', 'vine'].map(id => [`/game-library/${id}.svg`, 'image/svg+xml']),
+    ...['room', 'table', 'leaves'].map(id => [`/game-library/${id}.webp`, 'image/webp']),
+    ...['shelf', 'vine'].map(id => [`/game-library/${id}.svg`, 'image/svg+xml']),
   ]) {
     const response = await fetch(url + path, { method: 'HEAD' });
     assert.equal(response.status, 200, path);

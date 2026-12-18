@@ -60,7 +60,7 @@ export function createApp(
     const page = path === '/' || Boolean(readDirectoryPath(path) || (path && readRoomPath(path)));
     const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/)
       ?? path?.match(/^\/game-covers\/[a-z0-9-]+\.(webp)$/)
-      ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff)$/);
+      ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff|webp)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
       const body = await readFile(new URL(page ? 'index.html' : path!.slice(1), clientDir));
