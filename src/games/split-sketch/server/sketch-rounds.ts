@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { Server } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { MAX_SKETCH_PLAYERS, MIN_SKETCH_PLAYERS, SKETCH_MINUTES, SKETCH_TEAMS,
+import { MAX_SKETCH_PLAYERS, MIN_SKETCH_PLAYERS, MIN_SKETCH_BATTLE_PLAYERS, MIN_SKETCH_TEAM_PLAYERS, SKETCH_MINUTES, SKETCH_TEAMS,
   type BattleState, type SketchMinutes, type SketchMode, type SketchReply, type SketchState,
   type SketchTeam, type SketchTeamStatus } from '../shared/sketch.js';
 import { createSketchLane, fail, remaining, shuffle, type SketchDurations, type SketchLane, type Target } from './sketch-round.js';
@@ -168,10 +168,13 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
     if (mode === 'battle') {
       const red = active.filter(player => choices.get(player.id) === 'red');
       const blue = active.filter(player => choices.get(player.id) === 'blue');
-      if (red.length < 2 || red.length > 4 || red.length !== blue.length || red.length + blue.length !== active.length) {
-        return fail('Connect equal Red and Blue teams of 2–4 players.');
+      if (active.length > MAX_SKETCH_PLAYERS || red.length < MIN_SKETCH_TEAM_PLAYERS
+        || blue.length < MIN_SKETCH_TEAM_PLAYERS || red.length + blue.length !== active.length) {
+        return fail('Assign every connected player, with at least two on each team.');
       }
-      if (targets.filter(target => target.parts.length >= red.length - 1).length < 2) {
+      const mostDrawers = Math.max(red.length, blue.length) - 1;
+      // Either lane must have a compatible target even while the other lane holds a reservation.
+      if (targets.filter(target => target.parts.length >= mostDrawers).length < 2) {
         return fail('Two different compatible targets are required.');
       }
       battle = { id: randomUUID(), due: performance.now() + (durations.battle ?? minutes * 60_000),
@@ -232,8 +235,11 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
         if (typeof reply !== 'function') return;
         if (!host() || coop || battle || mode !== 'battle') return reply(fail('Only the host can shuffle teams in the lobby.'));
         const active = players();
-        if (![4, 6, 8].includes(active.length)) return reply(fail('Connect 4, 6 or 8 players before shuffling.'));
-        shuffle(active).forEach((who, index) => choices.set(who.id, index < active.length / 2 ? 'red' : 'blue'));
+        if (active.length < MIN_SKETCH_BATTLE_PLAYERS || active.length > MAX_SKETCH_PLAYERS) {
+          return reply(fail('Connect 4–8 players before shuffling.'));
+        }
+        const redCount = Math.floor(active.length / 2) + (active.length % 2 ? randomInt(2) : 0);
+        shuffle(active).forEach((who, index) => choices.set(who.id, index < redCount ? 'red' : 'blue'));
         publishBattle();
         active.forEach(notifyTeam);
         reply({ ok: true });
