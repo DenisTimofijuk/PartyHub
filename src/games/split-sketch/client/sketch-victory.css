@@ -1,0 +1,278 @@
+/* Team Battle results only. The canvas is on a separate, non-interactive plane. */
+body:has(.sketch-battle-finished) .site-header { display: none; }
+.sketch-page.sketch-battle-finished {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  width: 100%;
+  min-height: 100dvh;
+  padding: clamp(2.6rem, 7vh, 4.7rem) clamp(.9rem, 4vw, 4rem) clamp(1.25rem, 4vh, 3rem);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: stretch;
+  color: var(--library-ink);
+  background:
+    radial-gradient(ellipse at 50% 28%, #e8a65133, transparent 39%),
+    radial-gradient(ellipse at 50% 57%, #653268, #271538 59%, #140c25 87%);
+}
+.sketch-battle-finished::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 5.25rem;
+  background: url('/game-library/string-lights.svg') center top / 330px 100px repeat-x;
+  pointer-events: none;
+}
+.sketch-battle-finished > :is(h1, .eyebrow) { display: none; }
+.sketch-battle-finished:has(.victory-font-ready) { font-family: var(--library-display); }
+.sketch-battle-finished .room-nav { z-index: 3; align-items: center; }
+.sketch-battle-finished .room-nav .back { margin: 0; color: var(--library-ink); }
+.sketch-battle-finished .victory-controls { display: flex; flex-wrap: wrap; gap: .75rem; }
+.sketch-battle-finished .victory-controls button { min-height: 2.75rem; }
+.sketch-battle-finished #battle-lobby {
+  border: 1px solid var(--library-button-border);
+  background: var(--library-button);
+  box-shadow: var(--library-button-shadow);
+  color: #381b16;
+  font-weight: 900;
+}
+.sketch-battle-finished #battle-lobby:hover:not(:disabled) { background: var(--library-button-hover); }
+.sketch-battle-finished .victory-controls [data-end-room] { background: #261537; border-color: #896589; color: var(--library-ink); }
+.sketch-battle-finished :is(button, a):focus-visible { outline-color: var(--library-focus); }
+.sketch-battle-finished #sketch-error { z-index: 3; text-align: center; }
+.sketch-battle-finished #battle-display { display: grid; align-items: center; }
+
+.sketch-victory { text-align: center; }
+.sketch-victory[data-winner="red"] { --victory-color: #ffafb2; }
+.sketch-victory[data-winner="blue"] { --victory-color: #afe0ff; }
+.sketch-victory[data-winner="tie"] { --victory-color: #ffe294; }
+.victory-content { position: relative; z-index: 2; padding-block: .8rem 1rem; }
+.victory-heading { margin-bottom: clamp(1.65rem, 4.7vh, 3.2rem); }
+.victory-prize {
+  position: relative;
+  width: clamp(5.5rem, min(23vw, 19vh), 13rem);
+  margin: 0 auto;
+  transform-origin: 50% 90%;
+}
+.victory-sparkle {
+  position: absolute;
+  top: 26%;
+  left: -12%;
+  width: 12%;
+  aspect-ratio: 1;
+  background: #ffe895;
+  clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: .8;
+}
+.victory-sparkle:last-child { top: 58%; left: auto; right: -9%; width: 8%; }
+.victory-kicker {
+  margin: .25rem 0 .4rem;
+  color: #ead9ef;
+  font-size: clamp(.72rem, 1.22vw, 1.25rem);
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: .24em;
+}
+.victory-kicker span { color: #ffd98a; }
+#victory-title, .victory-time {
+  margin: 0;
+  font-size: clamp(2.35rem, min(8.7vw, 11.6vh), 8rem);
+  line-height: .96;
+  letter-spacing: -.038em;
+  font-weight: 1000;
+  overflow-wrap: normal;
+  text-shadow: 0 .06em #29152e, 0 .10em #160d23, 0 .15em .24em #170d26bf;
+}
+#victory-title { color: var(--victory-color); }
+.victory-underline {
+  display: block;
+  width: clamp(8rem, 29%, 24rem);
+  height: auto;
+  margin: .33rem auto 0;
+  overflow: visible;
+}
+.victory-time {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  place-items: center;
+  color: #ffdc92;
+  pointer-events: none;
+}
+
+.victory-plinth {
+  position: relative;
+  width: min(81%, 80rem);
+  margin: auto;
+}
+.victory-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(.65rem, 2.6vw, 3rem);
+  padding-inline: clamp(.4rem, 2vw, 2.2rem);
+}
+.victory-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: clamp(.65rem, 1.65vh, 1.2rem) clamp(.42rem, 1.6vw, 1.6rem);
+  border: 1px solid var(--victory-trim);
+  border-radius: clamp(.8rem, 2vw, 1.62rem);
+  background:
+    radial-gradient(ellipse at 18% 0%, #fff8f21c, transparent 63%),
+    linear-gradient(160deg, var(--victory-card-top), var(--team-bg) 70%, #25192e 112%);
+  box-shadow: inset 0 1px #fff3e52b, inset 0 -.3rem .8rem #1a0a333f, 0 .65rem 1.2rem #10071980;
+}
+.victory-card[data-team="red"] { --victory-card-top: #743342; --victory-trim: #b66b79; --victory-entry: -8%; }
+.victory-card[data-team="blue"] { --victory-card-top: #245b8b; --victory-trim: #629ac3; --victory-entry: 8%; }
+.victory-card:not(.victory-highlight) { margin-top: clamp(.45rem, 1.6vh, 1rem); }
+.victory-card[data-edge-glow] {
+  --edge-glow-shadow: inset 0 1px #fff9bb80, 0 0 0 1px #ffd376, 0 0 1.65rem #f8b23b62, 0 .65rem 1.2rem #10071980;
+  --edge-sweep-radius: clamp(.8rem, 2vw, 1.62rem);
+  border-color: #ffd376;
+}
+.victory-rank {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  translate: 0 -52%;
+  display: flex;
+  justify-content: center;
+  font-size: clamp(.68rem, 1.15vw, 1.1rem);
+}
+.victory-card h3 {
+  color: var(--team-color);
+  font-size: clamp(1.06rem, min(3.55vw, 5vh), 3.3rem);
+  font-weight: 950;
+  line-height: 1.04;
+  margin: .16em 0 .12em;
+}
+.victory-points {
+  margin: 0;
+  font-size: clamp(3rem, min(10vw, 14vh), 9rem);
+  line-height: .94;
+  font-weight: 1000;
+  font-variant-numeric: tabular-nums;
+}
+.victory-final-score {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.victory-unit { margin: .35rem 0 .6rem; color: #eddef3; font-size: clamp(.68rem, 1.4vw, 1.28rem); }
+.victory-names {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .2em .5em;
+  min-height: 2.5em;
+  margin: auto 0 0;
+  padding: .55em 0 .15em;
+  border-top: 1px solid #fff3eb42;
+  list-style: none;
+  color: #fff3ea;
+  font-size: clamp(.78rem, 1.55vw, 1.55rem);
+  line-height: 1.25;
+}
+.victory-names li { overflow-wrap: anywhere; max-width: 100%; }
+.victory-names li + li::before { content: '·'; margin-right: .5em; color: #ffd388; }
+.victory-platform {
+  position: relative;
+  z-index: 2;
+  height: clamp(.72rem, 2.2vh, 1.6rem);
+  border-radius: .5rem;
+  background:
+    linear-gradient(180deg, #ffeaa25c, transparent 21%, #441d17b3 89%),
+    repeating-linear-gradient(3deg, transparent 0 9px, #4a211609 10px 12px),
+    var(--library-wood);
+  box-shadow: inset 0 1px #ffc78fa3, 0 .35rem .65rem #160d24;
+}
+.victory-platform::after {
+  content: '';
+  position: absolute;
+  inset: 100% 4% auto;
+  height: .55rem;
+  border-radius: 0 0 .35rem .35rem;
+  background: linear-gradient(90deg, #512b24, #a3663a, #502820);
+}
+.victory-meeple {
+  position: absolute;
+  z-index: 3;
+  bottom: 1%;
+  width: clamp(2.6rem, min(8.7vw, 15vh), 9rem);
+  height: auto;
+  pointer-events: none;
+  transform-origin: 50% 95%;
+  filter: drop-shadow(.25rem .4rem .3rem #180c24c4);
+}
+.victory-meeple:nth-last-child(2) {
+  left: 0;
+  translate: -72%;
+  rotate: -13deg;
+  filter: hue-rotate(-48deg) drop-shadow(.25rem .4rem .3rem #180c24c4);
+}
+.victory-meeple:last-child { right: 0; translate: 72%; rotate: 13deg; }
+.victory-fireworks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .victory-animate .victory-time { display: grid; animation: victory-time .88s ease both; }
+  .victory-animate .victory-plinth { animation: victory-reveal .55s .65s ease-out both; }
+  .victory-animate .victory-card { animation: victory-card .62s .67s cubic-bezier(.16, 1, .3, 1) both; }
+  .victory-animate .victory-heading { animation: victory-reveal .42s 1.65s ease-out both; }
+  .victory-ambient .celebration-trophy { animation: celebration-trophy-rock 7s ease-in-out infinite; }
+  .victory-animate .celebration-trophy {
+    animation: celebration-trophy-arrive .78s 1.65s both, celebration-trophy-rock 7s 2.43s ease-in-out infinite;
+  }
+  .victory-animate .celebration-ribbon { animation: celebration-ribbon-unfold .46s 1.85s both; }
+  .victory-ambient .victory-sparkle { animation: victory-twinkle 6s ease-in-out infinite; }
+  .victory-ambient .victory-sparkle:last-child { animation-delay: -2.6s; }
+  .victory-animate .victory-meeple { animation: victory-hop .62s 2.1s 2; }
+  .victory-animate .victory-meeple:last-child { animation-delay: 2.33s; }
+}
+@keyframes victory-time {
+  0% { opacity: 0; transform: scale(.79); }
+  26% { opacity: 1; transform: scale(1.065); }
+  45%, 70% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes victory-card { from { opacity: 0; transform: translateX(var(--victory-entry)); } }
+@keyframes victory-reveal { from { opacity: 0; translate: 0 .4rem; } }
+@keyframes victory-hop { 50% { transform: translateY(-13%) rotate(9deg); } }
+@keyframes victory-twinkle { 0%, 28%, 100% { opacity: .38; scale: .8; } 14% { opacity: .98; scale: 1.18; } }
+
+@media (max-width: 53rem) {
+  .victory-plinth { width: min(89%, 40rem); }
+  .victory-meeple { width: clamp(2rem, 7vw, 3.7rem); translate: none; }
+}
+@media (max-width: 36rem) {
+  .victory-plinth { width: 100%; }
+  .victory-meeple { display: none; }
+  .victory-names { flex-direction: column; align-items: center; }
+  .victory-names li + li::before { content: none; }
+}
+
+/* Keep the cards and platform in view on shallower projector/browser windows. */
+@media (max-height: 53rem) and (min-width: 36.01rem) {
+  .sketch-page.sketch-battle-finished { padding-block: clamp(2.6rem, 6vh, 3.15rem) 1.15rem; }
+  .victory-content { padding-block: .4rem .8rem; }
+  .victory-heading { margin-bottom: clamp(1.6rem, 3.5vh, 2rem); }
+  .victory-prize { width: clamp(4.5rem, 16.5vh, 8.5rem); }
+  #victory-title, .victory-time { font-size: clamp(2.35rem, 10.4vh, 5.5rem); }
+  .victory-points { font-size: clamp(3rem, 12.2vh, 6.3rem); }
+}
