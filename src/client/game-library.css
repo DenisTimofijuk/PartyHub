@@ -1,23 +1,4 @@
-@font-face {
-  font-family: Nunito;
-  src: url('/game-library/nunito.woff') format('woff');
-  font-weight: 200 1000;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: Kalam;
-  src: url('/game-library/kalam.woff') format('woff');
-  font-weight: 400;
-  font-display: swap;
-}
-
 .library-room {
-  --library-ink: #fff7ea;
-  --library-gold: #ffce27;
-  --library-deep: #200d37;
-  --library-display: Nunito, ui-rounded, system-ui, sans-serif;
-  --library-wood: linear-gradient(90deg, #3e1b18, #8b472c 21%, #d38552 55%, #804023 78%, #401a17);
   display: grid;
   align-items: center;
   color: var(--library-ink);
@@ -125,13 +106,13 @@
 .library-browse {
   display: inline-flex; gap: .55em; align-items: center; justify-content: center;
   min-height: 3rem; padding: .29em .73em; color: var(--library-deep);
-  background: linear-gradient(#ffe676, #ffcf23 56%, #f5a909); border: 1px solid #ffe99b;
+  background: var(--library-button); border: 1px solid var(--library-button-border);
   border-radius: 1rem; text-decoration: none; white-space: nowrap; font: 900 clamp(1.05rem, 1.72vw, 2.03rem)/1.12 var(--library-display);
-  box-shadow: 0 .22em #a55618, 0 0 1.2rem #f7a62250;
+  box-shadow: var(--library-button-shadow);
 }
-.library-browse:hover { background: #ffe66c; }
+.library-browse:hover { background: var(--library-button-hover); }
 .library-browse span { font-size: 1.55em; line-height: .8; }
-.library-browse:focus-visible, .library-box:focus-visible { outline: 3px dashed #fff8f1; outline-offset: 6px; }
+.library-browse:focus-visible, .library-box:focus-visible { outline: 3px dashed var(--library-focus); outline-offset: 6px; }
 
 .library-collection { grid-area: collection; min-width: 0; position: relative; }
 .library-collection-head {

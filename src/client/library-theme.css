@@ -1,0 +1,26 @@
+@font-face {
+  font-family: Nunito;
+  src: url('/game-library/nunito.woff') format('woff');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Kalam;
+  src: url('/game-library/kalam.woff') format('woff');
+  font-weight: 400;
+  font-display: swap;
+}
+
+.library-room, .room-entry {
+  --library-ink: #fff7ea;
+  --library-gold: #ffce27;
+  --library-deep: #200d37;
+  --library-display: Nunito, ui-rounded, system-ui, sans-serif;
+  --library-wood: linear-gradient(90deg, #3e1b18, #8b472c 21%, #d38552 55%, #804023 78%, #401a17);
+  --library-button: linear-gradient(#ffe676, #ffcf23 56%, #f5a909);
+  --library-button-hover: #ffe66c;
+  --library-button-border: #ffe99b;
+  --library-button-shadow: 0 .22em #a55618, 0 0 1.2rem #f7a62250;
+  --library-focus: #fff8f1;
+}

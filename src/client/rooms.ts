@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { mountRoomEntry } from './room-entry.js';
 import { isPhoneOrigin } from '../shared/join-origin.js';
 import { io, type Socket } from 'socket.io-client';
 import { ROOM_GAMES, ROOM_ID, roomPath, type RoomGame, type ClientEvents, type CreatedRoom, type RoomInfo, type ServerEvents } from '../shared/lobby.js';
@@ -36,18 +37,20 @@ export interface DirectoryView {
 export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, lead, actions }: DirectoryView) {
   const { name, api, hostPrefix } = ROOM_GAMES[game];
   const back = '<a class="back" href="/">← All games</a>';
+  document.title = `${title} · PartyHub`;
   app.innerHTML = `
-    ${actions ? `<nav class="room-nav">${back}${actions.markup}</nav>` : back}
+    <nav class="room-nav">${back}${actions?.markup ?? ''}</nav>
     <p class="eyebrow">${name}</p>
     <h1>${title}</h1>
     <p class="lead">${lead}</p>
-    <button class="room-button" type="button" id="create-room">Host room</button>
+    <button class="room-button entry-primary" type="button" id="create-room">Host room</button>
     <p id="directory-message" class="status" role="status"></p>
     <section class="panel room-directory" aria-label="Hosted rooms">
       <h2>Hosted rooms</h2>
-      <ul class="roster" id="room-list"></ul>
+      <ul class="roster" id="room-list"><li>Loading rooms…</li></ul>
     </section>`;
   actions?.mount(app);
+  mountRoomEntry(app, 'Loading rooms…');
   const create = document.querySelector<HTMLButtonElement>('#create-room')!;
   const message = document.querySelector('#directory-message')!;
   const list = document.querySelector('#room-list')!;
@@ -78,10 +81,15 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
         const display = document.createElement('a');
         display.href = roomPath(game, room.id);
         display.textContent = 'Open display';
+        display.className = 'entry-secondary';
         const phone = document.createElement('a');
         phone.href = roomPath(game, room.id, true);
         phone.textContent = 'Join as player';
-        row.append(label, display, phone);
+        phone.className = 'entry-secondary';
+        const links = document.createElement('div');
+        links.className = 'entry-room-actions';
+        links.append(display, phone);
+        row.append(label, links);
         return row;
       }));
       if (!rooms.length) {
@@ -94,6 +102,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
       list.replaceChildren();
       const unavailable = document.createElement('li');
       unavailable.textContent = 'Could not load rooms. Retrying…';
+      unavailable.className = 'entry-error';
       list.append(unavailable);
     } finally {
       loading = false;
@@ -103,6 +112,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
   create.addEventListener('click', async () => {
     if (create.disabled) return;
     message.textContent = '';
+    message.classList.remove('entry-error');
     create.disabled = true;
     try {
       // Hosting requires tab storage so the private credential never goes in the URL.
@@ -115,6 +125,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
       sessionStorage.setItem(hostKey(game, room.id), room.hostToken);
       location.assign(roomPath(game, room.id));
     } catch (error) {
+      message.classList.add('entry-error');
       message.textContent = error instanceof Error ? error.message : 'Could not host a room.';
       create.disabled = false;
     }

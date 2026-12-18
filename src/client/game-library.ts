@@ -1,4 +1,5 @@
 import { ROOM_GAMES, roomGames, type RoomGame } from '../shared/lobby.js';
+import { loadLibraryFonts, libraryDisplayFont } from './library-fonts.js';
 import './game-library.css';
 
 const details: Record<RoomGame, { description: string; players: string; style: string; genre: string }> = {
@@ -117,20 +118,7 @@ export function mountGameLibrary(app: HTMLElement) {
   select(0);
 
   // Let the art load in parallel, but reveal the headings only in their final font.
-  let timer: number | undefined;
-  const deadline = new Promise<void>(resolve => {
-    timer = window.setTimeout(resolve, 1500);
-  });
-  const loadFont = (font: string) => document.fonts.load(font).then(faces => faces.length > 0, () => false);
-  let displayReady = false;
-  let signReady = false;
-  const fonts = Promise.all([
-    loadFont('900 1rem Nunito').then(loaded => { displayReady = loaded; }),
-    loadFont('400 1rem Kalam').then(loaded => { signReady = loaded; }),
-  ]);
-  void Promise.race([fonts, deadline]).then(() => {
-    window.clearTimeout(timer);
-    // Keep a stable fallback if either font arrives after the page is already visible.
+  void loadLibraryFonts(libraryDisplayFont, '400 1rem Kalam').then(([displayReady, signReady]) => {
     app.classList.toggle('library-system-font', !displayReady);
     app.classList.toggle('library-chalk-font', signReady);
     app.querySelector('.library-loading')?.remove();
