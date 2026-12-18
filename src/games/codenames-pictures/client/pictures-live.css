@@ -202,6 +202,31 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
   }
 }
 
+/* The roster reflects the same live turn as the shared status strip. */
+.picture-team-glow { display: none; }
+:is([data-picture-turn-team="red"] .picture-team-red, [data-picture-turn-team="blue"] .picture-team-blue) {
+  position: relative;
+  box-shadow: 0 0 0 1px #ffcf74c7, 0 0 .65rem #ffba464f;
+}
+@supports (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :is([data-picture-turn-team="red"] .picture-team-red, [data-picture-turn-team="blue"] .picture-team-blue) .picture-team-glow {
+      display: block; position: absolute; inset: -2px;
+      pointer-events: none;
+      opacity: .75;
+      filter: blur(1.6px) drop-shadow(0 0 .18rem #ffc13c);
+      --library-sweep-width: 4px;
+      --library-sweep-radius: .7rem;
+      --library-sweep-time: 6s;
+    }
+  }
+}
+@media (forced-colors: active) {
+  :is([data-picture-turn-team="red"] .picture-team-red, [data-picture-turn-team="blue"] .picture-team-blue) {
+    outline: 2px solid Highlight;
+  }
+}
+
 /* Keep vote marks away from the readable card art and maintain the original artwork aspect ratio. */
 [data-pictures-play] .pictures-board { gap: clamp(.2rem, .75vmin, .65rem); }
 [data-pictures-play] .pictures-board li {

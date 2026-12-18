@@ -23,6 +23,7 @@ export const setupPanel = `
     <div class="picture-teams">
       ${PICTURE_TEAMS.map(team => `
         <section class="picture-team picture-team-${team}" aria-labelledby="picture-heading-${team}">
+          <span class="picture-team-glow library-edge-sweep" aria-hidden="true"></span>
           <h3 id="picture-heading-${team}">${teamName[team]} team</h3>
           <p class="muted picture-team-status" id="picture-status-${team}"></p>
           <ul class="roster" id="picture-roster-${team}"></ul>
