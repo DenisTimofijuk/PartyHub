@@ -199,18 +199,18 @@
   background-image: url('/game-library/vine.webp');
   filter: drop-shadow(.3rem .5rem .3rem #180c19ba);
 }
+/* These props are rooted to the scene floor, not the independently sized furniture. */
+.library-table, .library-leaves { bottom: -.375rem; }
 .library-table {
-  right: clamp(-3.4rem, -2.5vw, -.5rem);
-  bottom: clamp(-10.1rem, -11vw, -7.5rem);
-  width: clamp(17rem, 29vw, 34.5rem);
+  right: -.45rem;
+  width: min(29vw, 34.5rem, 58svh);
   aspect-ratio: 880 / 587;
   background-image: url('/game-library/table.webp');
   filter: blur(clamp(1.5px, .19vw, 4px));
 }
 .library-leaves {
-  left: clamp(-3rem, -2.4vw, -1.05rem);
-  bottom: clamp(-8rem, -6.8vw, -5rem);
-  width: clamp(9.5rem, 13.4vw, 15.25rem);
+  left: -.5rem;
+  width: min(13.4vw, 15.25rem, 25svh);
   aspect-ratio: 1;
   background-image: url('/game-library/leaves.webp');
   filter: blur(clamp(2px, .29vw, 6px));
