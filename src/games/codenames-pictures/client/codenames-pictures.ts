@@ -103,8 +103,8 @@ function showPicturesPlayer(app: HTMLElement, id: string) {
     <nav class="room-nav"><a class="back" href="${path}">← Switch room</a>${pictureRules}</nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
     <h1 class="picture-room-title library-chalk">${name}</h1>
-    <section class="panel">
-      <span class="picture-turn-glow library-edge-sweep" aria-hidden="true"></span>
+    <section class="panel edge-glow">
+      <span class="edge-glow-sweep" aria-hidden="true"></span>
       <span class="picture-action-status" role="status"></span>
       <div id="picture-join-fields">${joinForm('Scout', `
         <label for="picture-join-team">Team</label>

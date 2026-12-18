@@ -1,0 +1,40 @@
+/* Opt-in border; the sweep is decorative and never affects layout or taps. */
+.edge-glow[data-edge-glow] {
+  position: relative;
+  box-shadow: var(--edge-glow-shadow, 0 0 0 1px #ffcf74, 0 0 .85rem #ffba466e);
+}
+.edge-glow-sweep { display: none; pointer-events: none; }
+@property --edge-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@supports (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .edge-glow[data-edge-glow] > .edge-glow-sweep {
+      display: block;
+      position: absolute;
+      inset: var(--edge-sweep-inset, -2px);
+      filter: var(--edge-sweep-filter, blur(1.7px) drop-shadow(0 0 .25rem #ffc13c));
+    }
+    .edge-glow-sweep::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      padding: var(--edge-sweep-width, 4px);
+      border-radius: var(--edge-sweep-radius, 1rem);
+      /* Two opposite pools of light, feathered from clear to amber to warm cream. */
+      background: conic-gradient(from var(--edge-glow-angle),
+        transparent 0deg 62deg, #ffc25375 75deg, #fff2c7ee 90deg, #ffc25375 105deg,
+        transparent 118deg 242deg, #ffc25375 255deg, #fff2c7ee 270deg, #ffc25375 285deg,
+        transparent 298deg 360deg);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      animation: edge-glow-lap var(--edge-sweep-time, 6s) linear infinite;
+    }
+  }
+}
+@keyframes edge-glow-lap { to { --edge-glow-angle: 360deg; } }
+@media (forced-colors: active) {
+  .edge-glow[data-edge-glow]:not(:focus-visible) { outline: 2px solid Highlight; }
+}

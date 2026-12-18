@@ -55,10 +55,10 @@ export function mountGameLibrary(app: HTMLElement) {
       <div class="library-cabinet">
         <div class="library-vine" aria-hidden="true"></div>
         <div class="library-shelves" role="group" aria-label="Choose a game" aria-description="Use the arrow keys to select a game.">
-          ${roomGames.map(id => `<button class="library-box" type="button" aria-label="${ROOM_GAMES[id].name}"
+          ${roomGames.map(id => `<button class="library-box edge-glow" type="button" aria-label="${ROOM_GAMES[id].name}"
             aria-pressed="false" tabindex="-1">
             <img src="${cover(id)}" alt="" width="1024" height="1536">
-            <span class="library-box-spark library-edge-sweep" aria-hidden="true"></span>
+            <span class="library-box-spark edge-glow-sweep" aria-hidden="true"></span>
           </button>`).join('')}
         </div>
       </div>
@@ -79,12 +79,14 @@ export function mountGameLibrary(app: HTMLElement) {
     if (index === selected) return;
     if (selected !== -1) {
       boxes[selected].setAttribute('aria-pressed', 'false');
+      boxes[selected].removeAttribute('data-edge-glow');
       boxes[selected].tabIndex = -1;
     }
     selected = index;
     const id = roomGames[selected];
     const game = ROOM_GAMES[id];
     boxes[selected].setAttribute('aria-pressed', 'true');
+    boxes[selected].setAttribute('data-edge-glow', '');
     boxes[selected].tabIndex = 0;
     title.textContent = game.name;
     description.textContent = details[id].description;

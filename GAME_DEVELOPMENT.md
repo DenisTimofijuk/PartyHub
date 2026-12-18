@@ -15,6 +15,11 @@ Start with one playable round: host a room, join by QR, play, show results, and 
 - Design the shared screen for viewing and the phone for touch or private information. For held controls, reset on release, cancellation, or focus loss, and expire stale input on the server. Keep optional local assets out of the image; use the [existing read-only mount pattern](README.md#codenames-pictures-rules) when needed.
 - Clear only round state on replay. Reconnects recover the same identity and current authorized view. Release input on disconnect and stop game-owned timers when the shared room is ended or expires.
 
+## Reuse optional turn cues
+
+- Use `createTurnHaptics()` from [the shared client helper](src/client/turn-haptics.ts) on a player's phone. Call `update(phaseKey, canAct)` with a stable server-derived key for each phase, including non-actionable phases, and call `reset()` on disconnect. The first state is a baseline; only a new actionable phase can buzz. A visible tab, prior interaction and browser support are needed, so keep a visual cue.
+- For the gold border, add `class="edge-glow"` to the target and a direct child `<span class="edge-glow-sweep" aria-hidden="true"></span>`. Toggle `data-edge-glow` on the target. [The shared CSS](src/client/edge-glow.css) includes a static reduced-motion outline; keep labels or other readable turn cues in place.
+
 ## Verify the playable slice
 
 Use deterministic rules tests and focused Socket.IO checks. Follow the [local test commands](README.md#development) and existing tests for [platform](tests/platform/), [Racing](tests/micro-racing/), and [Codenames](tests/codenames-pictures/). Check parallel rooms, host/display/player permissions, reconnect without duplicates, start through replay, and ending one room without affecting another. On a real TV and phones, check QR joining, legibility, and touch response over Wi-Fi.
