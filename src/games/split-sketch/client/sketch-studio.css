@@ -1,0 +1,239 @@
+/* Sketchbook Studio. The join form and the existing victory presentation keep their own styles. */
+body.sketch-room:not(.room-entry, :has(.sketch-battle-finished)) {
+  color: var(--library-ink);
+  font-family: var(--library-display);
+  background: var(--library-room-background);
+  --line: #8965898c;
+  --muted: #d7c6de;
+  --panel: #291738;
+}
+body.sketch-room.studio-system-font:not(.room-entry) { --library-display: ui-rounded, system-ui, sans-serif; }
+.studio-loading { text-align: center; margin: 3rem 1rem; font: 700 1.15rem system-ui, sans-serif; }
+.sketch-room.room-entry .studio-loading { display: none; }
+.studio-loading-fonts:not(.room-entry) > :is(.site-header, .sketch-page) { visibility: hidden; }
+
+:where(.sketch-room:not(.room-entry, :has(.sketch-battle-finished))) .site-header {
+  padding: .55rem max(1rem, calc((100% - 112rem) / 2));
+}
+:where(.sketch-room:not(.room-entry, :has(.sketch-battle-finished))) .brand { font-weight: 1000; }
+:where(.sketch-room:not(.room-entry, :has(.sketch-battle-finished))) .brand span { color: var(--library-gold); }
+
+:where(.sketch-room:not(.room-entry)) .sketch-page:not(.sketch-battle-finished) {
+  --accent: var(--library-gold);
+  padding-block: .7rem 1.4rem;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page :is(a, button, input, select):focus-visible {
+  outline: 3px dashed var(--library-focus);
+  outline-offset: 3px;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page .studio-title {
+  margin: .15rem 0 .65rem;
+  font-size: clamp(1.7rem, 3.2vw, 2.85rem);
+  line-height: 1;
+  letter-spacing: -.025em;
+}
+:where(.sketch-room.studio-chalk-font:not(.room-entry)) .sketch-page .studio-title {
+  font: 400 clamp(1.7rem, 3.2vw, 2.85rem)/1 Kalam, var(--library-display);
+  letter-spacing: normal;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page .back { color: inherit; margin: 0; }
+:where(.sketch-room:not(.room-entry)) .sketch-page .back,
+:where(.sketch-room:not(.room-entry)) .sketch-page .room-button {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-page .room-nav { align-items: center; margin-bottom: .35rem; }
+
+.sketch-display:not(.sketch-battle-finished) { width: min(112rem, calc(100% - 2rem)); }
+.sketch-display .lead { font-size: 1rem; margin-bottom: 1rem; }
+.sketch-display .sketch-lobby { grid-template-columns: minmax(0, 1fr) minmax(18rem, 28rem); }
+.sketch-display[data-sketch-phase="lobby"]:not(.sketch-battle-active) .sketch-lobby {
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+}
+.sketch-display[data-sketch-phase="lobby"]:not(.sketch-battle-active) > :is(.eyebrow, .studio-title, .lead) {
+  margin-inline-start: max(0px, calc((100% - 70rem) / 2));
+}
+.sketch-display .studio-room-panel {
+  border: 3px solid transparent;
+  background: linear-gradient(140deg, #391e4a, #231332) padding-box, var(--library-wood) border-box;
+  box-shadow: inset 0 0 0 1px #efb3614d, 0 .4rem 1.1rem #10071980;
+}
+.sketch-display .studio-room-panel, .sketch-display .studio-composite { padding: clamp(.85rem, 1.3vw, 1.5rem); }
+.sketch-display .studio-room-panel > h2 { margin: .1rem 0 .75rem; }
+.sketch-display .studio-room-panel > p { margin-block: .35rem; }
+.sketch-display .studio-room-panel > :is(.sketch-score, .sketch-clock) { color: var(--library-ink); }
+.sketch-display .qr-area img { width: min(12rem, 100%); }
+.sketch-display[data-sketch-phase="lobby"] .qr-area img { width: min(15rem, 100%); }
+.sketch-display .sketch-lobby .roster li { font-size: clamp(.95rem, 1.15vw, 1.25rem); }
+.sketch-display .battle-settings { min-inline-size: 0; }
+.sketch-display .studio-setting {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+}
+.sketch-display #battle-options .studio-setting label { margin: 0; }
+@media (min-width: 36rem) {
+  .sketch-display .battle-settings:has(#battle-options:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sketch-display #battle-options:not([hidden]) { display: contents; }
+  .sketch-display #battle-shuffle { grid-column: 2; justify-self: start; }
+}
+.sketch-display .battle-settings select {
+  min-height: 2.75rem; padding: .45rem .6rem;
+  color: var(--library-ink); background: #21112f;
+  border: 1px solid var(--line); border-radius: .5rem; font: inherit;
+}
+.sketch-display #battle-shuffle,
+.sketch-display #sketch-reset {
+  background: #40264f;
+  color: var(--library-ink);
+  border: 1px solid var(--line);
+}
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby {
+  grid-template-areas: 'paper roster' 'paper join';
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 24vw, 23rem);
+}
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) #sketch-result { grid-area: paper; }
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby aside { grid-area: roster; }
+.sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) #sketch-join { grid-area: join; }
+.studio-composite { min-width: 0; }
+.studio-composite h2 { margin: 0 0 .5rem; font-size: clamp(1.25rem, 2vw, 1.8rem); }
+
+/* Give each paper a stable size across progress, guessing, and the answer reveal. */
+.studio-paper {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: clamp(15rem, 58dvh, 43rem);
+  min-width: 0;
+  overflow: hidden;
+  color: #38293d;
+  background: #fff5e3;
+  border-radius: .58rem;
+  box-shadow: inset 0 0 1.2rem #a9703830;
+}
+.studio-paper-progress {
+  margin: 0;
+  padding: 1rem;
+  font-size: clamp(1.1rem, 2.15vw, 2rem);
+  font-weight: 850;
+  text-align: center;
+}
+.studio-paper canvas.sketch-art {
+  width: 100%; height: 100%; max-height: none; min-height: 0; min-width: 0;
+  background: transparent; object-fit: contain;
+}
+.sketch-display .battle-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  padding: .4rem .8rem;
+  margin: 0 0 .65rem;
+  border: 2px solid transparent;
+  border-radius: .65rem;
+  background: linear-gradient(110deg, #352043, #291738) padding-box, var(--library-wood) border-box;
+}
+.sketch-display #battle-title { font-size: clamp(1.08rem, 2.3vw, 1.85rem); }
+.sketch-display .battle-clock { color: var(--library-ink); font-size: clamp(1.15rem, 2.5vw, 2.35rem); }
+.sketch-display .battle-team, .sketch-display .studio-composite {
+  --edge-glow-shadow: 0 0 0 1px #ffcf748f, 0 0 .7rem #ffba4645;
+}
+.sketch-display .battle-team > .edge-glow-sweep, .sketch-display .studio-composite > .edge-glow-sweep {
+  opacity: .6;
+  --edge-sweep-time: 7s;
+}
+.sketch-display .battle-team {
+  --studio-footer-height: clamp(3.55rem, 6.4vw, 4.7rem);
+  background: linear-gradient(160deg, var(--team-bg), #261433 30%);
+  padding: clamp(.6rem, 1.05vw, 1.15rem);
+  border-radius: .85rem;
+}
+.studio-team-header {
+  min-height: 2.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: .55rem;
+  margin-bottom: .45rem;
+}
+.studio-team-header h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: clamp(1rem, 2.2vw, 1.85rem);
+}
+.studio-team-header .battle-points {
+  padding-inline: .35em;
+  border: 1px solid currentColor;
+  border-radius: .32rem;
+  font-size: 1em;
+}
+.studio-team-header .sketch-clock { color: var(--library-ink); margin: 0; }
+.battle-team .studio-paper { height: clamp(11rem, 53dvh, 38rem); }
+.studio-team-footer { height: var(--studio-footer-height); overflow: auto; }
+.studio-team-footer :is(.battle-round, .battle-progress) {
+  margin: .28rem 0 0;
+  font-size: clamp(.78rem, 1.25vw, 1.12rem);
+}
+
+:where(.sketch-room:not(.room-entry)) .sketch-display .sketch-actions :is(#sketch-start, #sketch-next),
+:where(.sketch-room:not(.room-entry)) .sketch-phone :is(#sketch-submit, #sketch-answer button) {
+  color: var(--library-deep);
+  background: var(--library-button);
+  border: 1px solid var(--library-button-border);
+  box-shadow: var(--library-button-shadow);
+  font-weight: 900;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone {
+  width: min(31rem, calc(100% - 1rem));
+  max-width: none;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone .studio-phone-panel {
+  padding: clamp(.7rem, 3vw, 1rem);
+  background: linear-gradient(135deg, #391e4a, #241536);
+  border-radius: .9rem;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone[data-sketch-task] #player-status { display: none; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone .sketch-clock {
+  margin: .25rem 0;
+  color: var(--library-ink);
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone :is(#sketch-target, #sketch-component) {
+  line-height: 1.22;
+  margin: .35rem 0;
+  letter-spacing: normal;
+  text-transform: none;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-target { font-size: clamp(1.05rem, 4vw, 1.26rem); }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-component { font-size: clamp(.92rem, 3.6vw, 1.06rem); }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-tools canvas {
+  max-height: min(53dvh, 27rem);
+  background: #fff5e3;
+  margin-top: .55rem;
+}
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-tools .sketch-actions { display: grid; grid-template-columns: 1fr 1fr 1.45fr; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-tools .sketch-actions button { min-height: 2.75rem; padding-inline: .4rem; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone #sketch-answer input { background: #21112f; font-size: 1rem; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone .sketch-tip { font-size: .82rem; margin: .7rem 0 .15rem; }
+:where(.sketch-room:not(.room-entry)) .sketch-phone .status:empty { display: none; }
+
+@media (max-width: 52rem) {
+  .sketch-display .sketch-lobby,
+  .sketch-display[data-sketch-phase="lobby"]:not(.sketch-battle-active) .sketch-lobby,
+  .sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .sketch-display[data-sketch-phase]:not([data-sketch-phase="lobby"]) .sketch-lobby { grid-template-areas: 'paper' 'roster' 'join'; }
+}
+@media (max-width: 36rem) {
+  .sketch-display:not(.sketch-battle-finished) { width: calc(100% - 1rem); }
+  .sketch-display .battle-header { grid-template-columns: 1fr auto; }
+  .sketch-display .battle-panels { grid-template-columns: minmax(0, 1fr); }
+  .studio-paper, .battle-team .studio-paper { height: auto; aspect-ratio: 4 / 3; }
+}

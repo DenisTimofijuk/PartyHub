@@ -15,12 +15,20 @@ export function mountBattleDisplay(panel: HTMLElement) {
       <p class="sketch-clock battle-clock"></p>
     </header>
     <div class="battle-panels">
-      ${SKETCH_TEAMS.map(team => `<section class="panel battle-team" data-team="${team}" aria-label="${teamName(team)} team">
-        <h3>${teamName(team)} <span class="battle-points">0</span></h3>
-        <p class="battle-round"></p>
-        <p class="sketch-clock"></p>
-        <p class="battle-progress" role="status"></p>
-        <canvas class="sketch-art" aria-label="${teamName(team)} combined picture" role="img" hidden></canvas>
+      ${SKETCH_TEAMS.map(team => `<section class="panel battle-team edge-glow" data-team="${team}" aria-label="${teamName(team)} team">
+        <span class="edge-glow-sweep" aria-hidden="true"></span>
+        <header class="studio-team-header">
+          <h3>${teamName(team)} team <span class="battle-points">0</span></h3>
+          <p class="sketch-clock"></p>
+        </header>
+        <div class="studio-paper">
+          <p class="studio-paper-progress" role="status"></p>
+          <canvas class="sketch-art" aria-label="${teamName(team)} combined picture" role="img" hidden></canvas>
+        </div>
+        <div class="studio-team-footer">
+          <p class="battle-round"></p>
+          <p class="battle-progress" role="status"></p>
+        </div>
       </section>`).join('')}
     </div>
     <div class="sketch-actions"><button type="button" class="room-button end-room" id="battle-lobby" hidden>End match</button></div>
@@ -34,6 +42,7 @@ export function mountBattleDisplay(panel: HTMLElement) {
     const points = section.querySelector('.battle-points')!;
     const round = section.querySelector('.battle-round')!;
     const progress = section.querySelector('.battle-progress')!;
+    const paperProgress = section.querySelector<HTMLElement>('.studio-paper-progress')!;
     const clock = mountSketchCountdown(section.querySelector<HTMLElement>('.sketch-clock')!);
     const art = section.querySelector('canvas')!;
     let lastArt: string | undefined;
@@ -44,20 +53,21 @@ export function mountBattleDisplay(panel: HTMLElement) {
         round.textContent = view ? `Round ${view.number}` + ('guesser' in view ? ` · Guesser: ${view.guesser}` : '') : '';
         clock.set(view?.phase === 'result' ? 'Next round' : view?.phase === 'guessing' ? 'Guessing' : 'Drawing',
           view && 'remainingMs' in view ? view.remainingMs : undefined);
-        if (!view) progress.textContent = '';
-        else if (view.phase === 'waiting') progress.textContent = 'Waiting for at least two teammates to connect.';
-        else if (view.phase === 'drawing') progress.textContent = `${view.submitted} of ${view.total} drawings submitted.`
-          + (view.offline ? ` ${view.offline} offline.` : '');
-        else if (view.phase === 'guessing') progress.textContent = view.usedDrafts
-          ? 'Time’s up. Drafts are in. The guesser is answering.' : 'The guesser is answering on their phone.';
-        else progress.textContent = `${sketchOutcomeText[view.outcome]}. The answer was ${view.answer} / ${view.answerLt}.`;
         const picture = view && 'layers' in view ? view : undefined;
+        section.toggleAttribute('data-edge-glow', view?.phase === 'guessing');
+        paperProgress.hidden = Boolean(picture);
+        paperProgress.textContent = view?.phase === 'drawing' ? `${view.submitted} of ${view.total} drawings submitted.`
+          + (view.offline ? ` ${view.offline} offline.` : '')
+          : view?.phase === 'waiting' ? 'Waiting for at least two teammates to connect.' : '';
+        progress.textContent = view?.phase === 'guessing' ? (view.usedDrafts
+          ? 'Time’s up. Drafts are in. The guesser is answering.' : 'The guesser is answering on their phone.')
+          : view?.phase === 'result' ? `${sketchOutcomeText[view.outcome]}. The answer was ${view.answer} / ${view.answerLt}.` : '';
         art.hidden = !picture;
         if (picture && lastArt !== picture.roundId) paintComposite(art, picture.layers);
         if (!picture && lastArt) art.width = 0;
         lastArt = picture?.roundId;
       },
-      offline() { clock.set(''); },
+      offline() { clock.set(''); section.removeAttribute('data-edge-glow'); },
     };
   });
 

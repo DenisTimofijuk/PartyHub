@@ -1,3 +1,5 @@
+import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
+import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { ROOM_GAMES } from '../../../shared/lobby.js';
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
@@ -22,18 +24,35 @@ export const sketchViews = {
   },
 };
 
+function mountStudioTheme(app: HTMLElement) {
+  const { classList } = document.body;
+  const loading = document.createElement('p');
+  loading.className = 'studio-loading';
+  loading.setAttribute('role', 'status');
+  loading.textContent = 'Loading Split Sketch…';
+  app.before(loading);
+  classList.add('sketch-room', 'studio-loading-fonts');
+  void loadLibraryFonts(libraryDisplayFont, librarySignFont).then(([display, chalk]) => {
+    classList.toggle('studio-system-font', !display);
+    classList.toggle('studio-chalk-font', chalk);
+    classList.remove('studio-loading-fonts');
+    loading.remove();
+  });
+}
+
 function showSketchLobby(app: HTMLElement, id: string) {
   document.title = `${name} · PartyHub`;
-  app.classList.add('sketch-page');
+  mountStudioTheme(app);
+  app.classList.add('sketch-page', 'sketch-display');
   app.innerHTML = `
     <nav class="room-nav"><a class="back" href="${path}">← Split Sketch rooms</a>
       <div class="victory-controls"><button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
     </nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
-    <h1>${name}</h1>
+    <h1 class="studio-title library-chalk">${name}</h1>
     <p class="lead">One player guesses. Everyone else draws a piece on their phone. When everyone submits or time is up, the guesser answers on their phone.</p>
     <div class="sketch-lobby">
-      <section id="sketch-join" class="panel">
+      <section id="sketch-join" class="panel studio-room-panel">
         <h2>Join with your phone</h2>
         <div class="qr-area">
           <p id="qr-status" role="status">Preparing join link…</p>
@@ -41,11 +60,15 @@ function showSketchLobby(app: HTMLElement, id: string) {
         </div>
         <a id="join-link" class="join-link" hidden></a>
       </section>
-      <section id="sketch-result" class="panel" hidden>
+      <section id="sketch-result" class="panel studio-composite edge-glow" hidden>
+        <span class="edge-glow-sweep" aria-hidden="true"></span>
         <h2 id="sketch-result-title">Combined picture</h2>
-        <canvas class="sketch-art" aria-label="Combined picture" role="img"></canvas>
+        <div class="studio-paper">
+          <p id="sketch-paper-progress" class="studio-paper-progress" role="status" hidden></p>
+          <canvas class="sketch-art" aria-label="Combined picture" role="img"></canvas>
+        </div>
       </section>
-      <aside class="panel" aria-label="Live roster">
+      <aside class="panel studio-room-panel" aria-label="Live roster">
         <p class="eyebrow">Live roster</p>
         <h2 id="sketch-count" aria-live="polite">Connecting to lobby…</h2>
         <p id="sketch-score" class="sketch-score" aria-live="polite" hidden></p>
@@ -54,11 +77,15 @@ function showSketchLobby(app: HTMLElement, id: string) {
         <p id="sketch-progress" class="status" role="status"></p>
         <fieldset id="battle-settings" class="battle-settings" hidden>
           <legend>Game setup</legend>
-          <label for="sketch-mode">Mode</label>
-          <select id="sketch-mode"><option value="cooperative">Cooperative</option><option value="battle">Team Battle</option></select>
+          <div class="studio-setting">
+            <label for="sketch-mode">Mode</label>
+            <select id="sketch-mode"><option value="cooperative">Cooperative</option><option value="battle">Team Battle</option></select>
+          </div>
           <div id="battle-options" hidden>
-            <label for="battle-minutes">Match length</label>
-            <select id="battle-minutes">${SKETCH_MINUTES.map(minutes => `<option value="${minutes}">${minutes} minutes</option>`).join('')}</select>
+            <div class="studio-setting">
+              <label for="battle-minutes">Match length</label>
+              <select id="battle-minutes">${SKETCH_MINUTES.map(minutes => `<option value="${minutes}">${minutes} minutes</option>`).join('')}</select>
+            </div>
             <button type="button" class="room-button" id="battle-shuffle">Shuffle teams</button>
           </div>
         </fieldset>
@@ -82,6 +109,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
   const join = app.querySelector<HTMLElement>('#sketch-join')!;
   const result = app.querySelector<HTMLElement>('#sketch-result')!;
   const composite = result.querySelector('canvas')!;
+  const paperProgress = app.querySelector<HTMLElement>('#sketch-paper-progress')!;
   const resultTitle = app.querySelector('#sketch-result-title')!;
   const start = app.querySelector<HTMLButtonElement>('#sketch-start')!;
   const next = app.querySelector<HTMLButtonElement>('#sketch-next')!;
@@ -116,7 +144,9 @@ function showSketchLobby(app: HTMLElement, id: string) {
     app.classList.toggle('sketch-battle-finished', finishedBattle);
     const controls = finishedBattle ? victoryControls : battleActions;
     if (battle.button.parentElement !== controls) controls.prepend(battle.button);
-    lobbyContent.hidden = lead.hidden = Boolean(activeBattle);
+    lobbyContent.hidden = Boolean(activeBattle);
+    app.dataset.sketchPhase = state?.phase ?? 'lobby';
+    lead.hidden = Boolean(activeBattle || state && state.phase !== 'lobby');
     battle.button.hidden = !host;
     battle.button.disabled = !socket.connected || pending;
     battle.button.textContent = activeBattle?.phase === 'finished' ? 'Return to lobby' : 'End match';
@@ -162,17 +192,21 @@ function showSketchLobby(app: HTMLElement, id: string) {
     lobby.textContent = final ? 'Return to lobby' : 'End game';
     const hasArt = Boolean(state && 'layers' in state && state.layers);
     join.hidden = hasArt || state?.phase === 'result';
-    result.hidden = !join.hidden;
+    const drawing = state?.phase === 'drawing' ? state : undefined;
+    result.hidden = !drawing && !join.hidden;
+    result.toggleAttribute('data-edge-glow', socket.connected && state?.phase === 'guessing');
     composite.hidden = !hasArt;
-    resultTitle.textContent = final ? 'Game complete' : state?.phase === 'result' ? 'Round result' : 'Combined picture';
+    paperProgress.hidden = !drawing;
+    paperProgress.textContent = drawing ? `${drawing.submitted} of ${drawing.total} drawings submitted.` : '';
+    resultTitle.textContent = final ? 'Game complete' : state?.phase === 'result' ? 'Round result'
+      : drawing ? 'Drawing' : 'Combined picture';
     guesser.hidden = !state || state.phase === 'lobby';
     guesser.textContent = state && state.phase !== 'lobby' ? `Guesser: ${state.guesser}` : '';
     score.hidden = !current;
     score.textContent = current ? (final ? `Final score: ${current.score} / ${current.totalRounds}`
       : `Round ${current.number} of ${current.totalRounds} · Team score: ${current.score}`) : '';
     if (state?.phase === 'drawing') {
-      progress.textContent = `${state.submitted} of ${state.total} drawings submitted.`
-        + (state.offline ? ' If anyone stays offline, their latest draft will be used.' : '');
+      progress.textContent = state.offline ? 'If anyone stays offline, their latest draft will be used.' : '';
     } else if (state?.phase === 'guessing') {
       progress.textContent = state.usedDrafts
         ? 'Time’s up. Drafts are in, and the guesser is answering.' : 'The guesser is answering on their phone.';
@@ -268,12 +302,14 @@ function showSketchLobby(app: HTMLElement, id: string) {
 
 function showSketchPlayer(app: HTMLElement, id: string) {
   document.title = `Join ${name} · PartyHub`;
+  mountStudioTheme(app);
   app.classList.add('player-page', 'sketch-page', 'sketch-phone');
   app.innerHTML = `
     <nav><a class="back" href="${path}">← Switch room</a></nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p>
-    <h1>${name}</h1>
-    <section class="panel">
+    <h1 class="studio-title library-chalk">${name}</h1>
+    <section class="panel studio-phone-panel edge-glow">
+      <span class="edge-glow-sweep" aria-hidden="true"></span>
       ${joinForm('Pencil')}
       <p class="status" id="player-status" role="status">Connecting…</p>
       <div id="waiting" hidden>
@@ -321,6 +357,8 @@ function showSketchPlayer(app: HTMLElement, id: string) {
       </div>
     </section>`;
   const player = app.querySelector<HTMLElement>('#sketch-player')!;
+  const phonePanel = app.querySelector<HTMLElement>('.studio-phone-panel')!;
+  const haptics = createTurnHaptics();
   const guessing = app.querySelector<HTMLElement>('#sketch-guessing')!;
   const guessPrompt = app.querySelector('#sketch-guess-prompt')!;
   const guessDetail = app.querySelector('#sketch-guess-detail')!;
@@ -420,6 +458,10 @@ function showSketchPlayer(app: HTMLElement, id: string) {
       : playing ? 'Waiting for teammates or the next round.' : teamLobby ? 'Choose your team and wait for the host.' : 'Waiting for the next round.';
     tools.hidden = Boolean(task?.submitted);
     const revealed = guess?.phase === 'guessing';
+    const canAct = Boolean(online && clock.active() && ((task && !task.submitted) || revealed));
+    phonePanel.toggleAttribute('data-edge-glow', canAct);
+    app.toggleAttribute('data-sketch-task', Boolean(online && (task || guess)));
+    if (online) haptics.update(role ? `${role.roundId}:${role.role}:${revealed ? 'guess' : ''}` : 'waiting', canAct);
     guessPrompt.textContent = guess ? (revealed ? (playing && currentTeam ? `Guess the picture in the ${teamName(currentTeam)} panel` : 'Guess the picture on the shared screen') : 'Wait for the drawings') : '';
     guessDetail.textContent = guess ? (revealed ? 'Type your answer in English or Lithuanian. Your guess stays private.'
       : 'The picture appears when everyone submits or time runs out.') : '';
@@ -444,10 +486,13 @@ function showSketchPlayer(app: HTMLElement, id: string) {
 
   mountPlayerJoin(game, id, socket, nickname => { player.textContent = nickname; }, () => {
     online = false;
+    haptics.reset();
     stopDraftSync();
     clock.set('');
     render();
   }, () => {
+    online = false;
+    haptics.reset();
     role = null;
     teamStatus = undefined;
     stopDraftSync();
