@@ -39,3 +39,27 @@
 @media (forced-colors: active) {
   :is(.game-library, .pictures-room.pictures-chalk-font:not(.room-entry)) .library-chalk { opacity: 1; filter: none; mask-image: none; }
 }
+
+@property --library-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@supports (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) {
+    .library-edge-sweep::before {
+      content: ''; position: absolute; inset: 0;
+      padding: var(--library-sweep-width);
+      border-radius: var(--library-sweep-radius);
+      /* Two opposite pools of light, feathered from clear to amber to warm cream. */
+      background: conic-gradient(from var(--library-glow-angle),
+        transparent 0deg 62deg, #ffc25375 75deg, #fff2c7ee 90deg, #ffc25375 105deg,
+        transparent 118deg 242deg, #ffc25375 255deg, #fff2c7ee 270deg, #ffc25375 285deg,
+        transparent 298deg 360deg);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      animation: library-edge-lap var(--library-sweep-time, 4.8s) linear infinite;
+    }
+  }
+}
+@keyframes library-edge-lap { to { --library-glow-angle: 360deg; } }

@@ -44,6 +44,7 @@ export function playPanel(phone = false) {
 export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof connectRoom>, phone = false) {
   const panel = app.querySelector<HTMLElement>('.picture-play')!;
   const turn = panel.querySelector<HTMLElement>('[data-picture-turn]');
+  const actionStatus = app.querySelector<HTMLElement>('.picture-action-status');
   const red = panel.querySelector<HTMLElement>('[data-agents-red]')!;
   const blue = panel.querySelector<HTMLElement>('[data-agents-blue]')!;
   const guesses = panel.querySelector<HTMLElement>('.picture-guesses')!;
@@ -84,6 +85,12 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       app.dataset.picturesPlay = phone ? player!.role : 'display';
     } else {
       delete app.dataset.picturesPlay;
+    }
+    if (actionStatus) {
+      // Use the same eligibility as the clue form and card controls, not just team colour.
+      const action = editableClue() ? 'Your turn to give a clue.' : editableVote() ? 'Your turn to guess.' : '';
+      app.toggleAttribute('data-picture-your-turn', Boolean(action));
+      if (actionStatus.textContent !== action) actionStatus.textContent = action;
     }
     // Phone clients only request artwork for a confirmed operative assignment.
     const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
