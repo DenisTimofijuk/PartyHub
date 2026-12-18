@@ -66,8 +66,10 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
     }
     const view = ({ lane }: Team) => lane.view(battle!.due)
       ?? { phase: 'waiting' as const, number: lane.counted + 1, score: lane.score };
+    const presence = ({ members }: Team) => members.map(player => ({ nickname: player.nickname, connected: connected(player) }));
     return { phase: 'playing', gameId: battle.id, remainingMs: remaining(battle.due),
-      teams: { red: view(battle.teams.red), blue: view(battle.teams.blue) } };
+      teams: { red: view(battle.teams.red), blue: view(battle.teams.blue) },
+      roster: { red: presence(battle.teams.red), blue: presence(battle.teams.blue) } };
   }
 
   function privateStatus(player: LobbyPlayer): SketchTeamStatus {
@@ -87,6 +89,12 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
   }
   const publishBattle = () => io.to(watchers).emit('sketch:battle', battleState());
   const publishRound = () => battle ? publishBattle() : io.to(watchers).emit('sketch:state', coopState());
+
+  function publishPresence(player: LobbyPlayer) {
+    const drawingChanged = laneFor(player)?.drawingPresence(player);
+    if (!battle || (!battle.finished && teamFor(player))) publishBattle();
+    if (!battle && drawingChanged) publishRound();
+  }
 
   function armClock() {
     const due = battle ? (battle.finished ? Infinity : Math.min(battle.due,
@@ -325,13 +333,11 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
       tick();
       if (!socket.data.host) socket.emit('sketch:team-status', privateStatus(who));
       socket.emit('sketch:role', socket.data.host ? null : roleFor(who, true));
-      if (!battle) publishBattle();
-      if (laneFor(who)?.drawingPresence(who)) publishRound();
+      publishPresence(who);
     },
     disconnected(_socket, who) {
       tick();
-      if (!battle) publishBattle();
-      if (laneFor(who)?.drawingPresence(who)) publishRound();
+      publishPresence(who);
     },
     canForgetPlayers: () => !coop?.lane.round && !battle,
     forgetPlayer(id) { choices.delete(id); coop?.lane.forget(id); },

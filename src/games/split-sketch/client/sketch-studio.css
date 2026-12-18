@@ -147,7 +147,7 @@ body.sketch-room.studio-system-font:not(.room-entry) { --library-display: ui-rou
   --edge-sweep-time: 7s;
 }
 .sketch-display .battle-team {
-  --studio-footer-height: clamp(3.55rem, 6.4vw, 4.7rem);
+  --studio-footer-height: clamp(5.15rem, 7.3vw, 6rem);
   background: linear-gradient(160deg, var(--team-bg), #261433 30%);
   padding: clamp(.6rem, 1.05vw, 1.15rem);
   border-radius: .85rem;
@@ -174,8 +174,45 @@ body.sketch-room.studio-system-font:not(.room-entry) { --library-display: ui-rou
   font-size: 1em;
 }
 .studio-team-header .sketch-clock { color: var(--library-ink); margin: 0; }
-.battle-team .studio-paper { height: clamp(11rem, 53dvh, 38rem); }
+.battle-team .studio-paper { height: clamp(11rem, 49dvh, 36rem); }
 .studio-team-footer { height: var(--studio-footer-height); overflow: auto; }
+.studio-team-roster {
+  display: grid;
+  grid-template-columns: repeat(var(--studio-team-size, 1), minmax(0, 1fr));
+  gap: .3rem;
+  padding: 0;
+  margin: .4rem 0 0;
+  list-style: none;
+}
+.studio-team-roster li {
+  display: flex;
+  align-items: center;
+  gap: .34em;
+  min-width: 0;
+  min-height: 1.65rem;
+  padding: .12em .45em;
+  background: #10091966;
+  border-radius: .35rem;
+  font-size: clamp(.76rem, 1.16vw, 1.06rem);
+}
+.studio-team-roster li::before {
+  content: '';
+  flex: 0 0 .45em;
+  aspect-ratio: 1;
+  background: #a6dfb4;
+  border-radius: 50%;
+}
+.studio-team-roster li[data-connected="false"] { color: #ffb6b9; }
+.studio-team-roster li[data-connected="false"]::before { background: currentColor; }
+.studio-member-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-member-status { flex: 0 0 auto; font-size: .79em; }
+.studio-team-roster [data-connected="true"] .studio-member-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .studio-team-footer :is(.battle-round, .battle-progress) {
   margin: .28rem 0 0;
   font-size: clamp(.78rem, 1.25vw, 1.12rem);
@@ -197,6 +234,29 @@ body.sketch-room.studio-system-font:not(.room-entry) { --library-display: ui-rou
   padding: clamp(.7rem, 3vw, 1rem);
   background: linear-gradient(135deg, #391e4a, #241536);
   border-radius: .9rem;
+}
+/* Keep the player's name and team together instead of giving the badge a separate row. */
+.sketch-phone .studio-phone-panel:has(#phone-team-select:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+.sketch-phone .studio-phone-panel:has(#phone-team-select:not([hidden])) #player-status {
+  order: 1;
+  margin: 0;
+  font-size: .85rem;
+}
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: .6rem;
+}
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) > * { grid-column: 1 / -1; }
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) #sketch-player { grid-area: 1 / 1; margin: 0; }
+.sketch-phone #waiting:has(#phone-team-select:not([hidden])) #phone-team {
+  grid-area: 1 / 2;
+  margin: 0;
+  padding: .35em .65em;
 }
 :where(.sketch-room:not(.room-entry)) .sketch-phone[data-sketch-task] #player-status { display: none; }
 :where(.sketch-room:not(.room-entry)) .sketch-phone .sketch-clock {

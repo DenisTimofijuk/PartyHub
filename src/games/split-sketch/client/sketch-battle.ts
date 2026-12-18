@@ -1,4 +1,4 @@
-import { SKETCH_TEAMS, sketchOutcomeText, type BattleScore, type BattleState, type BattleTeamView, type SketchTeam } from '../shared/sketch.js';
+import { SKETCH_TEAMS, sketchOutcomeText, type BattleMember, type BattleScore, type BattleState, type BattleTeamView, type SketchTeam } from '../shared/sketch.js';
 import { paintComposite } from './sketch-canvas.js';
 import { mountSketchVictory } from './sketch-victory.js';
 import { mountSketchCountdown } from './sketch-countdown.js';
@@ -26,6 +26,7 @@ export function mountBattleDisplay(panel: HTMLElement) {
           <canvas class="sketch-art" aria-label="${teamName(team)} combined picture" role="img" hidden></canvas>
         </div>
         <div class="studio-team-footer">
+          <ul class="studio-team-roster" aria-label="${teamName(team)} team connections"></ul>
           <p class="battle-round"></p>
           <p class="battle-progress" role="status"></p>
         </div>
@@ -40,6 +41,7 @@ export function mountBattleDisplay(panel: HTMLElement) {
   const teams = SKETCH_TEAMS.map(team => {
     const section = panel.querySelector<HTMLElement>(`[data-team="${team}"]`)!;
     const points = section.querySelector('.battle-points')!;
+    const roster = section.querySelector<HTMLElement>('.studio-team-roster')!;
     const round = section.querySelector('.battle-round')!;
     const progress = section.querySelector('.battle-progress')!;
     const paperProgress = section.querySelector<HTMLElement>('.studio-paper-progress')!;
@@ -48,7 +50,22 @@ export function mountBattleDisplay(panel: HTMLElement) {
     let lastArt: string | undefined;
     return {
       team,
-      render(view?: BattleTeamView) {
+      render(view?: BattleTeamView, members: BattleMember[] = []) {
+        roster.style.setProperty('--studio-team-size', String(members.length || 1));
+        roster.replaceChildren(...members.map(({ nickname, connected }) => {
+          const status = connected ? 'Connected' : 'Offline';
+          const row = document.createElement('li');
+          row.dataset.connected = String(connected);
+          row.title = `${nickname} · ${status}`;
+          const name = document.createElement('span');
+          name.className = 'studio-member-name';
+          name.textContent = nickname;
+          const state = document.createElement('span');
+          state.className = 'studio-member-status';
+          state.textContent = status;
+          row.append(name, ' ', state);
+          return row;
+        }));
         points.textContent = String(view?.score ?? 0);
         round.textContent = view ? `Round ${view.number}` + ('guesser' in view ? ` · Guesser: ${view.guesser}` : '') : '';
         clock.set(view?.phase === 'result' ? 'Next round' : view?.phase === 'guessing' ? 'Guessing' : 'Drawing',
@@ -79,7 +96,7 @@ export function mountBattleDisplay(panel: HTMLElement) {
       live.hidden = !playing;
       victory(state);
       global.set('Match', playing?.remainingMs);
-      for (const team of teams) team.render(playing?.teams[team.team]);
+      for (const team of teams) team.render(playing?.teams[team.team], playing?.roster[team.team]);
     },
     offline() { global.set(''); teams.forEach(team => team.offline()); },
   };
