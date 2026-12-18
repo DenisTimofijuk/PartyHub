@@ -1,5 +1,5 @@
 /* Shared Codenames room theme. The initial join form keeps the platform entry theme. */
-.picture-card-number, .picture-form-title { display: none; }
+.picture-card-number { display: none; }
 .picture-display-heading { display: contents; }
 body.pictures-room:not(.room-entry) {
   color: var(--library-ink);
@@ -274,7 +274,26 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
 .player-page[data-pictures-play] .picture-countdown { min-height: 1.25em; font-size: .96rem; line-height: 1.25; }
 .player-page[data-pictures-play] .picture-end-turn { align-self: stretch; margin: 0; }
 .player-page[data-pictures-play] .picture-end-turn[aria-pressed="true"] { border-color: var(--library-gold); color: var(--library-gold); }
-[data-pictures-play="spymaster"] .picture-form-title { grid-column: 1 / -1; display: block; margin: 0; font-size: clamp(1.35rem, 5vw, 1.8rem); }
+/* Let the agent counters use the space alongside the two identity lines. */
+.player-page[data-pictures-play="spymaster"] #waiting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: .5rem;
+}
+[data-pictures-play="spymaster"] #waiting > *, [data-pictures-play="spymaster"] .picture-play > * {
+  grid-column: 1 / -1;
+}
+[data-pictures-play="spymaster"] #pictures-player { grid-area: 1 / 1; }
+[data-pictures-play="spymaster"] #picture-assignment { grid-area: 2 / 1; justify-self: start; }
+[data-pictures-play="spymaster"] .picture-agents {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  justify-content: flex-end;
+  gap: .25rem .4rem;
+}
+@media (max-width: 26.5rem) {
+  [data-pictures-play="spymaster"] .picture-agents { flex-direction: column; align-items: flex-end; }
+}
 [data-pictures-play="spymaster"] .picture-clue-form {
   margin: .5rem 0 .25rem;
   grid-template-columns: minmax(0, 1fr) 3.35rem;

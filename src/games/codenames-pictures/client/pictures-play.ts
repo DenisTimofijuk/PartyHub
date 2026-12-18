@@ -30,7 +30,6 @@ export function playPanel(phone = false) {
     <p class="muted picture-consensus" hidden></p>
     <p class="picture-countdown" role="status" hidden></p>
     ${phone ? `<form class="picture-clue-form" hidden>
-      <h2 class="picture-form-title">Give a clue</h2>
       <label>Clue word <input name="word" placeholder="One word" maxlength="40" autocomplete="off" required></label>
       <label>Count <input name="count" type="number" inputmode="numeric" min="1" max="8" value="1" required></label>
       <button type="submit">Give clue</button>
