@@ -175,36 +175,30 @@
   padding: 0; border: 0; border-radius: .28rem; -webkit-tap-highlight-color: transparent;
   --box-glow-width: clamp(5px, .42vw, 8px);
   --box-shadow: .31rem .05rem #613444, .75rem .34rem .8rem #140a19c4, .08rem .18rem .2rem #0f0817e8;
+  --edge-glow-shadow: 0 0 0 2px #fff5c9, 0 0 2.5px calc(var(--box-glow-width) - 1px) #ffbf22,
+    0 0 .65rem .22rem #ffc13ecc, var(--box-shadow);
   background: #442736; box-shadow: var(--box-shadow);
   scroll-margin-block: .7rem;
 }
 .library-box img { width: 100%; height: auto; display: block; aspect-ratio: 2 / 3; border-radius: inherit; }
 .library-box:focus-visible { outline-offset: calc(var(--box-glow-width) + 2px); }
-.library-box[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #fff5c9, 0 0 2.5px calc(var(--box-glow-width) - 1px) #ffbf22,
-    0 0 .65rem .22rem #ffc13ecc, var(--box-shadow);
-}
 .library-box[aria-pressed='true']::after {
   content: ''; position: absolute; inset: calc(1px - var(--box-glow-width));
   pointer-events: none; border-radius: .72rem;
   box-shadow: 0 0 clamp(.7rem, 1.6vw, 2rem) clamp(.14rem, .34vw, .43rem) #ffab20d6;
   opacity: .8;
 }
-.library-box-spark { display: none; }
-@media (prefers-reduced-motion: no-preference) {
+.library-box-spark {
+  z-index: 1;
+  --edge-sweep-inset: calc(-1px - var(--box-glow-width));
+  --edge-sweep-filter: blur(2px) drop-shadow(0 0 .24rem #ffc13c);
+  --edge-sweep-width: calc(var(--box-glow-width) + 2px);
+  --edge-sweep-radius: .8rem;
+  --edge-sweep-time: 4.8s;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .library-box[aria-pressed='true']::after {
     animation: library-glow-pulse 3.6s ease-in-out infinite;
-  }
-}
-@supports (mask-composite: exclude) {
-  @media (prefers-reduced-motion: no-preference) {
-    .library-box[aria-pressed='true'] .library-box-spark {
-      display: block; position: absolute; inset: calc(-1px - var(--box-glow-width));
-      pointer-events: none; z-index: 1;
-      filter: blur(2px) drop-shadow(0 0 .24rem #ffc13c);
-      --library-sweep-width: calc(var(--box-glow-width) + 2px);
-      --library-sweep-radius: .8rem;
-    }
   }
 }
 @keyframes library-glow-pulse { 50% { opacity: 1; } 0%, 100% { opacity: .55; } }

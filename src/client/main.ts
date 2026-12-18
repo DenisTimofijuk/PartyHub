@@ -4,6 +4,7 @@ import { racingViews } from '../games/micro-racing/client/micro-racing.js';
 import { picturesViews } from '../games/codenames-pictures/client/codenames-pictures.js';
 import { sketchViews } from '../games/split-sketch/client/split-sketch.js';
 import './style.css';
+import './edge-glow.css';
 import { mountGameLibrary } from './game-library.js';
 import '../games/micro-racing/client/style.css';
 import '../games/codenames-pictures/client/style.css';

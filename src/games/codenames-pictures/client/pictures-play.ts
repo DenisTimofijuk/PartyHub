@@ -1,5 +1,6 @@
 import { PICTURE_CARD_COUNT, type PictureAssignment, type PictureChoice, type PictureKey, type PicturePlay, type PictureReply } from '../shared/codenames-pictures.js';
 import { cellLabels, mountPictureKey } from './pictures-key.js';
+import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { teamName } from './pictures-setup.js';
 import type { connectRoom } from '../../../client/rooms.js';
 
@@ -44,6 +45,9 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   const panel = app.querySelector<HTMLElement>('.picture-play')!;
   const turn = panel.querySelector<HTMLElement>('[data-picture-turn]');
   const actionStatus = app.querySelector<HTMLElement>('.picture-action-status');
+  const playerPanel = actionStatus?.closest('.edge-glow');
+  const teamPanels = app.querySelectorAll<HTMLElement>('[data-picture-team-card]');
+  const haptics = phone ? createTurnHaptics() : undefined;
   const red = panel.querySelector<HTMLElement>('[data-agents-red]');
   const blue = panel.querySelector<HTMLElement>('[data-agents-blue]');
   const guesses = panel.querySelector<HTMLElement>('.picture-guesses')!;
@@ -88,8 +92,12 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     if (actionStatus) {
       // Use the same eligibility as the clue form and card controls, not just team colour.
       const action = editableClue() ? 'Your turn to give a clue.' : editableVote() ? 'Your turn to guess.' : '';
-      app.toggleAttribute('data-picture-your-turn', Boolean(action));
+      playerPanel?.toggleAttribute('data-edge-glow', Boolean(action));
+      if (state && player) haptics?.update(`${state.roundId}:${state.turn}:${state.stage}`, Boolean(action));
       if (actionStatus.textContent !== action) actionStatus.textContent = action;
+    }
+    for (const teamPanel of teamPanels) {
+      teamPanel.toggleAttribute('data-edge-glow', active && teamPanel.dataset.pictureTeamCard === state?.activeTeam);
     }
     // Phone clients only request artwork for a confirmed operative assignment.
     const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
@@ -248,6 +256,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   socket.on('room:role', host => { isHost = host; render(); });
   socket.on('pictures:setup', next => {
     if (next.phase !== 'setup') return;
+    haptics?.update('lobby', false);
     state = key = undefined;
     pending = false;
     showFeedback();
@@ -263,6 +272,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     render();
   });
   function offline() {
+    haptics?.reset();
     state = player = key = undefined;
     pending = false;
     showFeedback();

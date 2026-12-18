@@ -202,29 +202,12 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
   }
 }
 
-/* The roster reflects the same live turn as the shared status strip. */
-.picture-team-glow { display: none; }
-:is([data-picture-turn-team="red"] .picture-team-red, [data-picture-turn-team="blue"] .picture-team-blue) {
-  position: relative;
-  box-shadow: 0 0 0 1px #ffcf74c7, 0 0 .65rem #ffba464f;
-}
-@supports (mask-composite: exclude) {
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    :is([data-picture-turn-team="red"] .picture-team-red, [data-picture-turn-team="blue"] .picture-team-blue) .picture-team-glow {
-      display: block; position: absolute; inset: -2px;
-      pointer-events: none;
-      opacity: .75;
-      filter: blur(1.6px) drop-shadow(0 0 .18rem #ffc13c);
-      --library-sweep-width: 4px;
-      --library-sweep-radius: .7rem;
-      --library-sweep-time: 6s;
-    }
-  }
-}
-@media (forced-colors: active) {
-  :is([data-picture-turn-team="red"] .picture-team-red, [data-picture-turn-team="blue"] .picture-team-blue) {
-    outline: 2px solid Highlight;
-  }
+/* Keep the roster highlight quieter than the player's phone cue. */
+.picture-team { --edge-glow-shadow: 0 0 0 1px #ffcf74c7, 0 0 .65rem #ffba464f; }
+.picture-team-glow {
+  opacity: .75;
+  --edge-sweep-filter: blur(1.6px) drop-shadow(0 0 .18rem #ffc13c);
+  --edge-sweep-radius: .7rem;
 }
 
 /* Keep vote marks away from the readable card art and maintain the original artwork aspect ratio. */
@@ -342,29 +325,8 @@ body.pictures-room.pictures-system-font:not(.room-entry) { --library-display: ui
   margin: 0;
 }
 
-/* Only phones currently eligible to act get the gold turn border. */
+/* Announce when the phone becomes eligible to act without adding visible text. */
 .picture-action-status {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
-}
-.picture-turn-glow { display: none; }
-.player-page[data-picture-your-turn] > .panel {
-  position: relative;
-  box-shadow: 0 0 0 1px #ffcf74, 0 0 .85rem #ffba466e;
-}
-@supports (mask-composite: exclude) {
-  @media (prefers-reduced-motion: no-preference) {
-    .player-page[data-picture-your-turn] .picture-turn-glow {
-      display: block; position: absolute; inset: -2px;
-      pointer-events: none;
-      filter: blur(1.7px) drop-shadow(0 0 .25rem #ffc13c);
-      --library-sweep-width: 4px;
-      --library-sweep-radius: 1rem;
-      --library-sweep-time: 6s;
-    }
-  }
-}
-@media (forced-colors: active) {
-  .player-page[data-picture-your-turn] > .panel { outline: 2px solid Highlight; }
-  .player-page[data-picture-your-turn] .picture-turn-glow { display: none; }
 }
