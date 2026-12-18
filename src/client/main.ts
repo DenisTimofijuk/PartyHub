@@ -8,6 +8,8 @@ import { mountGameLibrary } from './game-library.js';
 import '../games/micro-racing/client/style.css';
 import '../games/codenames-pictures/client/style.css';
 import '../games/split-sketch/client/style.css';
+import './library-theme.css';
+import './room-entry.css';
 
 type RoomView = (app: HTMLElement, id: string) => void;
 const views: Record<RoomGame, {
