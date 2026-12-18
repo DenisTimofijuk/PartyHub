@@ -28,8 +28,9 @@ const cover = (id: RoomGame) => `/game-covers/${id}.webp`;
 
 export function mountGameLibrary(app: HTMLElement) {
   document.body.classList.add('library-room');
-  app.classList.add('game-library');
+  app.classList.add('game-library', 'library-awaiting-font');
   app.innerHTML = `
+    <p class="library-loading" role="status">Loading Game Library…</p>
     <header class="library-sign">
       <h1 class="library-brand"><i aria-hidden="true"></i>Party<span>Hub</span><i aria-hidden="true"></i></h1>
       <p>Multiplayer party games</p>
@@ -117,4 +118,18 @@ export function mountGameLibrary(app: HTMLElement) {
     boxes[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
   select(0);
+
+  // Let the art load in parallel, but reveal the headings only in their final font.
+  let timer: number | undefined;
+  const deadline = new Promise<boolean>(resolve => {
+    timer = window.setTimeout(() => resolve(false), 1500);
+  });
+  const font = document.fonts.load('900 1rem Nunito').then(faces => faces.length > 0, () => false);
+  void Promise.race([font, deadline]).then(ready => {
+    window.clearTimeout(timer);
+    // Keep a stable fallback if the font arrives after the page is already visible.
+    app.classList.toggle('library-system-font', !ready);
+    app.querySelector('.library-loading')?.remove();
+    app.classList.remove('library-awaiting-font');
+  });
 }

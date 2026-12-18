@@ -39,6 +39,12 @@
     url('/game-library/room.webp') center bottom / cover no-repeat,
     #210f36;
 }
+.game-library.library-system-font { --library-display: ui-rounded, system-ui, sans-serif; }
+.library-awaiting-font > :not(.library-loading) { visibility: hidden; }
+.library-loading {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  margin: 0; font: 700 1.15rem system-ui, sans-serif;
+}
 .library-preview, .library-collection { position: relative; z-index: 1; }
 .library-sign { grid-area: sign; position: relative; text-align: center; padding-bottom: clamp(1rem, 1.6vw, 1.8rem); }
 .library-brand {
