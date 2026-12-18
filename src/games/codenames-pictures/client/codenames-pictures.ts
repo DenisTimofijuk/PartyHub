@@ -26,11 +26,13 @@ function showPicturesLobby(app: HTMLElement, id: string) {
   document.title = `${name} · PartyHub`;
   app.classList.add('pictures-page', 'pictures-display');
   app.innerHTML = `
-    <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
-      <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
-    </nav>
-    <p class="eyebrow">Room ${id.toUpperCase()}</p>
-    <h1>${name}</h1>
+    <div class="picture-display-heading">
+      <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
+        <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
+      </nav>
+      <p class="eyebrow">Room ${id.toUpperCase()}</p>
+      <h1>${name}</h1>
+    </div>
     <div class="pictures-layout">
       <section aria-label="Shared board">${pictureBoard()}</section>
       <aside class="pictures-sidebar">

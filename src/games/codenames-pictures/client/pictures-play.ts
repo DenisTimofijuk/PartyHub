@@ -1,6 +1,7 @@
 import { PICTURE_CARD_COUNT, type PictureAssignment, type PictureChoice, type PictureKey, type PicturePlay, type PictureReply } from '../shared/codenames-pictures.js';
 import { cellLabels, mountPictureKey } from './pictures-key.js';
 import { teamName } from './pictures-setup.js';
+import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import type { connectRoom } from '../../../client/rooms.js';
 
 const numberLabel = (index: number) => String(index + 1).padStart(2, '0');
@@ -10,6 +11,8 @@ export function pictureBoard(phone = false) {
     ${Array.from({ length: PICTURE_CARD_COUNT }, (_, i) => `<li>
       <img class="picture-card-art" alt="" width="512" height="512" draggable="false" hidden>
       <span class="picture-card-face">${numberLabel(i)}</span>
+      <span class="picture-card-number" aria-hidden="true">${numberLabel(i)}</span>
+      <span class="picture-card-timer" aria-hidden="true" hidden></span>
       <span class="picture-card-votes" hidden></span>
       ${phone ? '<button class="picture-card-action" type="button" hidden></button>' : ''}
     </li>`).join('')}
@@ -28,6 +31,7 @@ export function playPanel(phone = false) {
     <p class="muted picture-consensus" hidden></p>
     <p class="picture-countdown" role="status" hidden></p>
     ${phone ? `<form class="picture-clue-form" hidden>
+      <h2 class="picture-form-title">Give a clue</h2>
       <label>Clue word <input name="word" placeholder="One word" maxlength="40" autocomplete="off" required></label>
       <label>Count <input name="count" type="number" inputmode="numeric" min="1" max="8" value="1" required></label>
       <button type="submit">Give clue</button>
@@ -60,6 +64,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     tile,
     art: tile.querySelector<HTMLImageElement>('.picture-card-art')!,
     face: tile.querySelector<HTMLElement>('.picture-card-face')!,
+    timer: tile.querySelector<HTMLElement>('.picture-card-timer')!,
     votes: tile.querySelector<HTMLElement>('.picture-card-votes')!,
     action: tile.querySelector<HTMLButtonElement>('.picture-card-action'),
   }));
@@ -69,12 +74,24 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   let key: PictureKey | undefined;
   let pending = false;
   let isHost = false;
+  let fontReady = false;
+  // Preload offscreen. If play begins before the face is ready, keep a stable fallback for that game.
+  void loadLibraryFonts(libraryDisplayFont).then(([loaded]) => { fontReady = loaded; });
   const ownVote = () => state?.votes.find(vote => vote.id === player?.id);
   const editableClue = () => state?.stage === 'clue' && player?.role === 'spymaster' && player.team === state.activeTeam;
   const editableVote = () => state?.stage === 'guess' && player?.role === 'operative' && player.team === state.activeTeam && ownVote();
 
   function render() {
     panel.hidden = !state;
+    const active = Boolean(state && state.stage !== 'finished' && (!phone || player));
+    if (active) {
+      if (!app.dataset.picturesPlay) document.body.classList.toggle('pictures-play-fallback', !fontReady);
+      app.dataset.picturesPlay = phone ? player!.role : 'display';
+    } else {
+      delete app.dataset.picturesPlay;
+      document.body.classList.remove('pictures-play-fallback');
+    }
+    document.body.classList.toggle('pictures-live', active);
     // Phone clients only request artwork for a confirmed operative assignment.
     const pictures = !phone || player?.role === 'operative' ? state?.pictures : null;
     board.toggleAttribute('data-picture-images', Boolean(pictures));
@@ -94,7 +111,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       }
     }
     const selected = ownVote()?.choice;
-    tiles.forEach(({ tile, art, face, votes, action }, index) => {
+    const choice = state?.countdown?.choice;
+    tiles.forEach(({ tile, art, face, votes, timer, action }, index) => {
       const covered = revealed.get(index + 1);
       const role = covered ?? map?.cells[index];
       const picture = pictures?.[index];
@@ -120,6 +138,9 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       else tile.removeAttribute('aria-label');
       const names = marks.get(index + 1) ?? [];
       votes.hidden = names.length === 0;
+      tile.toggleAttribute('data-picture-voted', names.length > 0);
+      timer.hidden = !active || choice !== index + 1;
+      timer.textContent = timer.hidden ? '' : String(state?.countdown?.seconds ?? '');
       votes.title = names.join(', ');
       // Two visible characters per player, with a suffix to distinguish identical initials.
       const badges = names.map(name => Array.from(name.replace(/\s/gu, '')).slice(0, 2).join(''));
@@ -165,7 +186,6 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       ? `${agreeing}/${state.votes.length} agree · ${state.votes.filter(vote => vote.choice !== null).length} selected${ending.length ? ` · End turn: ${ending.join(', ')}` : ''}`
       : `Waiting for a connected ${team} operative.`;
     countdown.hidden = !state.countdown && !(phone && state.stage === 'guess');
-    const choice = state.countdown?.choice;
     countdown.textContent = state.countdown
       ? `${choice === 'end-turn' ? 'Ending turn' : `Card ${String(choice).padStart(2, '0')}`} in ${state.countdown.seconds}…` : '';
     if (form) {

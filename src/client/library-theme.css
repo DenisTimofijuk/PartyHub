@@ -12,7 +12,7 @@
   font-display: swap;
 }
 
-.library-room, .room-entry {
+.library-room, .room-entry, .pictures-live {
   --library-ink: #fff7ea;
   --library-gold: #ffce27;
   --library-deep: #200d37;
