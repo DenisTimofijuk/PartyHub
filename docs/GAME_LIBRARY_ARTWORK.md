@@ -19,6 +19,7 @@ Create original, colorful contemporary board-game packaging: playful, bold, slig
 | Micro Racing | Red/orange and yellow accents, blue/purple contrast; miniature toy race cars on a winding track, checkered flag, dynamic perspective within the flat illustration. |
 | Codenames: Pictures | Red and blue with cream cards; stylized spy silhouettes and original illustrated clue cards, a sense of deduction and mystery. |
 | Split Sketch | Purple, turquoise and yellow; a humorous animal drawing assembled from mismatched hand-drawn fragments, pencils or markers. |
+| Clue Lantern | Rich plum, glowing brass lantern with star cutouts, and cream and lavender wax-sealed clue envelopes. |
 
 ## Reusable generation brief
 
