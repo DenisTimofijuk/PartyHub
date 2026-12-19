@@ -17,10 +17,17 @@ const commands = [
 ] as const;
 const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const face = facing[player.front];
-type Draft = { plan: number[]; selected: number | null };
-let draft: Draft = { plan: [], selected: null };
-const history: Draft[] = [];
-let waiting = false;
+const startOrder = [0, 4, 1, 3, 7, 2, 5, 6, 8] as const;
+const previewMs = 60_000;
+let order = [...startOrder] as number[];
+const history: number[][] = [];
+let picked: number | null = null;
+let submitted: 'manual' | 'time' | undefined;
+let deadline = 0;
+let tick: number | undefined;
+
+const cardButtons = (start: number, end: number) => Array.from({ length: end - start }, (_, i) =>
+  `<button class="action-card" type="button" data-position="${start + i}"></button>`).join('');
 
 preview.innerHTML = header('Phone', '<a class="button" href="./tv.html">TV preview</a>') + `
   <section class="panel identity" aria-label="Your robot">
@@ -30,127 +37,187 @@ preview.innerHTML = header('Phone', '<a class="button" href="./tv.html">TV previ
     <div class="objective"><strong>${player.next}</strong><div><b>Next</b><small>${player.next - 1}/3 reached</small></div></div>
   </section>
   <section class="panel programming" aria-labelledby="plan-title">
-    <div class="section-title"><h2 id="plan-title">Your program</h2><span id="plan-count"></span></div>
+    <div class="section-title"><h2 id="plan-title">Your program</h2><span id="time-left" role="timer" aria-label="Time remaining">1:00</span></div>
     <p id="plan-hint" aria-live="polite"></p>
-    <div class="slots" aria-label="Program steps">${Array.from({ length: slots }, (_, i) =>
-      `<button class="slot" type="button" data-slot="${i}"></button>`).join('')}</div>
-    <div class="edit-actions" id="edit-actions" aria-label="Edit selected step">
-      <button type="button" id="earlier" aria-label="Move selected step earlier">Earlier</button>
-      <button type="button" id="later" aria-label="Move selected step later">Later</button>
-      <button type="button" id="remove" aria-label="Remove selected step">Remove</button>
-      <button type="button" id="undo">Undo</button>
-      <button type="button" id="clear">Clear</button>
-    </div>
+    <div class="slots" aria-label="Program order">${cardButtons(0, slots)}</div>
   </section>
   <section class="panel command-bank" id="bank" aria-labelledby="command-title">
-    <div class="section-title"><h2 id="command-title">Commands</h2><span>Sample choices</span></div>
-    <div class="command-grid">${commands.map((command, i) =>
-      `<button type="button" data-command="${i}">${icon(command.path)}<span>${command.label}</span></button>`).join('')}</div>
+    <div class="section-title"><h2 id="command-title">Spare cards</h2><span>Drop on a step to swap</span></div>
+    <div class="command-grid">${cardButtons(slots, commands.length)}</div>
   </section>
+  <div class="edit-actions" id="edit-actions">
+    <button type="button" id="undo">Undo</button>
+    <button type="button" id="restore">Reset order</button>
+  </div>
   <section class="panel waiting" id="waiting" aria-labelledby="waiting-title" hidden>
     <p class="eyebrow">ROUND 02 · READY</p>
     <h2 id="waiting-title">Plan locked</h2>
-    <p role="status">Waiting for the other robots. This preview isn’t connected to the TV.</p>
-    <button class="gold" type="button" id="reset">Reset preview</button>
+    <p id="waiting-status" role="status"></p>
+    <button class="gold" type="button" id="reset">Try again</button>
   </section>
-  <footer id="confirm-area"><button class="gold" id="confirm" type="button">Confirm plan</button></footer>`;
+  <footer id="confirm-area"><button class="gold" id="confirm" type="button">Submit program</button></footer>`;
 
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
-const slotButtons = [...preview.querySelectorAll<HTMLButtonElement>('[data-slot]')];
-const commandButtons = [...preview.querySelectorAll<HTMLButtonElement>('[data-command]')];
-const earlier = button('earlier'), later = button('later'), remove = button('remove');
-const undo = button('undo'), clear = button('clear'), confirm = button('confirm'), reset = button('reset');
-const hiddenWhileWaiting = ['edit-actions', 'bank', 'confirm-area'].map(id => document.getElementById(id)!);
+const cards = [...preview.querySelectorAll<HTMLButtonElement>('[data-position]')];
+const undo = button('undo'), restore = button('restore'), confirm = button('confirm'), reset = button('reset');
+const editor = ['edit-actions', 'bank', 'confirm-area'].map(id => document.getElementById(id)!);
 const planHint = document.getElementById('plan-hint')!;
-const planCount = document.getElementById('plan-count')!;
+const timer = document.getElementById('time-left')!;
+const waiting = document.getElementById('waiting')!;
+const waitingStatus = document.getElementById('waiting-status')!;
 
 function render(message?: string) {
-  const { plan, selected } = draft;
-  const length = plan.length;
-  planCount.textContent = `${length} / ${slots} set`;
-  planHint.textContent = message ?? (waiting ? 'Confirmed program'
-    : selected !== null && selected < length ? `Step ${selected + 1} selected. Tap a command to replace it.`
-      : length === slots ? 'Tap a step to edit, or confirm.' : 'Tap a command to add. Tap a step to edit.');
-  slotButtons.forEach((element, index) => {
-    const command = commands[plan[index]];
-    element.disabled = waiting || index > length;
-    element.setAttribute('aria-pressed', String(index === selected));
-    element.setAttribute('aria-label', `Step ${index + 1}: ${command?.label ?? 'empty'}`);
-    element.classList.toggle('has-command', Boolean(command));
-    element.innerHTML = `<span class="slot-index">${index + 1}</span>${command
-      ? `${icon(command.path)}<span class="slot-name">${command.short}</span>`
-      : '<span class="slot-placeholder" aria-hidden="true">+</span>'}`;
+  planHint.textContent = message ?? (submitted ? 'Locked in this order, from 1 to 5.'
+    : picked !== null ? `${commands[order[picked]].label} selected. Tap where it goes.`
+      : 'Drag cards into order, or tap a card then its destination.');
+  cards.forEach((card, index) => {
+    const command = commands[order[index]];
+    card.disabled = Boolean(submitted);
+    card.setAttribute('aria-pressed', String(index === picked));
+    card.setAttribute('aria-label', index < slots ? `Step ${index + 1}: ${command.label}` : `Spare: ${command.label}`);
+    card.innerHTML = `${index < slots ? `<span class="slot-index">${index + 1}</span>` : ''}
+      ${icon(command.path)}<span>${index < slots ? command.short : command.label}</span>`;
   });
-  const editable = selected !== null && selected < length;
-  earlier.disabled = !editable || selected === 0;
-  later.disabled = !editable || selected === length - 1;
-  remove.disabled = !editable;
   undo.disabled = !history.length;
-  clear.disabled = !length;
-  confirm.disabled = length !== slots;
-  for (const command of commandButtons) command.disabled = length === slots && !editable;
-  for (const element of hiddenWhileWaiting) element.hidden = waiting;
-  document.getElementById('waiting')!.hidden = !waiting;
+  restore.disabled = order.every((card, i) => card === startOrder[i]);
+  waiting.hidden = !submitted;
+  timer.hidden = Boolean(submitted);
+  editor.forEach(el => { el.hidden = Boolean(submitted); });
 }
 
-function change(plan: number[], selected: number | null, message?: string) {
-  history.push(draft);
-  draft = { plan, selected };
-  render(message);
-}
-
-slotButtons.forEach((element, index) => element.addEventListener('click', () => {
-  draft = { ...draft, selected: draft.selected === index ? null : index };
-  render();
-}));
-
-commandButtons.forEach((element, index) => element.addEventListener('click', () => {
-  const plan = [...draft.plan];
-  const step = draft.selected ?? plan.length;
-  const replaced = step < plan.length;
-  plan[step] = index;
-  change(plan, replaced ? step : null, `Step ${step + 1} ${replaced ? 'replaced' : 'set'}: ${commands[index].label}.`);
-  if (element.disabled) confirm.focus();
-}));
-
-function move(delta: number) {
-  const from = draft.selected;
-  if (from === null) return;
-  const to = from + delta;
-  const plan = [...draft.plan];
-  [plan[from], plan[to]] = [plan[to], plan[from]];
-  change(plan, to, `Moved step ${from + 1} to ${to + 1}.`);
-  if (document.activeElement?.matches(':disabled')) slotButtons[to].focus();
-}
-earlier.addEventListener('click', () => move(-1));
-later.addEventListener('click', () => move(1));
-remove.addEventListener('click', () => {
-  const index = draft.selected!;
-  change(draft.plan.filter((_, i) => i !== index), null, `Removed step ${index + 1}.`);
-  slotButtons[index].focus();
-});
-undo.addEventListener('click', () => {
-  const last = history.pop();
-  if (last) { draft = last; render('Last change undone.'); }
-  if (undo.disabled) slotButtons[draft.selected ?? Math.min(draft.plan.length, slots - 1)].focus();
-});
-clear.addEventListener('click', () => {
-  change([], null, 'Program cleared. Undo to bring it back.');
-  undo.focus();
-});
-confirm.addEventListener('click', () => {
-  waiting = true;
-  draft = { ...draft, selected: null };
+function lock(reason: 'manual' | 'time') {
+  if (submitted) return;
+  submitted = reason;
+  picked = null;
+  window.clearTimeout(tick);
+  endDrag();
+  waitingStatus.textContent = reason === 'time'
+    ? 'Time’s up. The program was submitted in the order shown.'
+    : 'Program submitted. Waiting for the other robots.';
   render();
   reset.focus();
-});
-reset.addEventListener('click', () => {
-  waiting = false;
-  history.length = 0;
-  draft = { plan: [], selected: null };
-  render();
-  commandButtons[0].focus();
+}
+
+function checkDeadline(now = Date.now()) {
+  if (submitted) return false;
+  if (now >= deadline) { lock('time'); return false; }
+  return true;
+}
+
+function updateTimer() {
+  window.clearTimeout(tick);
+  const now = Date.now();
+  if (!checkDeadline(now)) return;
+  const ms = deadline - now;
+  const seconds = Math.ceil(ms / 1000);
+  timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  timer.classList.toggle('ending', seconds <= 10);
+  tick = window.setTimeout(updateTimer, ms % 1000 || 1000);
+}
+
+function arrange(from: number, to: number) {
+  if (from === to || !checkDeadline()) return;
+  history.push([...order]);
+  const name = commands[order[from]].label;
+  if (from < slots && to < slots) {
+    order.splice(to, 0, order.splice(from, 1)[0]);
+  } else {
+    [order[from], order[to]] = [order[to], order[from]];
+  }
+  picked = null;
+  render(to < slots ? `${name} is now step ${to + 1}.` : 'Cards swapped.');
+}
+
+// Use Pointer Events so dragging works under a finger as well as with a mouse.
+let drag: { id: number; from: number; x: number; y: number; ghost?: HTMLElement; over?: HTMLElement } | undefined;
+let suppressClick = false;
+function endDrag() {
+  const active = drag;
+  if (!active) return;
+  drag = undefined;
+  suppressClick = Boolean(active.ghost);
+  active.ghost?.remove();
+  active.over?.classList.remove('drop-target');
+  const source = cards[active.from];
+  source.classList.remove('drag-source');
+  if (source.hasPointerCapture(active.id)) source.releasePointerCapture(active.id);
+}
+function targetAt(event: PointerEvent) {
+  return document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLButtonElement>('[data-position]') ?? undefined;
+}
+cards.forEach((card, index) => {
+  card.addEventListener('pointerdown', event => {
+    if (drag || !event.isPrimary || event.button !== 0 || !checkDeadline()) return;
+    suppressClick = false;
+    drag = { id: event.pointerId, from: index, x: event.clientX, y: event.clientY };
+    card.setPointerCapture(event.pointerId);
+  });
+  card.addEventListener('pointermove', event => {
+    if (!drag || drag.id !== event.pointerId || !checkDeadline()) return;
+    if (!drag.ghost) {
+      if (Math.hypot(drag.x - event.clientX, drag.y - event.clientY) < 8) return;
+      const ghost = document.createElement('span');
+      ghost.className = 'card-ghost';
+      ghost.textContent = commands[order[index]].label;
+      ghost.setAttribute('aria-hidden', 'true');
+      document.body.append(ghost);
+      drag.ghost = ghost;
+      card.classList.add('drag-source');
+    }
+    drag.ghost.style.transform = `translate(${event.clientX}px, ${event.clientY}px) translate(-50%, calc(-100% - 13px))`;
+    const target = targetAt(event);
+    if (target !== drag.over) {
+      drag.over?.classList.remove('drop-target');
+      drag.over = target === card ? undefined : target;
+      drag.over?.classList.add('drop-target');
+    }
+  });
+  card.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    const target = drag.ghost ? targetAt(event) : undefined;
+    endDrag();
+    if (target) arrange(index, Number(target.dataset.position));
+  });
+  for (const event of ['pointercancel', 'lostpointercapture'] as const) {
+    card.addEventListener(event, pointer => { if (drag?.id === pointer.pointerId) endDrag(); });
+  }
+  card.addEventListener('click', event => {
+    if ((suppressClick && event.detail !== 0) || !checkDeadline()) return;
+    if (picked !== null && picked !== index) arrange(picked, index);
+    else { picked = picked === index ? null : index; render(); }
+  });
 });
 
-render();
-void reveal();
+undo.addEventListener('click', () => {
+  if (!checkDeadline()) return;
+  const previous = history.pop();
+  if (!previous) return;
+  order = previous;
+  picked = null;
+  render('Last change undone.');
+  if (undo.disabled) cards[0].focus();
+});
+restore.addEventListener('click', () => {
+  if (!checkDeadline()) return;
+  history.push([...order]);
+  order = [...startOrder];
+  picked = null;
+  render('Starting order restored.');
+  undo.focus();
+});
+confirm.addEventListener('click', () => { if (checkDeadline()) lock('manual'); });
+
+function startPreview() {
+  order = [...startOrder];
+  history.length = 0;
+  submitted = undefined;
+  picked = null;
+  deadline = Date.now() + previewMs;
+  render();
+  updateTimer();
+}
+reset.addEventListener('click', () => { startPreview(); cards[0].focus(); });
+window.addEventListener('pagehide', () => { window.clearTimeout(tick); endDrag(); });
+window.addEventListener('pageshow', event => { if (event.persisted) updateTimer(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && deadline) updateTimer(); });
+void reveal().then(startPreview);

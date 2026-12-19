@@ -176,41 +176,49 @@ button:disabled { opacity: .53; cursor: default; }
 .section-title h2 { font-weight: 1000; font-size: 1rem; line-height: 1.12; }
 .section-title span { font-size: .74rem; font-weight: 850; color: #ffdc9b; }
 #plan-hint { min-height: 2.1em; font-size: .74rem; line-height: 1.12; color: #f3e4f0; margin: .26rem 0 .15rem; }
-.slots, .edit-actions, .command-grid { display: grid; gap: .29rem; }
-.slots, .edit-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.edit-actions { margin-top: .31rem; }
-.edit-actions button { padding-inline: 0; font-size: .71rem; }
-.slot {
-  position: relative; flex-direction: column; min-height: 57px; gap: 0;
-  padding: .3rem .1rem .14rem; border-style: dashed;
-  color: #f4e3ef; background: #23152e;
+#time-left {
+  padding: .18rem .48rem; border: 1px solid #ba946e; border-radius: .38rem;
+  font-size: .92rem; font-variant-numeric: tabular-nums; background: #422746;
 }
-.slot.has-command { border-style: solid; background: linear-gradient(#63425e, #36243f); }
-.slot[aria-pressed="true"] { border-color: #ffe487; box-shadow: inset 0 0 0 1px #ffe487; }
-.slot-index { position: absolute; top: .22rem; left: .3rem; font-size: .62rem; font-variant-numeric: tabular-nums; color: #ffe49b; }
-.slot-name { font-size: .68rem; line-height: 1; }
-.slot-placeholder { color: #e5c4d2; font-size: 1.22rem; line-height: 1; }
-.slot svg, .command-grid svg {
-  display: block; width: 1.32rem; height: 1.32rem; color: #ffdfa1;
+#time-left.ending { color: #ffb1ad; border-color: #db8d9f; }
+.slots, .edit-actions, .command-grid { display: grid; gap: .34rem; }
+.slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.edit-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.edit-actions button { padding-inline: 0; font-size: .77rem; }
+.action-card {
+  position: relative; flex-direction: column; min-height: 65px; gap: .18rem;
+  padding: .63rem .14rem .25rem;
+  color: #fff1e4; background: linear-gradient(#63425e, #36243f);
+  font-size: .72rem; white-space: nowrap;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.action-card[aria-pressed="true"], .action-card.drop-target {
+  border-color: #ffe487; box-shadow: inset 0 0 0 1px #ffe487;
+}
+.action-card.drop-target { background: linear-gradient(#73514b, #53354b); }
+.action-card.drag-source { opacity: .48; }
+.slot-index { position: absolute; top: .22rem; left: .3rem; font-size: .68rem; color: #ffe49b; }
+.action-card svg {
+  display: block; width: 1.48rem; height: 1.48rem; color: #ffdfa1;
   stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-.command-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: .4rem; }
-.command-grid button {
-  min-height: 52px; flex-direction: column; gap: .13rem; padding: .18rem .07rem;
-  color: #fff1e4; background: linear-gradient(#543750, #34233e);
-  font-size: .76rem; white-space: nowrap;
+.command-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .4rem; }
+.command-grid .action-card { padding: .3rem; background: linear-gradient(#543750, #34233e); min-height: 59px; }
+.card-ghost {
+  position: fixed; top: 0; left: 0; z-index: 1; pointer-events: none;
+  padding: .43rem .62rem; border: 1px solid #ffe487; border-radius: .48rem;
+  background: #51324e; color: #fff7e8; font-size: .84rem; font-weight: 900;
+  box-shadow: 0 .25rem .7rem #160d22a0;
 }
-.command-grid svg { width: 1.48rem; height: 1.48rem; }
 #confirm-area button, .waiting button { width: 100%; min-height: 47px; font-size: .98rem; }
 .factory-phone .waiting { padding: 1rem; }
 .waiting h2 { font-size: 1.6rem; font-weight: 1000; }
 .waiting p:not(.eyebrow) { font-size: .91rem; line-height: 1.35; margin: .4rem 0 1rem; }
-.factory-phone:has(#waiting:not([hidden])) .slot { opacity: 1; }
+.factory-phone:has(#waiting:not([hidden])) .action-card { opacity: 1; }
 @media (min-height: 740px) {
   .factory-phone #preview { gap: .68rem; padding-top: .75rem; }
   .factory-phone .panel { padding: .7rem; }
-  .command-grid button { min-height: 63px; }
-  .slot { min-height: 63px; }
+  .action-card, .command-grid .action-card { min-height: 72px; }
 }
 @media (max-width: 55rem) {
   .tv-layout { width: 100%; grid-template-columns: minmax(0, 1fr); }
