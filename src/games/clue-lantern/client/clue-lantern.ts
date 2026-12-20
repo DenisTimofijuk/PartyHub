@@ -3,23 +3,20 @@ import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { countUp, startFireworks } from '../../../client/celebration/effects.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { CLUE_LIMIT, GUESS_LIMIT, POINTS_PER_CORRECT, type LanternSettings, type LanternState, type LanternPrivate,
+import { CLUE_LIMIT, GUESS_LIMIT, LANTERN_MINUTES, LANTERN_TEAMS, teamName, type LanternSettings, type LanternState, type LanternPrivate,
   type LanternReply } from '../shared/lantern.js';
-import lantern from './lantern.webp';
+import { clock, element, escape, flame, guesser, outcomeLabels, renderCards, reviewProgress, writersFor } from './lantern-view.js';
+import { mountLanternBattle, renderTeams } from './lantern-battle.js';
 
 const game = 'clue-lantern';
 const path = '/clue-lantern';
-const flame = `<img class="lantern-art" src="${lantern}" width="550" height="706" alt="">`;
 const rules = `<ol class="lantern-rules">
-  <li><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. With 3–4 players, each writer sends two different one-word clues. With 5–8, each sends one. Matching clues share one envelope.</li>
-  <li><b>Review together.</b> Only writers see all clues. Group versions of the same word quietly, then tap Ready. There is no review timer.</li>
+  <li><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. With 2–4 people on a team, each writer sends two different one-word clues. With 5–8, each sends one. Matching clues share one envelope.</li>
+  <li><b>Review together.</b> Only writers see all clues. Group versions of the same word quietly, then tap Ready. There is no review timer. In Team Battle, the match clock keeps running; a solo writer skips review.</li>
   <li><b>Show unique clues.</b> All duplicates are eliminated. The guesser sees every remaining clue at once. If none remain, skip guessing and score zero.</li>
-  <li><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A correct answer earns ${POINTS_PER_CORRECT} points; a miss, pass, or timeout earns zero. Then see who wrote what and swap roles.</li>
+  <li><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A correct answer earns one point; a miss, pass, or timeout earns zero. Then see who wrote what and swap roles. In Team Battle, most correct guesses before time runs out wins.</li>
 </ol>`;
 
-const escape = (value: string) => value.replace(/[&<>"']/g, char =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
-const element = <T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) => parent.querySelector<T>(selector)!;
 const end = '<button class="lantern-secondary" data-end-room type="button" hidden>End room</button>';
 
 function theme(app: HTMLElement, phone: boolean) {
@@ -38,52 +35,7 @@ function theme(app: HTMLElement, phone: boolean) {
   });
 }
 
-function clock(element: HTMLElement) {
-  let timer: number | undefined;
-  let deadline: number | null = null;
-  let end = 0;
-  let phaseKey = '';
-  let suspended = false;
-  function tick() {
-    window.clearTimeout(timer);
-    element.hidden = deadline === null;
-    if (deadline === null || suspended) return;
-    const remaining = end - performance.now();
-    const seconds = Math.max(0, Math.ceil(remaining / 1000));
-    element.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    element.toggleAttribute('data-low-time', seconds <= 10);
-    if (seconds) timer = window.setTimeout(tick, Math.max(1, remaining - 1000 * (seconds - 1)));
-  }
-  window.addEventListener('pagehide', () => { suspended = true; window.clearTimeout(timer); });
-  window.addEventListener('pageshow', () => { suspended = false; tick(); });
-  return (state?: LanternState) => {
-    const next = state?.round?.deadline ?? null;
-    // Translate the server's deadline only on receipt, never during a local render.
-    // Updates for the same phase can refine the clock but must not give time back.
-    const key = state?.round ? `${state.round.key}:${state.phase}` : '';
-    if (next !== null && state) {
-      const estimatedEnd = performance.now() + next - state.serverNow;
-      end = key === phaseKey && next === deadline ? Math.min(end, estimatedEnd) : estimatedEnd;
-    }
-    deadline = next;
-    phaseKey = key;
-    tick();
-  };
-}
-
-function renderCards(cards: string[], phone = false) {
-  return `<ul class="lantern-cards ${phone ? 'lantern-cards-phone' : ''}" aria-label="Unique clues">${cards.map(text =>
-    `<li class="lantern-slip" data-new-slip>${escape(text)}</li>`).join('')}</ul>`;
-}
-
-function score(state: LanternState) { return state.match ? `${state.match.score} / ${state.match.rounds * POINTS_PER_CORRECT}` : '0'; }
-function guesser(state: LanternState) { return state.roster.find(player => player.id === state.round?.guesser); }
-function writersFor(state: LanternState) { return state.roster.filter(player => player.id !== state.round?.guesser); }
-function reviewProgress(state: LanternState) {
-  const connected = writersFor(state).filter(player => player.online);
-  return connected.length ? `${connected.filter(player => player.ready).length} of ${connected.length} writers ready` : 'No writers connected';
-}
-const outcomeLabels = { correct: 'Word found!', wrong: 'Not this time', pass: 'Passed', timeout: 'Time’s up', empty: 'No clues submitted', 'all-eliminated': 'All clues eliminated' };
+function score(state: LanternState) { return state.match ? `${state.match.score} / ${state.match.rounds}` : '0'; }
 
 function roundResult(round: NonNullable<LanternState['round']>, player?: string) {
   const result = round.result!;
@@ -109,7 +61,7 @@ function matchResult(state: LanternState) {
   return `<div class="lantern-finale">
     ${flame}
     <p class="lantern-kicker">Team results</p><h2>The final glow</h2>
-    <p class="lantern-final-score"><strong data-final-score>${match.score}</strong> / ${match.rounds * POINTS_PER_CORRECT}</p>
+    <p class="lantern-final-score"><strong data-final-score>${match.score}</strong> / ${match.rounds}</p>
     <p>${match.correct} of ${match.rounds} correct</p>
   </div>`;
 }
@@ -123,7 +75,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   document.title = 'Clue Lantern · PartyHub';
   app.innerHTML = `<header class="lantern-heading">
     <div><a class="lantern-brand" href="/">Party<span>Hub</span></a><h1>Clue Lantern</h1></div>
-    <div class="lantern-meta"><span class="lantern-room-code">Room ${id.toUpperCase()}</span><strong id="lantern-clock" class="lantern-clock" aria-label="Time remaining" hidden></strong></div>
+    <div class="lantern-meta"><span class="lantern-room-code">Room ${id.toUpperCase()}</span><span class="lantern-battle-brand">✦ Team Battle ✦</span><strong id="lantern-clock" class="lantern-clock" aria-label="Time remaining" hidden></strong></div>
     <div class="lantern-links"><a href="${path}">Rooms</a>${end}</div>
   </header>
   <p id="lantern-display-message" class="lantern-notice" role="status"></p>
@@ -131,9 +83,14 @@ function mountDisplay(app: HTMLElement, id: string) {
     <div class="lantern-panel lantern-lobby-main">
       <div class="lantern-intro">${flame}<div><p class="lantern-script">Light the way. Find the word.</p><h2>One team. One secret word.</h2>${rules}</div></div>
       <p class="lantern-kicker" id="lantern-count"></p><ul class="lantern-roster" id="lantern-lobby-roster"></ul>
+      <div id="lantern-lobby-teams" class="lantern-lobby-teams" hidden></div>
       <div id="lantern-settings" hidden>
         <form id="lantern-options" aria-label="Match settings"></form>
-        <button class="lantern-primary" id="lantern-start" type="button">Start game</button>
+        <div class="lantern-lobby-actions"><button class="lantern-primary" id="lantern-start" type="button">Start game</button>
+          <div id="lantern-shuffle-wrap" hidden><span>Randomize teams</span>
+            <button type="button" class="lantern-primary" id="lantern-shuffle" aria-label="Randomize teams" title="Randomize teams">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c4 0 8 12 12 12h3m-4-4 4 4-4 4M3 18h3c4 0 8-12 12-12h3m-4-4 4 4-4 4"/></svg></button>
+          </div></div>
       </div>
       <p id="lantern-host-hint" hidden></p>
     </div>
@@ -147,7 +104,8 @@ function mountDisplay(app: HTMLElement, id: string) {
     <div class="lantern-stage-top"><p id="lantern-round" class="lantern-kicker"></p><p id="lantern-score"></p></div>
     <div id="lantern-scene" class="lantern-scene"></div>
     <div class="lantern-stage-controls" id="lantern-stage-controls"></div>
-  </section>`;
+  </section>
+  <div id="lantern-battle" hidden></div>`;
   theme(app, false);
   const socket = connectRoom(game, id);
   mountEndRoom(app, socket);
@@ -162,6 +120,8 @@ function mountDisplay(app: HTMLElement, id: string) {
   const settings = element(app, '#lantern-settings');
   const form = element<HTMLFormElement>(app, '#lantern-options');
   const start = element<HTMLButtonElement>(app, '#lantern-start');
+  const shuffle = element<HTMLButtonElement>(app, '#lantern-shuffle');
+  const battleDisplay = mountLanternBattle(element(app, '#lantern-battle'));
   let state: LanternState | undefined;
   let host = false, busy = false, sceneKey = '', optionsKey = '', controlsKey = '';
   let stopEffects = () => {};
@@ -170,25 +130,47 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!state) return;
     const { phase, roster, round, match } = state;
     lobby.hidden = phase !== 'lobby';
-    stage.hidden = !lobby.hidden;
+    stage.hidden = !lobby.hidden || Boolean(state.battle);
+    app.classList.toggle('lantern-battle-live', Boolean(state.battle?.deadline));
+    app.classList.toggle('lantern-battle-finished', Boolean(state.battle && phase === 'finished'));
+    battleDisplay.render(state.battle, state.serverNow, host, busy || !socket.connected);
+    if (state.battle) {
+      sceneKey = '';
+      controlsKey = '';
+      stopEffects();
+      return;
+    }
     if (phase === 'lobby') {
       element(app, '#lantern-count').textContent = `${roster.length} / 8 connected`;
       element(app, '#lantern-lobby-roster').innerHTML = roster.map(p => `<li>${escape(p.nickname)}</li>`).join('');
       settings.hidden = !host;
+      const teamMode = state.settings.mode === 'battle';
+      element(app, '.lantern-intro h2').textContent = teamMode ? 'Two teams. One match clock.' : 'One team. One secret word.';
+      const teamBoard = element(app, '#lantern-lobby-teams');
+      teamBoard.hidden = !teamMode;
+      if (teamMode) teamBoard.innerHTML = renderTeams(roster);
+      element(app, '#lantern-lobby-roster').hidden = teamMode;
+      element(app, '#lantern-shuffle-wrap').hidden = !teamMode;
+      shuffle.disabled = !socket.connected || busy || roster.length < 4;
       const key = JSON.stringify(state.settings);
       if (optionsKey !== key) {
         optionsKey = key;
         const s = state.settings;
-        form.innerHTML = select('Turns per player', 'turns', [1, 2, 3], s.turns)
+        form.innerHTML = select('Mode', 'mode', ['cooperative', 'battle'], s.mode, value => value === 'battle' ? 'Team Battle' : 'Cooperative')
+          + (teamMode ? select('Match duration', 'minutes', LANTERN_MINUTES, s.minutes, n => `${n} min`)
+            : select('Turns per player', 'turns', [1, 2, 3], s.turns))
           + select('Writing time', 'writing', [30, 45, 60], s.writing, n => `${n} s`)
           + select('Guessing time', 'guessing', [30, 45, 60], s.guessing, n => `${n} s`)
           + select('Difficulty', 'difficulty', ['easy', 'mixed', 'hard'], s.difficulty, v => v[0].toUpperCase() + v.slice(1));
       }
-      start.disabled = !socket.connected || busy || roster.length < 3;
+      const valid = teamMode ? roster.every(player => player.team) &&
+        LANTERN_TEAMS.every(team => roster.filter(player => player.team === team).length >= 2) : roster.length >= 3;
+      start.disabled = !socket.connected || busy || !valid;
       for (const input of form.querySelectorAll('select')) input.disabled = busy || !socket.connected;
       const hint = element(app, '#lantern-host-hint');
-      hint.hidden = host && roster.length >= 3;
-      hint.textContent = roster.length < 3 ? 'At least three players are needed.' : 'Waiting for the host to start.';
+      hint.hidden = host && valid;
+      hint.textContent = valid ? 'Waiting for the host to start.' : teamMode
+        ? 'Assign everyone to a team, with at least two on each.' : 'At least three players are needed.';
     }
     element(app, '#lantern-round').textContent = round ? `Round ${round.number} / ${match!.rounds}`
       : phase === 'finished' ? 'Match complete' : '';
@@ -268,11 +250,29 @@ function mountDisplay(app: HTMLElement, id: string) {
   }
   form.addEventListener('change', () => {
     const data = new FormData(form);
-    const options = { turns: Number(data.get('turns')), writing: Number(data.get('writing')),
-      guessing: Number(data.get('guessing')), difficulty: data.get('difficulty') } as LanternSettings;
+    if (!state) return;
+    const options = { ...state.settings, mode: data.get('mode'),
+      ...(data.has('turns') ? { turns: Number(data.get('turns')) } : {}),
+      ...(data.has('minutes') ? { minutes: Number(data.get('minutes')) } : {}),
+      writing: Number(data.get('writing')), guessing: Number(data.get('guessing')), difficulty: data.get('difficulty') } as LanternSettings;
     void send(() => socket.timeout(4000).emitWithAck('lantern:settings', options));
   });
   start.addEventListener('click', () => void send(() => socket.timeout(4000).emitWithAck('lantern:start')));
+  shuffle.addEventListener('click', () => void send(() => socket.timeout(4000).emitWithAck('lantern:shuffle')));
+  element(app, '#lantern-battle').addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-battle-action]');
+    if (!button || !state?.battle) return;
+    const action = button.dataset.battleAction;
+    if (action === 'replay') void send(() => socket.timeout(4000).emitWithAck('lantern:start'));
+    else if (action === 'lobby') void send(() => socket.timeout(4000).emitWithAck('lantern:lobby'));
+    else {
+      const team = action === 'red' ? 'red' : 'blue';
+      const key = state.battle.teams[team]?.round?.key;
+      if (key !== undefined && window.confirm(`Finish ${teamName(team)} team’s review with the current groups?`)) {
+        void send(() => socket.timeout(4000).emitWithAck('lantern:review-finish', { key }));
+      }
+    }
+  });
   controls.addEventListener('click', event => {
     const target = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
     if (!target || !state) return;
@@ -287,8 +287,9 @@ function mountDisplay(app: HTMLElement, id: string) {
   });
   socket.on('connect', () => { message.textContent = ''; socket.emit('lobby:watch'); });
   socket.on('room:role', value => { host = value; render(); });
-  socket.on('lantern:state', value => { state = value; setTime(value); render(); });
-  socket.on('disconnect', () => { message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); stopEffects(); });
+  socket.on('lantern:state', value => { state = value; setTime(value.battle?.deadline ?? value.round?.deadline, value.serverNow, value.battle
+    ? `match:${value.battle.key}` : `${value.round?.key}:${value.phase}`); render(); });
+  socket.on('disconnect', () => { message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); battleDisplay.offline(); stopEffects(); });
   socket.on('connect_error', () => { message.textContent = 'Not connected. Waiting for the room…'; });
   window.addEventListener('pagehide', () => stopEffects());
 }
@@ -301,7 +302,11 @@ function mountPhone(app: HTMLElement, id: string) {
     <p class="status" id="player-status" role="status"></p>
     <div id="waiting" hidden>
       <header class="lantern-phone-meta"><strong id="lantern-nickname"></strong><p id="lantern-phone-round"></p>
-        <strong id="lantern-phone-clock" class="lantern-clock" aria-label="Time remaining" hidden></strong></header>
+        <strong id="lantern-phone-clock" class="lantern-clock" aria-label="Phase time remaining" hidden></strong></header>
+      <div id="lantern-phone-battle" class="lantern-phone-battle" hidden>
+        <strong data-phone-team></strong><span data-phone-score></span>
+        <span class="lantern-phone-match-time">Match <strong id="lantern-phone-match-clock" class="lantern-clock" aria-label="Match time remaining"></strong></span>
+      </div>
       <section id="lantern-console" class="lantern-panel edge-glow">
         <span class="edge-glow-sweep" aria-hidden="true"></span>
         <div id="lantern-phone-view"></div><p class="lantern-notice" id="lantern-error" role="status"></p>
@@ -315,6 +320,8 @@ function mountPhone(app: HTMLElement, id: string) {
   const panel = element(app, '#lantern-console');
   const error = element(app, '#lantern-error');
   const setTime = clock(element(app, '#lantern-phone-clock'));
+  const setMatchTime = clock(element(app, '#lantern-phone-match-clock'));
+  const battleStatus = element(app, '#lantern-phone-battle');
   let joined = false, busy = false, viewKey = '';
   let state: LanternState | undefined;
   let priv: LanternPrivate | null = null;
@@ -323,7 +330,7 @@ function mountPhone(app: HTMLElement, id: string) {
 
   function render() {
     if (!joined || !state || !socket.connected) return;
-    const { phase, round } = state;
+    const { phase, round, battle, team } = state;
     const mine = priv && priv.key === round?.key ? priv : null;
     const isWriting = phase === 'writing' && mine?.role === 'writer' && mine.target;
     const hasClues = Boolean(mine?.submitted?.length);
@@ -334,9 +341,18 @@ function mountPhone(app: HTMLElement, id: string) {
       haptics.update(`${round?.key ?? 0}:${phase}`, actionable);
     }
     panel.toggleAttribute('data-edge-glow', actionable);
-    element(app, '#lantern-phone-round').textContent = round ? `Round ${round.number} / ${state.match!.rounds}` : phase === 'finished' ? 'Match complete' : 'In lobby';
+    element(app, '#lantern-phone-round').textContent = round
+      ? `Round ${round.number}${state.match ? ` / ${state.match.rounds}` : ''}${battle && mine ? (mine.role === 'writer' ? ' · Writer' : ' · Guesser') : ''}`
+      : phase === 'finished' ? 'Match complete' : phase === 'waiting' ? 'Between rounds' : 'In lobby';
+    battleStatus.hidden = !battle || !team;
+    if (battle && team) {
+      battleStatus.dataset.team = team;
+      element(battleStatus, '[data-phone-team]').textContent = `${teamName(team)} team`;
+      element(battleStatus, '[data-phone-score]').textContent = `Score ${battle.scores[team]}`;
+      element(battleStatus, '.lantern-phone-match-time').hidden = battle.deadline === null;
+    }
 
-    const key = `${round?.key ?? state.match?.key ?? 0}:${phase}:${mine?.role ?? ''}:${hasClues}:${Boolean(review)}`;
+    const key = `${round?.key ?? state.match?.key ?? battle?.key ?? 0}:${phase}:${mine?.role ?? ''}:${hasClues}:${Boolean(review)}:${state.settings.mode}:${team ?? ''}`;
     if (key !== viewKey) {
       viewKey = key;
       reviewRevision = -1;
@@ -382,12 +398,28 @@ function mountPhone(app: HTMLElement, id: string) {
       } else if (phase === 'guessing' && round) {
         view.innerHTML = `<h2>Clues are open</h2><p>Watch the shared screen while your teammate guesses.</p>${renderCards(round.cards, true)}`;
       } else if (phase === 'result' && round) {
-        view.innerHTML = roundResult(round) + `<p>Team score: <b>${score(state)}</b></p>`;
+        view.innerHTML = roundResult(round) + (battle ? '<p>Next round starts automatically.</p>' : `<p>Team score: <b>${score(state)}</b></p>`);
+      } else if (phase === 'finished' && battle) {
+        const { red, blue } = battle.scores;
+        view.innerHTML = `${flame}<h2>${red === blue ? 'It’s a tie!' : red > blue ? 'Red wins!' : 'Blue wins!'}</h2>
+          <p>Red <b>${red}</b> · Blue <b>${blue}</b></p><p>The host can replay without anyone rejoining.</p>`;
       } else if (phase === 'finished') view.innerHTML = matchResult(state);
+      else if (phase === 'waiting') view.innerHTML = `${flame}<h2>Waiting for teammates</h2><p>At least two connected teammates are needed. The match clock keeps running.</p>`;
+      else if (phase === 'lobby' && state.settings.mode === 'battle') {
+        view.innerHTML = `<p class="lantern-kicker">Team Battle · <span data-lantern-phone-duration></span></p><h2>Choose your team</h2>
+          <p>Pick a side, then wait for the host. Your team stays fixed during the match.</p>
+          <div class="lantern-team-buttons">${LANTERN_TEAMS.map(color => `<button data-join-team="${color}" data-team="${color}" aria-pressed="${color === team}" type="button">${color === team ? '✓ ' : 'Join '}${teamName(color)}</button>`).join('')}</div>
+          <p data-lantern-phone-roster></p>`;
+      }
       else view.innerHTML = `${flame}<h2>Ready to play</h2><p>Read the rules below or watch the shared screen. The host starts the game.</p>`;
     }
 
     for (const button of view.querySelectorAll('button')) button.disabled = busy;
+    if (phase === 'lobby' && state.settings.mode === 'battle') {
+      element(view, '[data-lantern-phone-duration]').textContent = `${state.settings.minutes} min`;
+      element(view, '[data-lantern-phone-roster]').textContent = LANTERN_TEAMS.map(color =>
+        `${teamName(color)} ${state!.roster.filter(player => player.team === color).length}`).join(' · ');
+    }
     if (review) {
       if (reviewRevision !== review.revision) {
         reviewRevision = review.revision;
@@ -419,6 +451,8 @@ function mountPhone(app: HTMLElement, id: string) {
     error.textContent = '';
     haptics.reset();
     setTime();
+    setMatchTime();
+    battleStatus.hidden = true;
   }
 
   async function send(action: () => Promise<LanternReply>) {
@@ -443,7 +477,12 @@ function mountPhone(app: HTMLElement, id: string) {
     render();
   }, offline, offline);
   socket.on('connect', () => socket.emit('lobby:watch'));
-  socket.on('lantern:state', value => { state = value; setTime(value); render(); });
+  socket.on('lantern:state', value => {
+    state = value;
+    setTime(value.round?.deadline, value.serverNow, `${value.round?.key}:${value.phase}`);
+    setMatchTime(value.battle?.deadline, value.serverNow, String(value.battle?.key ?? ''));
+    render();
+  });
   socket.on('lantern:private', value => { priv = value; render(); });
 
   view.addEventListener('submit', event => {
@@ -462,7 +501,13 @@ function mountPhone(app: HTMLElement, id: string) {
   view.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     const round = state?.round;
-    if (!button || !round) return;
+    if (!button) return;
+    const team = button.dataset.joinTeam;
+    if (team === 'red' || team === 'blue') {
+      void send(() => socket.timeout(4000).emitWithAck('lantern:team', team));
+      return;
+    }
+    if (!round) return;
     const review = state?.phase === 'review' && priv?.key === round.key ? priv.review : undefined;
     if (review) {
       const request = { key: round.key, revision: review.revision };
@@ -488,5 +533,5 @@ function mountPhone(app: HTMLElement, id: string) {
 export const lanternViews = {
   display: mountDisplay,
   player: mountPhone,
-  directory: { title: 'Clue Lantern rooms', lead: 'Light the way. Find the word. A cooperative game for 3–8 players.' },
+  directory: { title: 'Clue Lantern rooms', lead: 'Light the way. Find the word. Play cooperatively with 3–8, or race another team with 4–8.' },
 };

@@ -1,9 +1,14 @@
 export const CLUE_LIMIT = 40;
 export const GUESS_LIMIT = 80;
-export const POINTS_PER_CORRECT = 3;
-export const lanternDefaults = { turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' } as const;
+export const LANTERN_TEAMS = ['red', 'blue'] as const;
+export const LANTERN_MINUTES = [5, 7, 10] as const;
+export type LanternTeam = typeof LANTERN_TEAMS[number];
+export const teamName = (team: LanternTeam) => team === 'red' ? 'Red' : 'Blue';
+export const lanternDefaults = { mode: 'cooperative', minutes: 7, turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' } as const;
 
 export interface LanternSettings {
+  mode: 'cooperative' | 'battle';
+  minutes: typeof LANTERN_MINUTES[number];
   turns: 1 | 2 | 3;
   writing: 30 | 45 | 60;
   guessing: 30 | 45 | 60;
@@ -11,32 +16,59 @@ export interface LanternSettings {
 }
 
 export type WordPair = { en: string; lt: string };
-export type LanternPhase = 'lobby' | 'writing' | 'review' | 'guessing' | 'result' | 'finished';
+export type LanternPhase = 'lobby' | 'writing' | 'review' | 'guessing' | 'result' | 'finished' | 'waiting' | 'battle';
 export interface LanternClue { text: string; author: string }
 export interface LanternReviewGroup { id: number; words: string[]; repeated: boolean; manual: boolean }
 export type LanternReviewEdit = { key: number; revision: number } &
   ({ action: 'group'; ids: number[] } | { action: 'split'; id: number });
 
+export interface LanternMember {
+  id: string;
+  nickname: string;
+  online: boolean;
+  submitted: boolean;
+  ready?: boolean;
+  team?: LanternTeam;
+}
+
+export interface LanternRoundView {
+  key: number;
+  number: number;
+  guesser: string;
+  deadline: number | null;
+  cards: string[];
+  result: null | {
+    target: WordPair;
+    guess: string | null;
+    outcome: 'correct' | 'wrong' | 'pass' | 'timeout' | 'empty' | 'all-eliminated';
+    earned: number;
+    clues: { text: string; clues: LanternClue[]; manual: boolean; eliminated: boolean }[];
+  };
+}
+
+export interface LanternLaneView {
+  phase: 'writing' | 'review' | 'guessing' | 'result' | 'waiting';
+  roster: LanternMember[];
+  round: LanternRoundView | null;
+}
+
+export interface LanternBattleView {
+  key: number;
+  deadline: number | null;
+  scores: Record<LanternTeam, number>;
+  members: Record<LanternTeam, string[]>;
+  teams: Partial<Record<LanternTeam, LanternLaneView>>;
+}
+
 export interface LanternState {
   phase: LanternPhase;
   serverNow: number;
   settings: LanternSettings;
-  roster: { id: string; nickname: string; online: boolean; submitted: boolean; ready?: boolean }[];
-  round: null | {
-    key: number;
-    number: number;
-    guesser: string;
-    deadline: number | null;
-    cards: string[];
-    result: null | {
-      target: WordPair;
-      guess: string | null;
-      outcome: 'correct' | 'wrong' | 'pass' | 'timeout' | 'empty' | 'all-eliminated';
-      earned: number;
-      clues: { text: string; clues: LanternClue[]; manual: boolean; eliminated: boolean }[];
-    };
-  };
+  roster: LanternMember[];
+  round: LanternRoundView | null;
   match: null | { key: number; rounds: number; score: number; correct: number };
+  team?: LanternTeam;
+  battle?: LanternBattleView;
 }
 
 export interface LanternPrivate {
@@ -51,6 +83,8 @@ export type LanternReply = { ok: true } | { ok: false; message: string };
 
 export interface LanternClientEvents {
   'lantern:settings': (settings: LanternSettings, reply: (result: LanternReply) => void) => void;
+  'lantern:team': (team: LanternTeam, reply: (result: LanternReply) => void) => void;
+  'lantern:shuffle': (reply: (result: LanternReply) => void) => void;
   'lantern:start': (reply: (result: LanternReply) => void) => void;
   'lantern:lobby': (reply: (result: LanternReply) => void) => void;
   'lantern:next': (request: { key: number }, reply: (result: LanternReply) => void) => void;

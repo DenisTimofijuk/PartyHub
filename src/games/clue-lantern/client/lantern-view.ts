@@ -1,0 +1,51 @@
+import type { LanternState } from '../shared/lantern.js';
+import lantern from './lantern.webp';
+
+export const flame = `<img class="lantern-art" src="${lantern}" width="550" height="706" alt="">`;
+export const escape = (value: string) => value.replace(/[&<>"']/g, char =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
+export const element = <T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) => parent.querySelector<T>(selector)!;
+
+export function clock(element: HTMLElement) {
+  let timer: number | undefined;
+  let deadline: number | null = null;
+  let end = 0;
+  let phaseKey = '';
+  let suspended = false;
+  function tick() {
+    window.clearTimeout(timer);
+    element.hidden = deadline === null;
+    if (deadline === null || suspended) return;
+    const remaining = end - performance.now();
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    element.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    element.toggleAttribute('data-low-time', seconds <= 10);
+    if (seconds) timer = window.setTimeout(tick, Math.max(1, remaining - 1000 * (seconds - 1)));
+  }
+  window.addEventListener('pagehide', () => { suspended = true; window.clearTimeout(timer); });
+  window.addEventListener('pageshow', () => { suspended = false; tick(); });
+  return (next: number | null = null, serverNow = 0, key = '') => {
+    // Translate the server's deadline only on receipt, never during a local render.
+    // Updates for the same phase can refine the clock but must not give time back.
+    if (next !== null) {
+      const estimatedEnd = performance.now() + next - serverNow;
+      end = key === phaseKey && next === deadline ? Math.min(end, estimatedEnd) : estimatedEnd;
+    }
+    deadline = next;
+    phaseKey = key;
+    tick();
+  };
+}
+
+export function renderCards(cards: string[], phone = false) {
+  return `<ul class="lantern-cards ${phone ? 'lantern-cards-phone' : ''}" aria-label="Unique clues">${cards.map(text =>
+    `<li class="lantern-slip" data-new-slip>${escape(text)}</li>`).join('')}</ul>`;
+}
+
+export function guesser(state: Pick<LanternState, 'roster' | 'round'>) { return state.roster.find(player => player.id === state.round?.guesser); }
+export function writersFor(state: Pick<LanternState, 'roster' | 'round'>) { return state.roster.filter(player => player.id !== state.round?.guesser); }
+export function reviewProgress(state: Pick<LanternState, 'roster' | 'round'>) {
+  const connected = writersFor(state).filter(player => player.online);
+  return connected.length ? `${connected.filter(player => player.ready).length} of ${connected.length} writers ready` : 'No writers connected';
+}
+export const outcomeLabels = { correct: 'Word found!', wrong: 'Not this time', pass: 'Passed', timeout: 'Time’s up', empty: 'No clues submitted', 'all-eliminated': 'All clues eliminated' };
