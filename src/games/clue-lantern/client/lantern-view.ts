@@ -44,8 +44,15 @@ export function renderCards(cards: string[], phone = false) {
 
 export function guesser(state: Pick<LanternState, 'roster' | 'round'>) { return state.roster.find(player => player.id === state.round?.guesser); }
 export function writersFor(state: Pick<LanternState, 'roster' | 'round'>) { return state.roster.filter(player => player.id !== state.round?.guesser); }
-export function reviewProgress(state: Pick<LanternState, 'roster' | 'round'>) {
+export function reviewVotes(state: Pick<LanternState, 'roster' | 'round'>) {
   const connected = writersFor(state).filter(player => player.online);
-  return connected.length ? `${connected.filter(player => player.ready).length} of ${connected.length} writers ready` : 'No writers connected';
+  return { approved: connected.filter(player => player.approved).length, total: connected.length };
+}
+export function reviewProgress(state: Pick<LanternState, 'roster' | 'round'>) {
+  const { approved, total } = reviewVotes(state);
+  return total ? `${approved} of ${total} writers approved` : 'No writers connected';
+}
+export function nextVoteLabel(next: { ready: number; total: number }, final = false) {
+  return `${final ? 'Final results' : 'Next round'} (${next.ready}/${next.total} ready)`;
 }
 export const outcomeLabels = { correct: 'Word found!', wrong: 'Not this time', pass: 'Passed', timeout: 'Time’s up', empty: 'No clues submitted', 'all-eliminated': 'All clues eliminated' };

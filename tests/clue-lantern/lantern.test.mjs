@@ -50,8 +50,13 @@ const defaultSettings = { mode: 'cooperative', minutes: 7, turns: 2, writing: 45
 const sendClues = (player, key, ...clues) => ack(player.socket, 'lantern:clues', { key, clues });
 const edit = (client, round, revision, request) =>
   ack(client.socket, 'lantern:review-edit', { key: round.key, revision, ...request });
-const ready = (client, round, revision = 0, value = true) =>
-  ack(client.socket, 'lantern:review-ready', { key: round.key, revision, ready: value });
+const approve = (client, round, revision = 0, approved = true) =>
+  ack(client.socket, 'lantern:review-approve', { key: round.key, revision, approved });
+const vote = (client, key, ready = true) => ack(client.socket, 'lantern:next-vote', { key, ready });
+async function voteTogether(players, key) {
+  const replies = await Promise.all(players.map(player => vote(player, key)));
+  assert.ok(replies.every(reply => reply.ok), JSON.stringify(replies));
+}
 const finishReview = (client, round) => ack(client.socket, 'lantern:review-finish', { key: round.key });
 const writerReview = (client, revision) =>
   until(client.socket, 'lantern:private', snapshot => snapshot?.review?.revision === revision);
@@ -64,13 +69,14 @@ function firstWord(id, count) {
 
 
 test('every production label and alias passes the real guess validator and exact matcher', () => {
-  assert.ok(lanternWords.length >= 590 && lanternWords.length <= 640);
+  assert.equal(lanternWords.length, 606);
   assert.equal(new Set(lanternWords.map(word => word.category)).size, 9);
   for (const difficulty of ['easy', 'mixed', 'hard'])
     assert.ok(lanternWords.filter(word => difficulty === 'mixed' || word.difficulty === difficulty).length >= 24);
 
   const ids = new Set(), targets = new Map(), owners = new Map();
   for (const word of lanternWords) {
+    assert.match(word.lt, /^\p{L}+$/u, `Multiword or malformed Lithuanian target: ${word.lt}`);
     assert.match(word.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     assert.ok(!ids.has(word.id), `Duplicate ID: ${word.id}`);
     ids.add(word.id);
@@ -103,11 +109,13 @@ test('every production label and alias passes the real guess validator and exact
   for (const [id, input] of [['cinema', 'kino teatras'], ['cinema', 'MOVIE THEATRE'],
     ['magnifying-glass', 'didinamasis  stiklas'], ['remote-control', 'pultelis'],
     ['remote-control', 'NUOTOLINIO VALDYMO PULTAS'], ['lawyer', 'TEISININKE'],
-    ['pharmacy', "CHEMIST'S SHOP"], ['hide-and-seek', 'Hide and seek']]) {
+    ['pharmacy', "CHEMIST'S SHOP"], ['hide-and-seek', 'Hide and seek'], ['aurora', 'poliarine pasvaiste'],
+    ['whistle', 'SVILPUKAS'], ['flashlight', 'Electric torch'], ['town-hall', 'Rotuse']]) {
     assert.ok(matchesAnswer(byId(id), cleanGuess(input)), `${id} should accept ${input}`);
   }
-  for (const [id, input] of [['blueberry', 'Mėlynė'], ['reindeer', 'Elnias'],
-    ['border', 'Siena'], ['circuit', 'Grandinė'], ['remote-control', 'Telefonas']]) {
+  for (const [id, input] of [['blueberry', 'Mėlynė'], ['stoat', 'Šiaurinis elnias'],
+    ['strait', 'Valstybės siena'], ['transistor', 'Elektros grandinė'], ['whistle', 'Laptop'],
+    ['flashlight', 'Nešiojamas kompiuteris'], ['remote-control', 'Telefonas']]) {
     assert.ok(!matchesAnswer(byId(id), cleanGuess(input)), `${id} should reject ${input}`);
   }
 });
@@ -154,7 +162,7 @@ test('round secrets stay private and all unique clues appear together before a b
   assert.equal((await edit(b, review.round, 0, { action: 'split', id: repeated.id })).ok, false);
   await pause();
   const guessing = state(f.display.socket, s => s.phase === 'guessing');
-  for (const writer of [joined, b, c]) assert.equal((await ready(writer, review.round)).ok, true);
+  for (const writer of [joined, b, c]) assert.equal((await approve(writer, review.round)).ok, true);
   const open = await guessing;
   assert.deepEqual([...open.round.cards].sort(), ['Crater', 'Night', 'Orbit', 'Tides']);
   assert.deepEqual(latest(guesser).round.cards, open.round.cards);
@@ -196,7 +204,7 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   assert.equal(latest(f.display).phase, 'review');
   assert.equal(latest(f.display).round.deadline, null);
   const opened = state(f.display.socket, s => s.phase === 'result');
-  for (const writer of [b, c]) assert.equal((await ready(writer, review.round)).ok, true);
+  for (const writer of [b, c]) assert.equal((await approve(writer, review.round)).ok, true);
   const result = await opened;
   assert.equal(result.round.result.outcome, 'all-eliminated');
   assert.equal(result.round.result.earned, 0);
@@ -207,7 +215,7 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
 
   await pause();
   const secondRound = state(f.display.socket, s => s.phase === 'writing');
-  assert.equal((await ack(f.host.socket, 'lantern:next', { key })).ok, true);
+  await voteTogether(f.people, key);
   const second = await secondRound;
   assert.notEqual(second.round.guesser, first.round.guesser);
   assert.equal((await sendClues(a, key, 'Pet', 'Black')).ok, false);
@@ -217,7 +225,7 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   b.socket.disconnect(); c.socket.disconnect();
   const reviewOfPartial = await partialReview;
   const partial = state(f.display.socket, s => s.phase === 'guessing');
-  assert.equal((await ready(a, reviewOfPartial.round)).ok, true);
+  assert.equal((await approve(a, reviewOfPartial.round)).ok, true);
   const phase = await partial;
   assert.deepEqual([...phase.round.cards].sort(), ['Black', 'Pet']);
   const timeout = await state(f.display.socket, s => s.phase === 'result');
@@ -228,7 +236,8 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   assert.equal((await ack(resumed.socket, 'lantern:guess', { key: second.round.key, guess: 'Dog' })).ok, false);
 
   const thirdRound = state(f.display.socket, s => s.phase === 'writing');
-  assert.equal((await ack(f.host.socket, 'lantern:next', { key: second.round.key })).ok, true);
+  await pause();
+  await voteTogether([a, resumed], second.round.key);
   const third = await thirdRound;
   const empty = await state(f.display.socket, s => s.phase === 'result');
   assert.equal(empty.round.result.outcome, 'empty');
@@ -236,7 +245,7 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   assert.equal(new Set([first, second, third].map(s => s.round.guesser)).size, 3);
   assert.equal(new Set([result, timeout, empty].map(s => s.round.result.target.en)).size, 3);
   const finished = state(f.display.socket, s => s.phase === 'finished');
-  assert.equal((await ack(f.host.socket, 'lantern:next', { key: third.round.key })).ok, true);
+  await voteTogether([a, resumed], third.round.key);
   const summary = await finished;
   assert.equal(summary.match.score, 0);
   assert.equal(summary.match.correct, 0);
@@ -285,7 +294,7 @@ test('eight-player match is room-isolated with one clue per writer and room tear
   assert.equal((await pass).round.result.outcome, 'pass');
   await pause();
   const writing = state(f.display.socket, s => s.phase === 'writing');
-  assert.equal((await ack(f.host.socket, 'lantern:next', { key })).ok, true);
+  await voteTogether(f.people, key);
   await writing;
   const closed = signal(f.display.socket, 'room:closed');
   assert.equal((await ack(f.host.socket, 'room:end')).ok, true);
@@ -321,17 +330,17 @@ test('Football review groups Lithuanian word families, preserves exact originals
   assert.equal((await ack(g2.socket, 'player:resume', { token: g.token })).ok, true);
   assert.deepEqual(await gPrivate, { key: round.key, role: 'guesser' });
   assert.doesNotMatch(JSON.stringify(latest(g2)), secret);
-  assert.equal((await ready(g2, round)).ok, false);
+  assert.equal((await approve(g2, round)).ok, false);
   await pause();
   assert.equal((await ack(g2.socket, 'lantern:guess', { key: round.key, guess: 'Football' })).ok, false);
 
-  assert.equal((await ready(a, round)).ok, true);
-  assert.equal(latest(f.display).roster.find(p => p.nickname === a.nickname).ready, true);
+  assert.equal((await approve(a, round)).ok, true);
+  assert.equal(latest(f.display).roster.find(p => p.nickname === a.nickname).approved, true);
   await pause();
-  assert.equal((await ready(a, round, 0, false)).ok, true);
-  assert.equal(latest(f.display).roster.find(p => p.nickname === a.nickname).ready, false);
+  assert.equal((await approve(a, round, 0, false)).ok, true);
+  assert.equal(latest(f.display).roster.find(p => p.nickname === a.nickname).approved, false);
   await pause();
-  assert.equal((await ready(a, round)).ok, true);
+  assert.equal((await approve(a, round)).ok, true);
   await pause();
   const seen = [writerReview(a, 1), writerReview(b, 1)];
   const edits = await Promise.all([edit(b, round, 0, { action: 'group', ids: [0, 2, 3] }),
@@ -339,11 +348,11 @@ test('Football review groups Lithuanian word families, preserves exact originals
   assert.equal(edits.filter(reply => reply.ok).length, 1);
   const [afterA, afterB] = await Promise.all(seen);
   assert.deepEqual(afterA.review, afterB.review);
-  assert.equal(afterA.review.ready, false);
-  assert.ok(latest(f.display).roster.every(p => !p.ready));
+  assert.equal(afterA.review.approved, false);
+  assert.ok(latest(f.display).roster.every(p => !p.approved));
   const firstGroup = afterA.review.groups.find(group => group.manual);
   await pause();
-  assert.equal((await ready(a, round, 0)).ok, false);
+  assert.equal((await approve(a, round, 0)).ok, false);
   const combined = writerReview(b, 2);
   assert.equal((await edit(b, round, 1, { action: 'group', ids: afterB.review.groups.map(group => group.id) })).ok, true);
   assert.deepEqual((await combined).review.groups[0].words, ['bega', 'kamuolys', 'begioja', 'kamuoliai']);
@@ -359,14 +368,14 @@ test('Football review groups Lithuanian word families, preserves exact originals
   assert.deepEqual((await both).review.groups.map(group => group.words), [['bega', 'begioja'], ['kamuolys', 'kamuoliai']]);
 
   await pause();
-  assert.equal((await ready(a, round, 5)).ok, true);
+  assert.equal((await approve(a, round, 5)).ok, true);
   a.socket.disconnect();
   const a2 = await f.open(f.created);
   const resumed = writerReview(a2, 5);
   assert.equal((await ack(a2.socket, 'player:resume', { token: a.token })).ok, true);
-  assert.equal((await resumed).review.ready, true);
-  assert.equal((await ready(a2, round, 5, false)).ok, true);
-  assert.equal((await ready(b, round, 5)).ok, true);
+  assert.equal((await resumed).review.approved, true);
+  assert.equal((await approve(a2, round, 5, false)).ok, true);
+  assert.equal((await approve(b, round, 5)).ok, true);
   assert.equal(latest(f.display).phase, 'review');
   const open = state(f.display.socket, s => s.phase === 'result');
   a2.socket.disconnect();
@@ -445,7 +454,7 @@ test('Team Battle lobby validates authorization, durations, shuffle balance, lat
 
 for (const [redSize, blueSize] of [[2, 2], [3, 3], [4, 4], [2, 3], [2, 6]]) {
   test(`Team Battle ${redSize}v${blueSize}: own roles, clue counts, target privacy and rotation`, async t => {
-    const f = await room(t, { resultMs: 370 }, redSize + blueSize);
+    const f = await room(t, {}, redSize + blueSize);
     const all = await setupBattle(f, redSize);
     assert.deepEqual(all.scores, { red: 0, blue: 0 });
     const first = all.teams.red.round;
@@ -472,7 +481,7 @@ for (const [redSize, blueSize] of [[2, 2], [3, 3], [4, 4], [2, 3], [2, 6]]) {
       assert.equal(latest(f.display).battle.teams.red.phase, 'review');
       assert.equal(latest(f.display).battle.teams.red.round.deadline, null);
       await pause();
-      await Promise.all([rw, ...others].map(writer => ready(writer, first)));
+      await Promise.all([rw, ...others].map(writer => approve(writer, first)));
     }
     const opened = await redGuessing;
     assert.equal(opened.battle.teams.blue.phase, 'writing');
@@ -484,9 +493,14 @@ for (const [redSize, blueSize] of [[2, 2], [3, 3], [4, 4], [2, 3], [2, 6]]) {
     assert.equal(resultState.battle.teams.red.round.result.earned, 1);
     assert.deepEqual(resultState.battle.scores, { red: 1, blue: 0 });
     assert.equal(latest(bw).battle.teams.red, undefined);
-    assert.equal((await ack(f.host.socket, 'lantern:next', { key: first.key })).ok, false);
+    assert.equal((await vote(f.host, first.key)).ok, false);
+    assert.equal((await vote(bg, first.key)).ok, false);
+    assert.equal(resultState.battle.teams.red.round.deadline, null);
+    await pause();
     const changed = until(rg.socket, 'lantern:private', value => value?.role === 'writer' && value.key !== first.key);
-    const next = await battleState(f, b => b.teams.red?.round?.number === 2);
+    const nextRound = battleState(f, b => b.teams.red?.round?.number === 2);
+    await voteTogether(f.people.slice(0, redSize), first.key);
+    const next = await nextRound;
     await changed;
     assert.equal(next.battle.teams.red.round.guesser, resultState.battle.teams.red.roster[1].id);
     assert.equal(next.battle.teams.blue.round.key, second.key);
@@ -498,7 +512,7 @@ for (const [redSize, blueSize] of [[2, 2], [3, 3], [4, 4], [2, 3], [2, 6]]) {
 }
 
 test('concurrent clue review and guessing stay isolated; readiness and reconnect recover through every phase', async t => {
-  const f = await room(t, { resultMs: 1200, guessingMs: 10_000 }, 5);
+  const f = await room(t, { guessingMs: 10_000 }, 5);
   let [rg, rw, other, bg, bw] = f.people;
   const battle = await setupBattle(f, 3);
   const red = battle.teams.red.round, blue = battle.teams.blue.round;
@@ -519,18 +533,18 @@ test('concurrent clue review and guessing stay isolated; readiness and reconnect
   assert.ok(!JSON.stringify(latest(bg)).includes('Nights'));
   assert.ok(!JSON.stringify(latest(rg)).includes('Breeze'));
   assert.equal((await edit(bg, red, 0, { action: 'group', ids: [0, 1] })).ok, false);
-  assert.equal((await ready(rw, red)).ok, true);
+  assert.equal((await approve(rw, red)).ok, true);
   rw = await restore(f, rw);
-  assert.equal(latest(rw, 'private').review.ready, true);
+  assert.equal(latest(rw, 'private').review.approved, true);
   const changed = writerReview(other, 1);
   assert.equal((await edit(rw, red, 0, { action: 'group', ids: [1, 2] })).ok, true);
-  assert.equal((await changed).review.ready, false);
-  assert.equal(latest(rw, 'private').review.ready, false);
+  assert.equal((await changed).review.approved, false);
+  assert.equal(latest(rw, 'private').review.approved, false);
   // A disconnected writer no longer blocks the connected writer.
   const eliminated = battleState(f, b => b.teams.red.phase === 'result');
   other.socket.disconnect();
   await pause();
-  assert.equal((await ready(rw, red, 1)).ok, true);
+  assert.equal((await approve(rw, red, 1)).ok, true);
   const result = await eliminated;
   assert.equal(result.battle.teams.red.round.result.outcome, 'all-eliminated');
   assert.deepEqual(result.battle.teams.red.round.result.target, redTarget);
@@ -547,7 +561,7 @@ test('concurrent clue review and guessing stay isolated; readiness and reconnect
 });
 
 test('one offline team waits between rounds while the other plays; host can recover either review without seeing it', async t => {
-  const f = await room(t, { resultMs: 340 }, 5);
+  const f = await room(t, {}, 5);
   const [rg, rw, bg, bw, other] = f.people;
   const initial = await setupBattle(f, 2);
   const red = initial.teams.red.round, blue = initial.teams.blue.round;
@@ -561,11 +575,22 @@ test('one offline team waits between rounds while the other plays; host can reco
   const bTarget = targetOf(rw);
   await sendClues(rw, red.key, 'Night', 'Silver');
   assert.equal((await guess(rg, red, bTarget.en)).ok, true);
+  await pause();
+  assert.equal((await vote(rw, red.key)).ok, true);
+  const low = battleState(f, b => b.teams.red.round?.next?.total === 1);
   rw.socket.disconnect();
-  const waiting = await battleState(f, b => b.teams.red.phase === 'waiting');
-  assert.equal(waiting.battle.teams.blue.phase, 'guessing');
-  assert.equal(waiting.battle.deadline, initial.deadline);
+  await low;
+  const waiting = battleState(f, b => b.teams.red.round?.next?.ready === 1);
+  assert.equal((await vote(rg, red.key)).ok, true);
+  const pending = await waiting;
+  assert.equal(pending.battle.teams.red.phase, 'result');
+  assert.equal(pending.battle.teams.blue.phase, 'guessing');
+  assert.equal(pending.battle.deadline, initial.deadline);
   assert.equal((await guess(bg, blue, null)).ok, true);
+  await pause();
+  const blueNext = battleState(f, b => b.teams.blue.round?.number === 2);
+  await voteTogether([bg, bw, other], blue.key);
+  assert.equal((await blueNext).battle.teams.red.round.key, red.key);
   const redBack = battleState(f, b => b.teams.red.round?.number === 2);
   const restored = await restore(f, rw);
   const stateAfter = await redBack;
@@ -574,9 +599,9 @@ test('one offline team waits between rounds while the other plays; host can reco
 });
 
 for (const phase of ['writing', 'review', 'guessing', 'result', 'waiting']) {
-  test(`global deadline wins during ${phase}, rejects concurrent stale events, and replays or returns to lobby`, async t => {
+  test(`global deadline wins during ${phase === 'waiting' ? 'result with one connected voter' : phase}, rejects concurrent stale events, and replays or returns to lobby`, async t => {
     let time = Date.now();
-    const f = await room(t, { now: () => time, writingMs: 50_000, guessingMs: 50_000, resultMs: 3000, battleMs: 80_000 }, 6);
+    const f = await room(t, { now: () => time, writingMs: 50_000, guessingMs: 50_000, battleMs: 80_000 }, 6);
     const initial = await setupBattle(f, 3);
     const [rg, rw, rr, bg, bw, br] = f.people;
     const red = initial.teams.red.round, blue = initial.teams.blue.round;
@@ -589,7 +614,7 @@ for (const phase of ['writing', 'review', 'guessing', 'result', 'waiting']) {
       if (phase !== 'review') {
         await pause();
         const guessing = battleState(f, b => b.teams.red.phase === 'guessing' && b.teams.blue.phase === 'guessing');
-        await Promise.all([ready(rw, red), ready(rr, red), ready(bw, blue), ready(br, blue)]);
+        await Promise.all([approve(rw, red), approve(rr, red), approve(bw, blue), approve(br, blue)]);
         await guessing;
         if (phase === 'result' || phase === 'waiting') {
           time += 10;
@@ -597,16 +622,16 @@ for (const phase of ['writing', 'review', 'guessing', 'result', 'waiting']) {
           assert.equal((await guess(rg, red, phase === 'waiting' ? redTarget.en : null)).ok, true);
           await shown;
           if (phase === 'waiting') {
-            const offline = battleState(f, b => b.teams.red.roster.filter(player => player.online).length === 1);
+            const offline = battleState(f, b => b.teams.red.round?.next?.total === 1);
             rw.socket.disconnect();
             rr.socket.disconnect();
             await offline;
-            time += 3000;
-            const waits = battleState(f, b => b.teams.red.phase === 'waiting');
-            await pause();
-            assert.equal((await ack(f.host.socket, 'lantern:next', { key: red.key })).ok, false);
-            await waits;
           }
+          await pause();
+          const pending = battleState(f, b => b.teams.red.round?.next?.ready === 1);
+          assert.equal((await vote(rg, red.key)).ok, true);
+          assert.equal((await pending).battle.teams.red.phase, 'result');
+          if (phase === 'result') assert.equal((await vote(rw, red.key)).ok, true);
         }
       }
     }
@@ -615,7 +640,7 @@ for (const phase of ['writing', 'review', 'guessing', 'result', 'waiting']) {
     await pause();
     time = initial.deadline;
     const done = battleState(f, b => b.deadline === null);
-    const results = await Promise.all([guess(rg, red, redTarget.en), guess(bg, blue, blueTarget.lt), sendClues(br, blue.key, 'Other', 'Unseen')]);
+    const results = await Promise.all([phase === 'result' ? vote(rr, red.key) : vote(rg, red.key, false), guess(rg, red, redTarget.en), guess(bg, blue, blueTarget.lt), sendClues(br, blue.key, 'Other', 'Unseen')]);
     assert.ok(results.every(reply => !reply.ok));
     const final = await done;
     assert.deepEqual(final.battle.scores, expected);
@@ -634,7 +659,7 @@ for (const phase of ['writing', 'review', 'guessing', 'result', 'waiting']) {
     assert.equal(latest(reconnected).team, 'blue');
     await pause();
     time = latest(f.display).battle.deadline;
-    await ack(f.host.socket, 'lantern:next', { key: red.key });
+    await vote(rg, red.key);
     await pause();
     const back = state(f.display.socket, s => s.phase === 'lobby');
     assert.equal((await ack(f.host.socket, 'lantern:lobby')).ok, true);
@@ -669,7 +694,7 @@ test('both correct guesses count just before the shared boundary; duplicates and
 });
 
 test('Team Battle needs only connected writers in successive rounds and restores the returning writer', async t => {
-  const f = await room(t, { resultMs: 260 }, 5);
+  const f = await room(t, {}, 5);
   const [g, writer, absent] = f.people;
   const initial = await setupBattle(f, 3);
   const first = initial.teams.red.round;
@@ -683,6 +708,9 @@ test('Team Battle needs only connected writers in successive rounds and restores
   assert.deepEqual((await firstGuessing).battle.teams.red.round.cards.sort(), ['Night', 'Silver']);
   const next = battleState(f, b => b.teams.red.round?.number === 2);
   assert.equal((await guess(g, first, answer)).ok, true);
+  await pause();
+  await voteTogether([g, writer], first.key);
+  await pause();
   const second = (await next).battle.teams.red.round;
 
   const secondGuessing = battleState(f, b => b.teams.red.phase === 'guessing');
@@ -715,9 +743,9 @@ test('Team Battle rechecks writing on disconnect and retains submitted clues fro
   assert.equal(latest(back).round.key, round.key);
   assert.deepEqual(latest(back, 'private').review.groups, latest(remaining, 'private').review.groups);
   const guessing = battleState(f, b => b.teams.red.phase === 'guessing');
-  assert.equal((await ready(back, round)).ok, true);
+  assert.equal((await approve(back, round)).ok, true);
   await pause();
-  assert.equal((await ready(remaining, round)).ok, true);
+  assert.equal((await approve(remaining, round)).ok, true);
   assert.deepEqual((await guessing).battle.teams.red.round.cards.sort(), ['Crater', 'Night', 'Orbit', 'Silver']);
 });
 
@@ -737,4 +765,73 @@ test('Team Battle keeps the writing timer with no connected writers and no submi
   const guessing = battleState(f, b => b.teams.red.phase === 'guessing');
   assert.equal((await sendClues(back, round.key, 'Night', 'Silver')).ok, true);
   assert.deepEqual((await guessing).battle.teams.red.round.cards.sort(), ['Night', 'Silver']);
+});
+
+test('Cooperative result votes are per identity; final unanimous phone votes finish exactly once', async t => {
+  let time = Date.now();
+  const f = await room(t, { now: () => time, writingMs: 20_000 });
+  const [a, b, c] = f.people;
+  const first = await start(f, { ...defaultSettings, turns: 1 });
+  const secondTab = await f.open(f.created);
+  assert.equal((await ack(secondTab.socket, 'player:resume', { token: a.token })).ok, true);
+  let current = first;
+  for (let i = 1; i <= 3; i++) {
+    await pause();
+    time += 20_000;
+    const result = state(f.display.socket, s => s.phase === 'result' && s.round.number === i);
+    assert.equal((await vote(f.host, current.round.key)).ok, false);
+    const { round } = await result;
+    assert.equal(round.deadline, null);
+    assert.deepEqual(round.next, { ready: 0, total: 3 });
+    assert.equal((await vote(f.display, round.key)).ok, false);
+    if (i === 1) {
+      const firstVote = state(secondTab.socket, s => s.round?.key === round.key && s.nextVoted === true);
+      assert.equal((await vote(a, round.key)).ok, true);
+      assert.deepEqual((await firstVote).round.next, { ready: 1, total: 3 });
+      assert.equal((await vote(secondTab, round.key)).ok, false);
+      const unvoted = state(a.socket, s => s.round?.key === round.key && s.nextVoted === false);
+      await pause();
+      assert.equal((await vote(secondTab, round.key, false)).ok, true);
+      assert.deepEqual((await unvoted).round.next, { ready: 0, total: 3 });
+      await pause();
+    }
+    const next = state(f.display.socket, s => i === 3 ? s.phase === 'finished' : s.round?.number === i + 1);
+    if (i === 3) {
+      const twoReady = state(c.socket, s => s.round?.key === round.key && s.round.next?.ready === 2);
+      await voteTogether([a, b], round.key);
+      assert.deepEqual((await twoReady).round.next, { ready: 2, total: 3 });
+      assert.equal(latest(f.display).phase, 'result');
+      const duplicateFinal = await f.open(f.created);
+      assert.equal((await ack(duplicateFinal.socket, 'player:resume', { token: c.token })).ok, true);
+      const replies = await Promise.all([vote(c, round.key), vote(duplicateFinal, round.key)]);
+      assert.equal(replies.filter(reply => reply.ok).length, 1);
+    } else await voteTogether([a, b, c], round.key);
+    current = await next;
+  }
+  assert.equal(f.display.public.filter(s => s.phase === 'finished').length, 1);
+  assert.equal(current.match.rounds, 3);
+});
+
+test('a result has no timer and cannot advance with zero eligible voters', async t => {
+  let time = Date.now();
+  const f = await room(t, { now: () => time, writingMs: 20_000 });
+  const first = await start(f);
+  await pause();
+  time += 20_000;
+  const result = state(f.display.socket, s => s.phase === 'result');
+  assert.equal((await vote(f.host, first.round.key)).ok, false);
+  await result;
+  const nobody = state(f.display.socket, s => s.round?.next?.total === 0);
+  for (const player of f.people) player.socket.disconnect();
+  assert.equal((await nobody).round.key, first.round.key);
+  time += 5000;
+  const extra = await f.open(f.created);
+  assert.equal(latest(extra).phase, 'result');
+  assert.deepEqual(latest(extra).round.next, { ready: 0, total: 0 });
+  const back = await restore(f, f.people[0]);
+  assert.equal(latest(back).phase, 'result');
+  assert.deepEqual(latest(back).round.next, { ready: 0, total: 1 });
+  const next = state(f.display.socket, s => s.round?.number === 2);
+  assert.equal((await vote(back, first.round.key)).ok, true);
+  assert.equal((await next).phase, 'writing');
 });
