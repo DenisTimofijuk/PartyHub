@@ -667,3 +667,74 @@ test('both correct guesses count just before the shared boundary; duplicates and
   assert.ok(repeats.every(reply => !reply.ok));
   assert.deepEqual((await finished).battle.scores, { red: 1, blue: 1 });
 });
+
+test('Team Battle needs only connected writers in successive rounds and restores the returning writer', async t => {
+  const f = await room(t, { resultMs: 260 }, 5);
+  const [g, writer, absent] = f.people;
+  const initial = await setupBattle(f, 3);
+  const first = initial.teams.red.round;
+  const offline = battleState(f, b => b.teams.red.roster.some(p => p.nickname === absent.nickname && !p.online));
+  absent.socket.disconnect();
+  assert.equal((await offline).battle.teams.red.phase, 'writing');
+
+  const firstGuessing = battleState(f, b => b.teams.red.phase === 'guessing');
+  const answer = targetOf(writer).en;
+  assert.equal((await sendClues(writer, first.key, 'Night', 'Silver')).ok, true);
+  assert.deepEqual((await firstGuessing).battle.teams.red.round.cards.sort(), ['Night', 'Silver']);
+  const next = battleState(f, b => b.teams.red.round?.number === 2);
+  assert.equal((await guess(g, first, answer)).ok, true);
+  const second = (await next).battle.teams.red.round;
+
+  const secondGuessing = battleState(f, b => b.teams.red.phase === 'guessing');
+  assert.equal((await sendClues(g, second.key, 'Orbit', 'Crater')).ok, true);
+  const advanced = (await secondGuessing).battle;
+  const back = await restore(f, absent);
+  assert.equal(latest(back).round.key, second.key);
+  assert.equal(latest(back).phase, 'guessing');
+  assert.deepEqual(latest(back, 'private'), { key: second.key, role: 'writer' });
+  assert.equal(advanced.deadline, initial.deadline);
+  assert.equal(advanced.teams.blue.round.key, initial.teams.blue.round.key);
+});
+
+test('Team Battle rechecks writing on disconnect and retains submitted clues from offline writers', async t => {
+  const f = await room(t, {}, 6);
+  const [, submitted, remaining, pending] = f.people;
+  const { teams: { red: { round } } } = await setupBattle(f, 4);
+  assert.equal((await sendClues(submitted, round.key, 'Night', 'Silver')).ok, true);
+  const offline = battleState(f, b => b.teams.red.roster.some(p => p.nickname === submitted.nickname && !p.online && p.submitted));
+  submitted.socket.disconnect();
+  assert.equal((await offline).battle.teams.red.phase, 'writing');
+  assert.equal((await sendClues(remaining, round.key, 'Orbit', 'Crater')).ok, true);
+
+  const review = writerReview(remaining, 0);
+  pending.socket.disconnect();
+  assert.deepEqual((await review).review.groups.flatMap(group => group.words).sort(), ['Crater', 'Night', 'Orbit', 'Silver']);
+
+  const back = await restore(f, submitted);
+  assert.equal(latest(back).phase, 'review');
+  assert.equal(latest(back).round.key, round.key);
+  assert.deepEqual(latest(back, 'private').review.groups, latest(remaining, 'private').review.groups);
+  const guessing = battleState(f, b => b.teams.red.phase === 'guessing');
+  assert.equal((await ready(back, round)).ok, true);
+  await pause();
+  assert.equal((await ready(remaining, round)).ok, true);
+  assert.deepEqual((await guessing).battle.teams.red.round.cards.sort(), ['Crater', 'Night', 'Orbit', 'Silver']);
+});
+
+test('Team Battle keeps the writing timer with no connected writers and no submitted clues', async t => {
+  const f = await room(t, {}, 4);
+  const [, writer] = f.people;
+  const { teams: { red: { round } } } = await setupBattle(f, 2);
+  const offline = battleState(f, b => b.teams.red.roster.some(p => p.nickname === writer.nickname && !p.online));
+  writer.socket.disconnect();
+  assert.equal((await offline).battle.teams.red.phase, 'writing');
+
+  const back = await restore(f, writer);
+  assert.equal(latest(back).phase, 'writing');
+  assert.equal(latest(back).round.deadline, round.deadline);
+  assert.equal(latest(back, 'private').slots, 2);
+  assert.deepEqual(latest(back, 'private').submitted, []);
+  const guessing = battleState(f, b => b.teams.red.phase === 'guessing');
+  assert.equal((await sendClues(back, round.key, 'Night', 'Silver')).ok, true);
+  assert.deepEqual((await guessing).battle.teams.red.round.cards.sort(), ['Night', 'Silver']);
+});

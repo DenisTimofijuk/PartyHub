@@ -231,6 +231,15 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     current.review = review;
   }
 
+  function finishWritingIfReady(lane: Lane) {
+    const round = lane.round;
+    if (round?.phase !== 'writing' || !round.submissions.size) return;
+    const complete = battle
+      ? lane.players.every(player => player === round.guesser || !connected(player) || round.submissions.has(player.id))
+      : round.submissions.size === lane.players.length - 1;
+    if (complete) startReview(lane, round);
+  }
+
   function openClues(lane: Lane, current: Round, review: Review) {
     current.groups = shuffled(reviewGroups(review).map(({ clues, manual }) => ({
       text: clues[0].text, clues, manual, eliminated: clues.length > 1,
@@ -394,7 +403,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         }
         if (!stillLive(current, round)) return stale;
         round.submissions.set(player.id, words);
-        if (round.submissions.size === current.players.length - 1) startReview(current, round);
+        finishWritingIfReady(current);
         gameChanged();
       }));
       function reviewingWriter(key: number | undefined) {
@@ -475,7 +484,10 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     disconnected(_socket, player) {
       tick();
       const current = laneFor(player);
-      if (current) finishIfReady(current);
+      if (current) {
+        if (battle && !connected(player) && player !== current.round?.guesser) finishWritingIfReady(current);
+        finishIfReady(current);
+      }
       gameChanged();
     },
     canForgetPlayers: () => !coop && !battle,

@@ -406,7 +406,7 @@ function mountPhone(app: HTMLElement, id: string) {
       } else if (phase === 'finished') view.innerHTML = matchResult(state);
       else if (phase === 'waiting') view.innerHTML = `${flame}<h2>Waiting for teammates</h2><p>At least two connected teammates are needed. The match clock keeps running.</p>`;
       else if (phase === 'lobby' && state.settings.mode === 'battle') {
-        view.innerHTML = `<p class="lantern-kicker">Team Battle · ${state.settings.minutes} min</p><h2>Choose your team</h2>
+        view.innerHTML = `<p class="lantern-kicker">Team Battle · <span data-lantern-phone-duration></span></p><h2>Choose your team</h2>
           <p>Pick a side, then wait for the host. Your team stays fixed during the match.</p>
           <div class="lantern-team-buttons">${LANTERN_TEAMS.map(color => `<button data-join-team="${color}" data-team="${color}" aria-pressed="${color === team}" type="button">${color === team ? '✓ ' : 'Join '}${teamName(color)}</button>`).join('')}</div>
           <p data-lantern-phone-roster></p>`;
@@ -416,6 +416,7 @@ function mountPhone(app: HTMLElement, id: string) {
 
     for (const button of view.querySelectorAll('button')) button.disabled = busy;
     if (phase === 'lobby' && state.settings.mode === 'battle') {
+      element(view, '[data-lantern-phone-duration]').textContent = `${state.settings.minutes} min`;
       element(view, '[data-lantern-phone-roster]').textContent = LANTERN_TEAMS.map(color =>
         `${teamName(color)} ${state!.roster.filter(player => player.team === color).length}`).join(' · ');
     }
