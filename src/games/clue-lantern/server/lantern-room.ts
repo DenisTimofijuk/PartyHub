@@ -2,19 +2,27 @@ import type { Server } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
 import { CLUE_LIMIT, lanternDefaults, type LanternSettings, type LanternReply,
-  type LanternState, type LanternPrivate } from '../shared/lantern.js';
+  type LanternState, type LanternPrivate, type LanternClue, type LanternReviewGroup } from '../shared/lantern.js';
 import { cleanGuess, lanternWords, matchesAnswer, normalizeWord, type LanternWord } from './lantern-words.js';
 
 type Phase = Exclude<LanternState['phase'], 'lobby' | 'finished'>;
 type Result = NonNullable<NonNullable<LanternState['round']>['result']>;
-type Group = { text: string; authors: string[]; shown: boolean };
+type Card = { text: string; clues: LanternClue[]; manual: boolean; shown: boolean };
+interface Review {
+  // Manual groups are partitions of immutable automatic groups, so splitting cannot break exact matches.
+  base: LanternClue[][];
+  groups: number[][];
+  revision: number;
+  ready: Set<string>;
+}
 interface Round {
   key: number;
   guesser: LobbyPlayer;
   word: LanternWord;
   phase: Phase;
   submissions: Map<string, string[]>;
-  cards: Group[];
+  review: Review | null;
+  cards: Card[];
   points: number;
   deadline: number | null;
   result: Result | null;
@@ -64,6 +72,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       roster: (match ? players : online()).map(player => ({
         id: player.id, nickname: player.nickname, online: player.sockets.size > 0,
         submitted: round?.submissions.has(player.id) ?? false,
+        ...(round?.review ? { ready: round.review.ready.has(player.id) && player.sockets.size > 0 } : {}),
       })),
       round: round ? {
         key: round.key, number, guesser: round.guesser.id, deadline: round.deadline,
@@ -77,6 +86,8 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     if (!round || round.phase === 'result' || !players.includes(player)) return null;
     const { key, guesser, word, phase, submissions } = round;
     if (player === guesser) return { key, role: 'guesser' };
+    if (round.review) return { key, role: 'writer', target: { en: word.en, lt: word.lt },
+      review: { revision: round.review.revision, groups: privateGroups(round.review), ready: round.review.ready.has(player.id) } };
     if (phase !== 'writing') return null;
     return { key, role: 'writer', target: { en: word.en, lt: word.lt },
       slots: slots(), submitted: submissions.get(player.id) ?? [] };
@@ -103,7 +114,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
 
   function expire() {
     if (!round || round.deadline === null || Date.now() < round.deadline) return false;
-    if (round.phase === 'writing') openClues(round);
+    if (round.phase === 'writing') startReview(round);
     else if (round.phase === 'guessing') resolve(round, 'timeout');
     return true;
   }
@@ -112,7 +123,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     number++;
     round = {
       key: ++sequence, guesser: players[(number - 1) % players.length], word: deck[number - 1],
-      phase: 'writing', submissions: new Map(), cards: [], points: 3, deadline: null, result: null,
+      phase: 'writing', submissions: new Map(), review: null, cards: [], points: 3, deadline: null, result: null,
     };
     arm(round, options.writingMs ?? settings.writing * 1000);
     push(true);
@@ -126,19 +137,41 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     number = 0;
   }
 
-  function openClues(current: Round) {
-    const groups = new Map<string, Group>();
+  function reviewGroups(review: Review) {
+    return review.groups.map(ids => ({ id: ids[0], clues: ids.flatMap(id => review.base[id]), manual: ids.length > 1 }));
+  }
+
+  function privateGroups(review: Review): LanternReviewGroup[] {
+    return reviewGroups(review).map(({ id, clues, manual }) => ({
+      id, manual, words: [...new Set(clues.map(clue => clue.text))], repeated: clues.length > 1,
+    }));
+  }
+
+  function startReview(current: Round) {
+    const groups = new Map<string, LanternClue[]>();
     for (const player of players) for (const text of current.submissions.get(player.id) ?? []) {
       const key = normalizeWord(text);
+      const clue = { text, author: player.nickname };
       const group = groups.get(key);
-      if (group) group.authors.push(player.nickname);
-      else groups.set(key, { text, authors: [player.nickname], shown: false });
+      if (group) group.push(clue);
+      else groups.set(key, [clue]);
     }
-    const all = [...groups.values()];
-    const unique = shuffled(all.filter(group => group.authors.length === 1), random);
-    const repeat = shuffled(all.filter(group => group.authors.length > 1), random);
+    const base = [...groups.values()];
+    if (!base.length) return resolve(current, 'empty');
+    clearTimer();
+    current.deadline = null;
+    current.phase = 'review';
+    current.review = { base, groups: base.map((_, id) => [id]), revision: 0, ready: new Set() };
+    push(true);
+  }
+
+  function openClues(current: Round, review: Review) {
+    // Use one existing spelling per card. The full authored set is only public in results.
+    const all: Card[] = reviewGroups(review).map(({ clues, manual }) => ({ clues, manual, text: clues[0].text, shown: false }));
+    const unique = shuffled(all.filter(group => group.clues.length === 1), random);
+    const repeat = shuffled(all.filter(group => group.clues.length > 1), random);
     current.cards = [...unique, ...repeat];
-    if (!current.cards.length) return resolve(current, 'empty');
+    current.review = null;
     if (!unique.length) {
       current.points = 2;
       repeat[0].shown = true;
@@ -146,6 +179,16 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     current.phase = 'guessing';
     arm(current, options.guessingMs ?? settings.guessing * 1000);
     push(true);
+  }
+
+  function finishIfReady() {
+    const current = round;
+    if (!current?.review) return false;
+    const review = current.review;
+    const connected = players.filter(player => player !== current.guesser && player.sockets.size > 0);
+    if (!connected.length || !connected.every(player => review.ready.has(player.id))) return false;
+    openClues(current, review);
+    return true;
   }
 
   function resolve(current: Round, outcome: Result['outcome'], guess: string | null = null) {
@@ -157,7 +200,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     match = { ...match, score: match.score + earned, correct: match.correct + Number(earned > 0),
       full: match.full + Number(earned === 3) };
     current.result = { target: { en: current.word.en, lt: current.word.lt }, outcome, guess, earned,
-      clues: current.cards.map(group => ({ text: group.text, authors: group.authors, used: group.shown })) };
+      clues: current.cards.map(({ text, clues, manual, shown }) => ({ text, clues, manual, used: shown })) };
     push(true);
   }
 
@@ -230,8 +273,49 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
           words.push(word);
         }
         round.submissions.set(player.id, words);
-        if (round.submissions.size === players.length - 1) openClues(round);
+        if (round.submissions.size === players.length - 1) startReview(round);
         else push(true);
+      }));
+      function reviewingWriter(key: number | undefined) {
+        const player = member();
+        return round?.review && round.key === key && player && player !== round.guesser && players.includes(player)
+          ? { review: round.review, player } : null;
+      }
+      const reviewChanged = 'The groups changed. Check them and try again.';
+      socket.on('lantern:review-edit', (request, reply) => act(reply, () => {
+        const context = reviewingWriter(request?.key);
+        if (!context) return stale;
+        const { review } = context;
+        if (request.revision !== review.revision) return reviewChanged;
+        if (request.action === 'group') {
+          if (!Array.isArray(request.ids) || request.ids.length < 2 || request.ids.length > review.groups.length) return stale;
+          const selected = new Set(request.ids);
+          const groups = review.groups.filter(ids => selected.has(ids[0]));
+          if (selected.size !== request.ids.length || groups.length !== selected.size) return stale;
+          review.groups = [...review.groups.filter(ids => !selected.has(ids[0])), groups.flat().sort((a, b) => a - b)];
+        } else if (request.action === 'split') {
+          const group = review.groups.find(ids => ids[0] === request.id);
+          if (!group || group.length < 2) return stale;
+          review.groups = [...review.groups.filter(ids => ids !== group), ...group.map(id => [id])];
+        } else return stale;
+        review.groups.sort((a, b) => a[0] - b[0]);
+        review.revision++;
+        review.ready.clear();
+        push(true);
+      }));
+      socket.on('lantern:review-ready', (request, reply) => act(reply, () => {
+        const context = reviewingWriter(request?.key);
+        if (!context || typeof request.ready !== 'boolean') return stale;
+        const { review, player } = context;
+        if (request.revision !== review.revision) return reviewChanged;
+        if (request.ready) review.ready.add(player.id);
+        else review.ready.delete(player.id);
+        if (!finishIfReady()) push(true);
+      }));
+      socket.on('lantern:review-finish', (request, reply) => act(reply, () => {
+        if (!socket.data.host) return hostOnly;
+        if (!round?.review || request?.key !== round.key) return stale;
+        openClues(round, round.review);
       }));
       socket.on('lantern:reveal', (request, reply) => act(reply, () => {
         if (!round || round.phase !== 'guessing' || request?.key !== round.key || request.points !== round.points
@@ -264,7 +348,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       socket.emit('lantern:state', snapshot());
       socket.emit('lantern:private', privateFor(player));
     },
-    disconnected() { push(); },
+    disconnected() { if (!finishIfReady()) push(); },
     canForgetPlayers: () => !match,
     forgetPlayer() { /* The platform owns lobby identities. */ },
     dispose: reset,

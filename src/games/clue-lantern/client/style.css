@@ -226,3 +226,28 @@
   border-color: #ffda77; box-shadow: 0 .2rem #a9703d, 0 0 .8rem #ffbe6269;
 }
 .lantern-result-scene .lantern-result-clues li :is(span,small) { color: #694555; }
+
+.lantern-review-scene .lantern-art { filter: drop-shadow(0 0 1.15rem #df853a65); }
+@media (prefers-reduced-motion: no-preference) {
+  .lantern-review-scene .lantern-art { animation: lantern-review-light 4s ease-in-out infinite alternate; }
+  @keyframes lantern-review-light { to { filter: drop-shadow(0 0 1.85rem #e88f487c); } }
+}
+.lantern-review-help { color: var(--lantern-muted); margin: .05rem 0 .25rem; }
+.lantern-review-help summary { display: list-item; padding: .65rem 0; min-height: 44px; cursor: pointer; font-weight: 850; }
+.lantern-review-groups {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem;
+  padding: 0; margin: .4rem 0 .6rem; list-style: none;
+}
+.lantern-review-groups li { display: grid; min-width: 0; }
+.lantern-phone .lantern-review-clue {
+  background: #422553; border: 1px solid #c3959b; color: var(--library-ink);
+  display: grid; align-content: center; gap: .12rem; min-height: 51px; padding: .37rem .5rem;
+  border-radius: .55rem; overflow-wrap: anywhere; font: inherit; line-height: 1.16;
+}
+.lantern-review-clue small { color: #f0c2be; font-size: .73rem; font-weight: 850; }
+.lantern-phone .lantern-review-clue[aria-pressed="true"] { background: #ffdd90; border-color: #ffe8ac; color: #382044; }
+.lantern-review-clue[aria-pressed="true"] small { color: #674154; }
+.lantern-review-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.lantern-review-progress { color: #ffda80; font-weight: 900; }
+.lantern-phone .lantern-review-ready { width: 100%; }
+.lantern-result-clues li > span { overflow-wrap: anywhere; }

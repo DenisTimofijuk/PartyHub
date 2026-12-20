@@ -48,6 +48,20 @@ async function start(f, settings) {
 }
 const defaultSettings = { turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' };
 const sendClues = (player, key, ...clues) => ack(player.socket, 'lantern:clues', { key, clues });
+const edit = (client, round, revision, request) =>
+  ack(client.socket, 'lantern:review-edit', { key: round.key, revision, ...request });
+const ready = (client, round, revision = 0, value = true) =>
+  ack(client.socket, 'lantern:review-ready', { key: round.key, revision, ready: value });
+const finishReview = (client, round) => ack(client.socket, 'lantern:review-finish', { key: round.key });
+const writerReview = (client, revision) =>
+  until(client.socket, 'lantern:private', snapshot => snapshot?.review?.revision === revision);
+function firstWord(id, count) {
+  const index = lanternWords.findIndex(word => word.id === id);
+  assert.ok(index > 0);
+  let draw = 0;
+  return () => draw++ === count - 1 + lanternWords.length - 1 - index ? 0 : .999999;
+}
+
 
 test('every production label and alias passes the real guess validator and exact matcher', () => {
   assert.ok(lanternWords.length >= 590 && lanternWords.length <= 640);
@@ -129,8 +143,18 @@ test('round secrets are isolated, normalize exact clues, group repeats and spend
   assert.equal(latest(joined).round.deadline, deadline);
   assert.equal((await sendClues(joined, key, 'Pet', 'Whiskers')).ok, false);
   assert.equal((await sendClues(b, key, 'zara', 'Crater')).ok, true);
-  const guessing = state(f.display.socket, s => s.phase === 'guessing');
+  const reviewing = state(f.display.socket, s => s.phase === 'review');
+  const privateReview = writerReview(c, 0);
   assert.equal((await sendClues(c, key, 'Tides', 'Orbit')).ok, true);
+  const review = await reviewing;
+  assert.equal(review.round.deadline, null);
+  const repeated = (await privateReview).review.groups.find(group => group.repeated);
+  assert.deepEqual(repeated.words, ['Žara', 'zara']);
+  assert.equal(repeated.manual, false);
+  assert.equal((await edit(b, review.round, 0, { action: 'split', id: repeated.id })).ok, false);
+  await pause();
+  const guessing = state(f.display.socket, s => s.phase === 'guessing');
+  for (const writer of [joined, b, c]) assert.equal((await ready(writer, review.round)).ok, true);
   const open = await guessing;
   assert.equal(open.round.points, 3);
   assert.equal(open.round.cards.length, 5);
@@ -163,7 +187,7 @@ test('round secrets are isolated, normalize exact clues, group repeats and spend
   assert.equal(resolved.round.result.earned, 1);
   assert.equal(resolved.match.score, 1);
   assert.deepEqual(resolved.round.result.clues.find(v => v.text === 'Žara'), {
-    text: 'Žara', authors: ['Jūratė', 'Ąžuolas'], used: true,
+    text: 'Žara', clues: [{ text: 'Žara', author: 'Jūratė' }, { text: 'zara', author: 'Ąžuolas' }], manual: false, used: true,
   });
   await pause();
   assert.equal((await ack(guessAgain.socket, 'lantern:guess', { key, guess: 'Cat' })).ok, false);
@@ -174,9 +198,15 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   const first = await start(f, { ...defaultSettings, turns: 1 });
   const [a, b, c] = f.people;
   const key = first.round.key;
-  const opened = state(f.display.socket, s => s.phase === 'guessing');
+  const reviewed = state(f.display.socket, s => s.phase === 'review');
   assert.equal((await sendClues(b, key, 'Žara', 'Night')).ok, true);
   assert.equal((await sendClues(c, key, 'Zara', 'night')).ok, true);
+  const review = await reviewed;
+  await sleep(850);
+  assert.equal(latest(f.display).phase, 'review');
+  assert.equal(latest(f.display).round.deadline, null);
+  const opened = state(f.display.socket, s => s.phase === 'guessing');
+  for (const writer of [b, c]) assert.equal((await ready(writer, review.round)).ok, true);
   const guessing = await opened;
   assert.equal(guessing.round.points, 2);
   assert.equal(guessing.round.nextReveal, 'all');
@@ -186,7 +216,7 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   const result = await firstResult;
   assert.equal(result.round.result.earned, 2);
   assert.equal(result.round.result.clues.filter(v => v.used).length, 1);
-  assert.equal(result.round.result.clues.every(v => v.authors.length === 2), true);
+  assert.equal(result.round.result.clues.every(v => v.clues.length === 2), true);
 
   await pause();
   const secondRound = state(f.display.socket, s => s.phase === 'writing');
@@ -196,8 +226,11 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   assert.equal((await sendClues(a, key, 'Pet', 'Black')).ok, false);
   await pause();
   assert.equal((await sendClues(a, second.round.key, 'Pet', 'Black')).ok, true);
-  const partial = state(f.display.socket, s => s.phase === 'guessing');
+  const partialReview = state(f.display.socket, s => s.phase === 'review');
   b.socket.disconnect(); c.socket.disconnect();
+  const reviewOfPartial = await partialReview;
+  const partial = state(f.display.socket, s => s.phase === 'guessing');
+  assert.equal((await ready(a, reviewOfPartial.round)).ok, true);
   const phase = await partial;
   assert.equal(phase.round.cards.length, 2);
   assert.equal(phase.round.nextReveal, null);
@@ -251,10 +284,16 @@ test('eight-player match is room-isolated with one clue per writer and room tear
   assert.equal((await ack(alien.socket, 'player:resume', { token: f.people[0].token })).ok, false);
   const [guesser, ...writers] = f.people;
   const { key } = first.round;
-  const opened = state(f.display.socket, s => s.phase === 'guessing');
+  const review = state(f.display.socket, s => s.phase === 'review');
   for (const [i, writer] of writers.entries()) {
     assert.equal((await sendClues(writer, key, ['Yew', 'Owl', 'Pine', 'Fox', 'Leaf', 'Ant', 'Nest'][i])).ok, true);
   }
+  await review;
+  assert.equal(latest(hostB).phase, 'lobby');
+  assert.equal((await finishReview(f.display, first.round)).ok, false);
+  await pause();
+  const opened = state(f.display.socket, s => s.phase === 'guessing');
+  assert.equal((await finishReview(f.host, first.round)).ok, true);
   assert.equal((await opened).round.cards.length, 7);
   const pass = state(f.display.socket, s => s.phase === 'result');
   assert.equal((await ack(guesser.socket, 'lantern:guess', { key, guess: null })).ok, true);
@@ -269,4 +308,97 @@ test('eight-player match is room-isolated with one clue per writer and room tear
   assert.equal((await (await fetch(f.url + api)).json()).some(room => room.id === f.created.id), false);
   assert.equal((await (await fetch(f.url + api)).json()).some(room => room.id === alternate.id), true);
   assert.ok(hostB.socket.connected);
+});
+
+test('Football review groups Lithuanian word families, preserves exact originals and isolates private review', async t => {
+  const f = await room(t, { random: firstWord('football', 3) });
+  const [g, a, b] = f.people;
+  const { round } = await start(f);
+  assert.deepEqual(latest(a, 'private').target, { en: 'Football', lt: 'Futbolas' });
+  assert.equal((await sendClues(a, round.key, 'bega', 'kamuolys')).ok, true);
+  const initial = writerReview(a, 0);
+  assert.equal((await sendClues(b, round.key, 'begioja', 'kamuoliai')).ok, true);
+  const review = (await initial).review;
+  assert.equal(review.groups.length, 4);
+  assert.ok(review.groups.every(group => !group.repeated));
+  assert.equal(latest(f.display).phase, 'review');
+  assert.equal(latest(f.display).round.deadline, null);
+  assert.deepEqual(latest(f.display).round.cards, []);
+  const secret = /bega|begioja|kamuol|football|futbolas|revision|groups|target/i;
+  for (const client of [g, f.host, f.display]) {
+    assert.doesNotMatch(JSON.stringify(latest(client)), secret);
+    assert.doesNotMatch(JSON.stringify(client.private), secret);
+    assert.equal((await edit(client, round, 0, { action: 'group', ids: [0, 2] })).ok, false);
+  }
+  g.socket.disconnect();
+  const g2 = await f.open(f.created);
+  const gPrivate = signal(g2.socket, 'lantern:private');
+  assert.equal((await ack(g2.socket, 'player:resume', { token: g.token })).ok, true);
+  assert.deepEqual(await gPrivate, { key: round.key, role: 'guesser' });
+  assert.doesNotMatch(JSON.stringify(latest(g2)), secret);
+  assert.equal((await ready(g2, round)).ok, false);
+  await pause();
+  assert.equal((await ack(g2.socket, 'lantern:guess', { key: round.key, guess: 'Football' })).ok, false);
+
+  assert.equal((await ready(a, round)).ok, true);
+  assert.equal(latest(f.display).roster.find(p => p.nickname === a.nickname).ready, true);
+  await pause();
+  assert.equal((await ready(a, round, 0, false)).ok, true);
+  assert.equal(latest(f.display).roster.find(p => p.nickname === a.nickname).ready, false);
+  await pause();
+  assert.equal((await ready(a, round)).ok, true);
+  await pause();
+  const seen = [writerReview(a, 1), writerReview(b, 1)];
+  const edits = await Promise.all([edit(b, round, 0, { action: 'group', ids: [0, 2, 3] }),
+    edit(a, round, 0, { action: 'group', ids: [1, 2] })]);
+  assert.equal(edits.filter(reply => reply.ok).length, 1);
+  const [afterA, afterB] = await Promise.all(seen);
+  assert.deepEqual(afterA.review, afterB.review);
+  assert.equal(afterA.review.ready, false);
+  assert.ok(latest(f.display).roster.every(p => !p.ready));
+  const firstGroup = afterA.review.groups.find(group => group.manual);
+  await pause();
+  assert.equal((await ready(a, round, 0)).ok, false);
+  const combined = writerReview(b, 2);
+  assert.equal((await edit(b, round, 1, { action: 'group', ids: afterB.review.groups.map(group => group.id) })).ok, true);
+  assert.deepEqual((await combined).review.groups[0].words, ['bega', 'kamuolys', 'begioja', 'kamuoliai']);
+  assert.ok(firstGroup.words.length >= 2);
+  await pause();
+  const restored = writerReview(a, 3);
+  assert.equal((await edit(a, round, 2, { action: 'split', id: 0 })).ok, true);
+  assert.equal((await restored).review.groups.length, 4);
+  await pause();
+  assert.equal((await edit(a, round, 3, { action: 'group', ids: [0, 2] })).ok, true);
+  const both = writerReview(a, 5);
+  assert.equal((await edit(b, round, 4, { action: 'group', ids: [1, 3] })).ok, true);
+  assert.deepEqual((await both).review.groups.map(group => group.words), [['bega', 'begioja'], ['kamuolys', 'kamuoliai']]);
+
+  await pause();
+  assert.equal((await ready(a, round, 5)).ok, true);
+  a.socket.disconnect();
+  const a2 = await f.open(f.created);
+  const resumed = writerReview(a2, 5);
+  assert.equal((await ack(a2.socket, 'player:resume', { token: a.token })).ok, true);
+  assert.equal((await resumed).review.ready, true);
+  assert.equal((await ready(a2, round, 5, false)).ok, true);
+  assert.equal((await ready(b, round, 5)).ok, true);
+  assert.equal(latest(f.display).phase, 'review');
+  const open = state(f.display.socket, s => s.phase === 'guessing');
+  a2.socket.disconnect();
+  const guess = (await open).round;
+  assert.equal(guess.points, 2);
+  assert.equal(guess.cards.length, 2);
+  assert.equal(guess.cards.filter(card => card.text).length, 1);
+  assert.equal(guess.nextReveal, 'all');
+  assert.ok(guess.deadline > Date.now());
+  assert.doesNotMatch(JSON.stringify(guess), /begioja|kamuoliai|Jūratė|Ąžuolas/);
+  const result = state(f.display.socket, s => s.phase === 'result');
+  assert.equal((await ack(g2.socket, 'lantern:guess', { key: round.key, guess: 'Futbolas' })).ok, true);
+  const final = (await result).round.result;
+  assert.equal(final.earned, 2);
+  assert.ok(final.clues.every(group => group.manual));
+  assert.deepEqual(final.clues.map(group => group.clues), [
+    [{ text: 'bega', author: 'Jūratė' }, { text: 'begioja', author: 'Ąžuolas' }],
+    [{ text: 'kamuolys', author: 'Jūratė' }, { text: 'kamuoliai', author: 'Ąžuolas' }],
+  ]);
 });

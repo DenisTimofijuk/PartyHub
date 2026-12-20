@@ -10,13 +10,18 @@ export interface LanternSettings {
 }
 
 export type WordPair = { en: string; lt: string };
-export type LanternPhase = 'lobby' | 'writing' | 'guessing' | 'result' | 'finished';
+export type LanternPhase = 'lobby' | 'writing' | 'review' | 'guessing' | 'result' | 'finished';
 export interface LanternCard { index: number; text?: string }
+export interface LanternClue { text: string; author: string }
+export interface LanternReviewGroup { id: number; words: string[]; repeated: boolean; manual: boolean }
+export type LanternReviewEdit = { key: number; revision: number } &
+  ({ action: 'group'; ids: number[] } | { action: 'split'; id: number });
+
 export interface LanternState {
   phase: LanternPhase;
   serverNow: number;
   settings: LanternSettings;
-  roster: { id: string; nickname: string; online: boolean; submitted: boolean }[];
+  roster: { id: string; nickname: string; online: boolean; submitted: boolean; ready?: boolean }[];
   round: null | {
     key: number;
     number: number;
@@ -30,7 +35,7 @@ export interface LanternState {
       guess: string | null;
       outcome: 'correct' | 'wrong' | 'pass' | 'timeout' | 'empty';
       earned: number;
-      clues: { text: string; authors: string[]; used: boolean }[];
+      clues: { text: string; clues: LanternClue[]; manual: boolean; used: boolean }[];
     };
   };
   match: null | { key: number; rounds: number; score: number; correct: number; full: number };
@@ -42,6 +47,7 @@ export interface LanternPrivate {
   target?: WordPair;
   slots?: 1 | 2;
   submitted?: string[];
+  review?: { revision: number; groups: LanternReviewGroup[]; ready: boolean };
 }
 export type LanternReply = { ok: true } | { ok: false; message: string };
 
@@ -51,6 +57,9 @@ export interface LanternClientEvents {
   'lantern:lobby': (reply: (result: LanternReply) => void) => void;
   'lantern:next': (request: { key: number }, reply: (result: LanternReply) => void) => void;
   'lantern:clues': (request: { key: number; clues: string[] }, reply: (result: LanternReply) => void) => void;
+  'lantern:review-edit': (request: LanternReviewEdit, reply: (result: LanternReply) => void) => void;
+  'lantern:review-ready': (request: { key: number; revision: number; ready: boolean }, reply: (result: LanternReply) => void) => void;
+  'lantern:review-finish': (request: { key: number }, reply: (result: LanternReply) => void) => void;
   'lantern:reveal': (request: { key: number; points: number }, reply: (result: LanternReply) => void) => void;
   'lantern:guess': (request: { key: number; guess: string | null }, reply: (result: LanternReply) => void) => void;
 }
