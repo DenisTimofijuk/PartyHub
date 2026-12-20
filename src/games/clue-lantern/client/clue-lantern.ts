@@ -3,8 +3,8 @@ import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { countUp, startFireworks } from '../../../client/celebration/effects.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { CLUE_LIMIT, GUESS_LIMIT, type LanternSettings, type LanternState, type LanternPrivate,
-  type LanternCard, type LanternReply } from '../shared/lantern.js';
+import { CLUE_LIMIT, GUESS_LIMIT, POINTS_PER_CORRECT, type LanternSettings, type LanternState, type LanternPrivate,
+  type LanternReply } from '../shared/lantern.js';
 import lantern from './lantern.webp';
 
 const game = 'clue-lantern';
@@ -13,8 +13,8 @@ const flame = `<img class="lantern-art" src="${lantern}" width="550" height="706
 const rules = `<ol class="lantern-rules">
   <li><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. With 3–4 players, each writer sends two different one-word clues. With 5–8, each sends one. Matching clues share one envelope.</li>
   <li><b>Review together.</b> Only writers see all clues. Group versions of the same word quietly, then tap Ready. There is no review timer.</li>
-  <li><b>Open clues.</b> Up to two unique clues are free for 3 points. Spend a point for another clue, then one more to open all the rest. If every clue repeats, one opens automatically for 2 possible points.</li>
-  <li><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A miss, pass, or timeout earns no points. Then see who wrote what and swap roles.</li>
+  <li><b>Show unique clues.</b> All duplicates are eliminated. The guesser sees every remaining clue at once. If none remain, skip guessing and score zero.</li>
+  <li><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A correct answer earns ${POINTS_PER_CORRECT} points; a miss, pass, or timeout earns zero. Then see who wrote what and swap roles.</li>
 </ol>`;
 
 const escape = (value: string) => value.replace(/[&<>"']/g, char =>
@@ -71,20 +71,19 @@ function clock(element: HTMLElement) {
   };
 }
 
-function renderCards(cards: LanternCard[], phone = false, previous: LanternCard[] = []) {
-  return `<ul class="lantern-cards ${phone ? 'lantern-cards-phone' : ''}" aria-label="Clue cards">${cards.map(card => card.text
-    ? `<li class="lantern-slip" ${previous[card.index]?.text ? '' : 'data-new-slip'}>${escape(card.text)}</li>`
-    : '<li class="lantern-sealed"><span aria-hidden="true">✦</span><span class="lantern-sr">Locked clue</span></li>').join('')}</ul>`;
+function renderCards(cards: string[], phone = false) {
+  return `<ul class="lantern-cards ${phone ? 'lantern-cards-phone' : ''}" aria-label="Unique clues">${cards.map(text =>
+    `<li class="lantern-slip" data-new-slip>${escape(text)}</li>`).join('')}</ul>`;
 }
 
-function score(state: LanternState) { return state.match ? `${state.match.score} / ${state.match.rounds * 3}` : '0'; }
+function score(state: LanternState) { return state.match ? `${state.match.score} / ${state.match.rounds * POINTS_PER_CORRECT}` : '0'; }
 function guesser(state: LanternState) { return state.roster.find(player => player.id === state.round?.guesser); }
 function writersFor(state: LanternState) { return state.roster.filter(player => player.id !== state.round?.guesser); }
 function reviewProgress(state: LanternState) {
   const connected = writersFor(state).filter(player => player.online);
   return connected.length ? `${connected.filter(player => player.ready).length} of ${connected.length} writers ready` : 'No writers connected';
 }
-const outcomeLabels = { correct: 'Word found!', wrong: 'Not this time', pass: 'Passed', timeout: 'Time’s up', empty: 'No clues submitted' };
+const outcomeLabels = { correct: 'Word found!', wrong: 'Not this time', pass: 'Passed', timeout: 'Time’s up', empty: 'No clues submitted', 'all-eliminated': 'All clues eliminated' };
 
 function roundResult(round: NonNullable<LanternState['round']>, player?: string) {
   const result = round.result!;
@@ -94,16 +93,15 @@ function roundResult(round: NonNullable<LanternState['round']>, player?: string)
     <h2><span lang="en">${escape(result.target.en)}</span><span lang="lt">${escape(result.target.lt)}</span></h2>
     <p>${result.guess !== null ? `Final guess: <b>${escape(result.guess)}</b>` : 'No final guess'}</p>
   </div>`;
-  const clues = result.clues.length ? `<ul class="lantern-result-clues" aria-label="All clues and authors">${result.clues.map(clue => `<li ${clue.used ? 'data-used' : ''}>
+  const clues = result.clues.length ? `<ul class="lantern-result-clues" aria-label="All clues and authors">${result.clues.map(clue => `<li ${clue.eliminated ? '' : 'data-used'}>
     <strong>${escape(clue.text)}</strong>
     ${clue.clues.map(({ text, author }) => `<span>${escape(text)} · ${escape(author)}</span>`).join('')}
-    <small>${clue.used ? 'Shown' : 'Unopened'}${clue.manual ? ' · Grouped by writers' : clue.clues.length > 1 ? ' · Repeated' : ''}</small>
+    <small>${clue.eliminated ? 'Eliminated' : 'Shown to guesser'}${clue.manual ? ' · Grouped by writers' : clue.eliminated ? ' · Automatic duplicate' : ''}</small>
   </li>`).join('')}</ul>` : '';
   if (player === undefined) return answer + clues;
-  const repeated = result.clues.find(clue => !clue.manual && clue.clues.length > 1);
   return `<div class="lantern-stage-play lantern-result-scene"><div class="lantern-pedestal">${flame}</div>
     <div class="lantern-scene-copy">${answer}${clues ? `<div class="lantern-rail">${clues}</div>` : ''}
-    ${repeated ? `<p class="lantern-script">${repeated.clues.length} writers thought of <b>${escape(repeated.text)}</b>!</p>` : ''}</div></div>`;
+</div></div>`;
 }
 
 function matchResult(state: LanternState) {
@@ -111,8 +109,8 @@ function matchResult(state: LanternState) {
   return `<div class="lantern-finale">
     ${flame}
     <p class="lantern-kicker">Team results</p><h2>The final glow</h2>
-    <p class="lantern-final-score"><strong data-final-score>${match.score}</strong> / ${match.rounds * 3}</p>
-    <p>${match.correct} of ${match.rounds} correct · ${match.full} full-point rounds</p>
+    <p class="lantern-final-score"><strong data-final-score>${match.score}</strong> / ${match.rounds * POINTS_PER_CORRECT}</p>
+    <p>${match.correct} of ${match.rounds} correct</p>
   </div>`;
 }
 
@@ -167,7 +165,6 @@ function mountDisplay(app: HTMLElement, id: string) {
   let state: LanternState | undefined;
   let host = false, busy = false, sceneKey = '', optionsKey = '', controlsKey = '';
   let stopEffects = () => {};
-  let cardsRound = 0, priorCards: LanternCard[] = [];
 
   function render() {
     if (!state) return;
@@ -206,14 +203,11 @@ function mountDisplay(app: HTMLElement, id: string) {
     for (const button of controls.querySelectorAll('button')) button.disabled = !socket.connected || busy;
 
     const guess = guesser(state);
-    const key = JSON.stringify([phase, round?.key, round?.cards, round?.points, match?.key,
+    const key = JSON.stringify([phase, round?.key, match?.key,
       phase === 'writing' || phase === 'review' ? roster : phase === 'guessing' ? guess?.online : null]);
     if (sceneKey === key) return;
     sceneKey = key;
     stopEffects();
-    const previous = cardsRound === round?.key ? priorCards : [];
-    cardsRound = round?.key ?? 0;
-    priorCards = round?.cards ?? [];
     if (phase === 'writing' && round) {
       const writers = writersFor(state);
       const ready = writers.filter(p => p.submitted).length;
@@ -242,9 +236,9 @@ function mountDisplay(app: HTMLElement, id: string) {
       scene.innerHTML = `<div class="lantern-stage-play lantern-guess-scene"><div class="lantern-pedestal">${flame}</div>
         <div class="lantern-scene-copy"><p class="lantern-kicker">Clues in the light</p>
         <h2>${escape(guess?.nickname ?? '')}, what’s the word?</h2>
-        <div class="lantern-rail">${renderCards(round.cards, false, previous)}</div>
-        <p class="lantern-progress-text">${round.points} possible points${guess?.online ? '' : ' · Guesser offline'}</p>
-        <p class="lantern-footnote">Answer or open more clues from the guesser’s phone.</p></div></div>`;
+        <div class="lantern-rail">${renderCards(round.cards)}</div>
+        <p class="lantern-progress-text">${round.cards.length} unique ${round.cards.length === 1 ? 'clue' : 'clues'}${guess?.online ? '' : ' · Guesser offline'}</p>
+        <p class="lantern-footnote">Enter your final guess on your phone.</p></div></div>`;
     } else if (phase === 'result' && round) scene.innerHTML = roundResult(round, guess?.nickname ?? '');
     else if (phase === 'finished' && match) {
       scene.innerHTML = matchResult(state);
@@ -321,9 +315,8 @@ function mountPhone(app: HTMLElement, id: string) {
   const panel = element(app, '#lantern-console');
   const error = element(app, '#lantern-error');
   const setTime = clock(element(app, '#lantern-phone-clock'));
-  let joined = false, busy = false, viewKey = '', cardKey = '';
+  let joined = false, busy = false, viewKey = '';
   let state: LanternState | undefined;
-  let priorCards: LanternCard[] = [];
   let priv: LanternPrivate | null = null;
   let reviewRevision = -1;
   const selectedGroups = new Set<number>();
@@ -346,8 +339,6 @@ function mountPhone(app: HTMLElement, id: string) {
     const key = `${round?.key ?? state.match?.key ?? 0}:${phase}:${mine?.role ?? ''}:${hasClues}:${Boolean(review)}`;
     if (key !== viewKey) {
       viewKey = key;
-      cardKey = '';
-      priorCards = [];
       reviewRevision = -1;
       selectedGroups.clear();
       error.textContent = '';
@@ -380,37 +371,22 @@ function mountPhone(app: HTMLElement, id: string) {
           <p>${mine?.role === 'guesser' ? 'Your teammates are reviewing their clues.' : 'Only the writers can review the clues.'}</p>`;
       } else if (isGuessing) {
         view.innerHTML = `<p class="lantern-kicker">Your guess · Tavo spėjimas</p><h2>Find the word</h2>
-          <p id="lantern-potential"></p><div id="lantern-phone-cards"></div>
+          <p>One final guess</p>${renderCards(round!.cards, true)}
           <form data-guess><label>Your answer <span>EN / LT</span><input name="guess" aria-describedby="lantern-guess-hint" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
             <p class="lantern-footnote" id="lantern-guess-hint">Multiple words are OK. Lithuanian accents are optional.</p>
             <button class="lantern-primary" type="submit">Guess</button>
-          </form><div class="lantern-guess-actions"><button class="lantern-secondary" data-reveal type="button"></button>
+          </form><div class="lantern-guess-actions">
             <button class="lantern-secondary" data-pass type="button">Give up</button></div>`;
       } else if (phase === 'writing') {
         view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'You’re the guesser' : 'Waiting for your role…'}</h2><p>Watch the lantern while the clues are sealed.</p>`;
-      } else if (phase === 'guessing') {
-        view.innerHTML = '<h2>Clues are open</h2><p>Watch the shared screen. Only the guesser can open more clues or answer.</p><div id="lantern-phone-cards"></div>';
+      } else if (phase === 'guessing' && round) {
+        view.innerHTML = `<h2>Clues are open</h2><p>Watch the shared screen while your teammate guesses.</p>${renderCards(round.cards, true)}`;
       } else if (phase === 'result' && round) {
         view.innerHTML = roundResult(round) + `<p>Team score: <b>${score(state)}</b></p>`;
       } else if (phase === 'finished') view.innerHTML = matchResult(state);
       else view.innerHTML = `${flame}<h2>Ready to play</h2><p>Read the rules below or watch the shared screen. The host starts the game.</p>`;
     }
 
-    if (phase === 'guessing' && round) {
-      const cards = element(view, '#lantern-phone-cards');
-      const key = JSON.stringify(round.cards);
-      if (cardKey !== key) {
-        cardKey = key;
-        cards.innerHTML = renderCards(round.cards, true, priorCards);
-        priorCards = round.cards;
-      }
-      if (isGuessing) {
-        element(view, '#lantern-potential').textContent = `${round.points} possible points · one final guess`;
-        const reveal = element<HTMLButtonElement>(view, '[data-reveal]');
-        reveal.hidden = !round.nextReveal;
-        reveal.textContent = round.nextReveal === 'one' ? 'Reveal 1 clue → play for 2' : 'Reveal all → play for 1';
-      }
-    }
     for (const button of view.querySelectorAll('button')) button.disabled = busy;
     if (review) {
       if (reviewRevision !== review.revision) {
@@ -503,8 +479,6 @@ function mountPhone(app: HTMLElement, id: string) {
       } else if (button.hasAttribute('data-review-ready')) {
         void send(() => socket.timeout(4000).emitWithAck('lantern:review-ready', { ...request, ready: !review.ready }));
       }
-    } else if (button.hasAttribute('data-reveal')) {
-      void send(() => socket.timeout(4000).emitWithAck('lantern:reveal', { key: round.key, points: round.points }));
     } else if (button.hasAttribute('data-pass') && window.confirm('Give up? This round will earn 0 points.')) {
       void send(() => socket.timeout(4000).emitWithAck('lantern:guess', { key: round.key, guess: null }));
     }

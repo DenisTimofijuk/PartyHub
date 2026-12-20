@@ -1,13 +1,12 @@
 import type { Server } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { CLUE_LIMIT, lanternDefaults, type LanternSettings, type LanternReply,
+import { CLUE_LIMIT, POINTS_PER_CORRECT, lanternDefaults, type LanternSettings, type LanternReply,
   type LanternState, type LanternPrivate, type LanternClue, type LanternReviewGroup } from '../shared/lantern.js';
 import { cleanGuess, lanternWords, matchesAnswer, normalizeWord, type LanternWord } from './lantern-words.js';
 
 type Phase = Exclude<LanternState['phase'], 'lobby' | 'finished'>;
 type Result = NonNullable<NonNullable<LanternState['round']>['result']>;
-type Card = { text: string; clues: LanternClue[]; manual: boolean; shown: boolean };
 interface Review {
   // Manual groups are partitions of immutable automatic groups, so splitting cannot break exact matches.
   base: LanternClue[][];
@@ -22,8 +21,7 @@ interface Round {
   phase: Phase;
   submissions: Map<string, string[]>;
   review: Review | null;
-  cards: Card[];
-  points: number;
+  groups: Result['clues'];
   deadline: number | null;
   result: Result | null;
 }
@@ -63,8 +61,6 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const slots = () => players.length <= 4 ? 2 : 1;
   const phase = (): LanternState['phase'] => round?.phase ?? (match ? 'finished' : 'lobby');
-  const nextReveal = (): 'one' | 'all' | null => !round || round.phase !== 'guessing'
-    || round.cards.every(card => card.shown) ? null : round.points === 3 ? 'one' : 'all';
 
   function snapshot(): LanternState {
     return {
@@ -76,8 +72,8 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       })),
       round: round ? {
         key: round.key, number, guesser: round.guesser.id, deadline: round.deadline,
-        cards: round.cards.map(({ shown, text }, index) => shown ? { index, text } : { index }),
-        points: round.points, nextReveal: nextReveal(), result: round.result,
+        cards: round.phase === 'guessing' ? round.groups.filter(group => !group.eliminated).map(group => group.text) : [],
+        result: round.result,
       } : null,
     };
   }
@@ -123,7 +119,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     number++;
     round = {
       key: ++sequence, guesser: players[(number - 1) % players.length], word: deck[number - 1],
-      phase: 'writing', submissions: new Map(), review: null, cards: [], points: 3, deadline: null, result: null,
+      phase: 'writing', submissions: new Map(), review: null, groups: [], deadline: null, result: null,
     };
     arm(round, options.writingMs ?? settings.writing * 1000);
     push(true);
@@ -166,16 +162,11 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
   }
 
   function openClues(current: Round, review: Review) {
-    // Use one existing spelling per card. The full authored set is only public in results.
-    const all: Card[] = reviewGroups(review).map(({ clues, manual }) => ({ clues, manual, text: clues[0].text, shown: false }));
-    const unique = shuffled(all.filter(group => group.clues.length === 1), random);
-    const repeat = shuffled(all.filter(group => group.clues.length > 1), random);
-    current.cards = [...unique, ...repeat];
+    current.groups = shuffled(reviewGroups(review).map(({ clues, manual }) => ({
+      text: clues[0].text, clues, manual, eliminated: clues.length > 1,
+    })), random);
     current.review = null;
-    if (!unique.length) {
-      current.points = 2;
-      repeat[0].shown = true;
-    } else for (const group of unique.slice(0, 2)) group.shown = true;
+    if (current.groups.every(group => group.eliminated)) return resolve(current, 'all-eliminated');
     current.phase = 'guessing';
     arm(current, options.guessingMs ?? settings.guessing * 1000);
     push(true);
@@ -196,11 +187,10 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     clearTimer();
     current.phase = 'result';
     current.deadline = null;
-    const earned = outcome === 'correct' ? current.points : 0;
-    match = { ...match, score: match.score + earned, correct: match.correct + Number(earned > 0),
-      full: match.full + Number(earned === 3) };
+    const earned = outcome === 'correct' ? POINTS_PER_CORRECT : 0;
+    match = { ...match, score: match.score + earned, correct: match.correct + Number(earned > 0) };
     current.result = { target: { en: current.word.en, lt: current.word.lt }, outcome, guess, earned,
-      clues: current.cards.map(({ text, clues, manual, shown }) => ({ text, clues, manual, used: shown })) };
+      clues: current.groups };
     push(true);
   }
 
@@ -240,7 +230,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         players = shuffled(roster, random);
         deck = shuffled(lanternWords.filter(word => settings.difficulty === 'mixed' || word.difficulty === settings.difficulty), random);
         number = 0;
-        match = { key: ++sequence, rounds: players.length * settings.turns, score: 0, correct: 0, full: 0 };
+        match = { key: ++sequence, rounds: players.length * settings.turns, score: 0, correct: 0 };
         begin();
       }));
       socket.on('lantern:lobby', reply => act(reply, () => {
@@ -316,16 +306,6 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         if (!socket.data.host) return hostOnly;
         if (!round?.review || request?.key !== round.key) return stale;
         openClues(round, round.review);
-      }));
-      socket.on('lantern:reveal', (request, reply) => act(reply, () => {
-        if (!round || round.phase !== 'guessing' || request?.key !== round.key || request.points !== round.points
-          || member() !== round.guesser) return stale;
-        const reveal = nextReveal();
-        if (!reveal) return stale;
-        if (reveal === 'one') round.cards.find(card => !card.shown)!.shown = true;
-        else for (const card of round.cards) card.shown = true;
-        round.points--;
-        push();
       }));
       socket.on('lantern:guess', (request, reply) => act(reply, () => {
         if (!round || round.phase !== 'guessing' || request?.key !== round.key || member() !== round.guesser) return stale;

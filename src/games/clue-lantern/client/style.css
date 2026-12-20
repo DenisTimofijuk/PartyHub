@@ -80,17 +80,17 @@
 .lantern-envelopes strong { line-height: 1.12; font-size: clamp(.95rem, 1.65vw, 1.5rem); }
 .lantern-envelopes small { color: var(--lantern-muted); font-weight: 750; }
 .lantern-envelopes [data-sealed] small { color: #ffe295; }
-.lantern-envelope, .lantern-sealed {
+.lantern-envelope {
   display: grid; place-items: center; border: 1px solid #b9866a; border-radius: .4rem;
   background: linear-gradient(32deg, #2d1842 47%, #96676d 49%, #41234e 51%);
   position: relative; box-shadow: 0 .35rem .7rem #12071c85;
 }
 .lantern-envelope { width: 80%; max-width: 6.8rem; aspect-ratio: 1.55; margin-bottom: .35rem; }
-.lantern-envelope::before, .lantern-sealed::before {
+.lantern-envelope::before {
   content: ''; position: absolute; inset: .08rem .08rem auto; height: 66%; background: #664769;
   clip-path: polygon(0 0, 100% 0, 50% 100%); border-radius: .28rem;
 }
-.lantern-envelope span, .lantern-sealed span:first-child { position: relative; z-index: 1; color: #ffdb95; text-shadow: 0 0 .5rem #e88842; font-size: 1.25em; }
+.lantern-envelope span { position: relative; z-index: 1; color: #ffdb95; text-shadow: 0 0 .5rem #e88842; font-size: 1.25em; }
 .lantern-envelopes [data-sealed] .lantern-envelope { background: linear-gradient(135deg,#d08639,#ffca69,#a95c32); border-color: #ffde8a; }
 .lantern-envelopes [data-sealed] .lantern-envelope::before { background: #ffe193; }
 .lantern-envelopes [data-sealed] .lantern-envelope span { color: #983d3c; }
@@ -124,7 +124,6 @@
 .lantern-finale .lantern-art { width: min(30vh, 13rem, 70%); }
 .lantern-final-score { font-size: clamp(2.2rem, 6vw, 5.8rem); line-height: 1; color: #ffdb84; font-weight: 1000; }
 .lantern-fireworks { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .7; }
-.lantern-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(100%); white-space: nowrap; }
 
 .lantern-room:not(.room-entry) .lantern-phone { width: min(32rem, calc(100% - 1.55rem)); padding: .7rem 0 1.8rem; }
 .lantern-room:not(.room-entry) .lantern-phone h1 { font-size: clamp(1.85rem, 8vw, 2.8rem); font-weight: 1000; margin: .16rem 0 .25rem; }

@@ -9,7 +9,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Micro Racing | 1–8 drivers race 1–5 laps. Phones steer, accelerate and brake; the shared screen shows the track and standings. |
 | Codenames: Pictures | Two teams guess pictures together. The shared screen shows the board; only spymasters see the private key. |
 | Split Sketch | 2–8 players take turns guessing. Everyone else draws a separate piece, and the shared screen reveals the combined picture. |
-| Clue Lantern | 3–8 players write secret clues. The guesser can spend potential points to open more clues before making one final guess. |
+| Clue Lantern | 3–8 players write secret clues. Duplicate clues are eliminated, and the guesser sees all the unique clues at once. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -77,11 +77,11 @@ Split Sketch starts with 19 animals. The game randomly picks from compatible ani
 
 Host Clue Lantern on the shared display and scan its join QR with 3–8 phones. Set 1, 2 or 3 turns per player and separate 30-, 45- or 60-second clocks for writing and guessing. Choose Easy, Mixed or Hard. The defaults are 2 turns, 45 seconds for each phase and Mixed.
 
-Only writers see the secret word in English and Lithuanian. With 3–4 players, each writer sends two different one-word clues. With 5–8, each writer sends one one-word clue. Matching clues share one envelope. If anyone submitted clues, writers privately review them together without a timer. Tap matching forms (plurals, word families, spellings or direct translations) to group them, or select a manual group to separate it. Don’t say the clues aloud. Ready starts guessing once every connected writer confirms; editing resets readiness. The host can finish review if the group gets stuck. The guesser sees one clue per group, and results show all forms and authors.
+Only writers see the secret word in English and Lithuanian. With 3–4 players, each writer sends two different one-word clues. With 5–8, each writer sends one one-word clue. Matching clues share one envelope. If anyone submitted clues, writers privately review them together without a timer. Tap matching forms (plurals, word families, spellings or direct translations) to group them, or select a manual group to separate it. Don’t say the clues aloud. Ready starts guessing once every connected writer confirms; editing resets readiness. The host can finish review if the group gets stuck. Every clue in a duplicate group is eliminated, whether matched automatically or grouped by the writers.
 
-Up to two unique clues open for free; spending a point opens one more, then spending another opens the rest. If every clue repeats, one opens automatically and the round starts at 2 possible points. If nobody submits a clue, the round scores zero and reveals the answer immediately at the writing deadline.
+When review ends, the TV and guesser’s phone show all unique clues at once. If no clues were submitted or all were eliminated, the round skips guessing and scores zero.
 
-The guesser gets one final attempt. The answer may be multiple words, in English or Lithuanian. Case and Lithuanian accents do not matter. The shared screen then shows the answer, who wrote each clue and which clues were opened. The host advances the round. Each player guesses once per cycle, and the team tracks its combined score out of 3 points per round. Play again or return to lobby from final results without rejoining. Refreshing a phone restores its role, committed clues and remaining time; unsent text is not restored.
+The guesser gets one final attempt. The answer may be multiple words, in English or Lithuanian. Case and Lithuanian accents do not matter. A correct answer earns 3 points. Only after the round ends do results show the answer, each clue’s author, and which clues were eliminated. The host advances the round. Each player guesses once per cycle, and the team tracks its combined score out of 3 points per round. Play again or return to lobby from final results without rejoining. Refreshing a phone restores its role, committed clues and remaining time; unsent text is not restored.
 
 ## Publish to Docker Hub and install on TrueNAS
 

@@ -16,7 +16,7 @@ const details: Record<RoomGame, { description: string; players: string; style: s
     players: '2–8 players', style: 'Co-op or Team Battle', genre: 'Drawing',
   },
   'clue-lantern': {
-    description: 'Write secret clues and decide how many to reveal. Can your group find the word before the lantern goes dark?',
+    description: 'Write secret clues and keep only the unique ones. Can your group find the word before the lantern goes dark?',
     players: '3–8 players', style: 'Cooperative', genre: 'Word game',
   },
 };

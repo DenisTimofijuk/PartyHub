@@ -1,5 +1,6 @@
 export const CLUE_LIMIT = 40;
 export const GUESS_LIMIT = 80;
+export const POINTS_PER_CORRECT = 3;
 export const lanternDefaults = { turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' } as const;
 
 export interface LanternSettings {
@@ -11,7 +12,6 @@ export interface LanternSettings {
 
 export type WordPair = { en: string; lt: string };
 export type LanternPhase = 'lobby' | 'writing' | 'review' | 'guessing' | 'result' | 'finished';
-export interface LanternCard { index: number; text?: string }
 export interface LanternClue { text: string; author: string }
 export interface LanternReviewGroup { id: number; words: string[]; repeated: boolean; manual: boolean }
 export type LanternReviewEdit = { key: number; revision: number } &
@@ -27,18 +27,16 @@ export interface LanternState {
     number: number;
     guesser: string;
     deadline: number | null;
-    cards: LanternCard[];
-    points: number;
-    nextReveal: 'one' | 'all' | null;
+    cards: string[];
     result: null | {
       target: WordPair;
       guess: string | null;
-      outcome: 'correct' | 'wrong' | 'pass' | 'timeout' | 'empty';
+      outcome: 'correct' | 'wrong' | 'pass' | 'timeout' | 'empty' | 'all-eliminated';
       earned: number;
-      clues: { text: string; clues: LanternClue[]; manual: boolean; used: boolean }[];
+      clues: { text: string; clues: LanternClue[]; manual: boolean; eliminated: boolean }[];
     };
   };
-  match: null | { key: number; rounds: number; score: number; correct: number; full: number };
+  match: null | { key: number; rounds: number; score: number; correct: number };
 }
 
 export interface LanternPrivate {
@@ -60,7 +58,6 @@ export interface LanternClientEvents {
   'lantern:review-edit': (request: LanternReviewEdit, reply: (result: LanternReply) => void) => void;
   'lantern:review-ready': (request: { key: number; revision: number; ready: boolean }, reply: (result: LanternReply) => void) => void;
   'lantern:review-finish': (request: { key: number }, reply: (result: LanternReply) => void) => void;
-  'lantern:reveal': (request: { key: number; points: number }, reply: (result: LanternReply) => void) => void;
   'lantern:guess': (request: { key: number; guess: string | null }, reply: (result: LanternReply) => void) => void;
 }
 

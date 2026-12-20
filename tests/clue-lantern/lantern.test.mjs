@@ -112,7 +112,7 @@ test('every production label and alias passes the real guess validator and exact
   }
 });
 
-test('round secrets are isolated, normalize exact clues, group repeats and spend points before a bilingual guess', async t => {
+test('round secrets stay private and all unique clues appear together before a bilingual guess', async t => {
   const f = await room(t, {}, 4);
   const [guesser, a, b, c] = f.people;
   assert.equal((await ack(f.display.socket, 'lantern:start')).ok, false);
@@ -156,38 +156,28 @@ test('round secrets are isolated, normalize exact clues, group repeats and spend
   const guessing = state(f.display.socket, s => s.phase === 'guessing');
   for (const writer of [joined, b, c]) assert.equal((await ready(writer, review.round)).ok, true);
   const open = await guessing;
-  assert.equal(open.round.points, 3);
-  assert.equal(open.round.cards.length, 5);
-  assert.equal(open.round.cards.filter(v => v.text).length, 2);
+  assert.deepEqual([...open.round.cards].sort(), ['Crater', 'Night', 'Orbit', 'Tides']);
+  assert.deepEqual(latest(guesser).round.cards, open.round.cards);
   assert.doesNotMatch(JSON.stringify(open.round), /authors|Žara|zara|target|Katė/);
   assert.equal((await ack(c.socket, 'lantern:guess', { key, guess: 'Cat' })).ok, false);
   assert.equal((await ack(guesser.socket, 'lantern:guess', { key, guess: '123' })).ok, false);
   assert.equal(latest(guesser).round.deadline, open.round.deadline);
-  await pause();
-  const firstReveal = state(guesser.socket, s => s.round?.points === 2);
-  assert.equal((await ack(guesser.socket, 'lantern:reveal', { key, points: 3 })).ok, true);
-  assert.equal((await firstReveal).round.deadline, open.round.deadline);
-  await pause();
-  assert.equal((await ack(guesser.socket, 'lantern:reveal', { key, points: 3 })).ok, false);
-  await pause();
-  const last = state(f.display.socket, s => s.round?.points === 1);
-  assert.equal((await ack(guesser.socket, 'lantern:reveal', { key, points: 2 })).ok, true);
-  assert.equal((await last).round.nextReveal, null);
   const guessAgain = await f.open(f.created);
   const restoredGuess = signal(guessAgain.socket, 'lantern:private');
   guesser.socket.disconnect();
   assert.equal((await ack(guessAgain.socket, 'player:resume', { token: guesser.token })).ok, true);
   assert.deepEqual(await restoredGuess, { key, role: 'guesser' });
   assert.equal(latest(guessAgain).round.deadline, open.round.deadline);
+  assert.deepEqual(latest(guessAgain).round.cards, open.round.cards);
   const result = state(f.display.socket, s => s.phase === 'result');
   assert.equal((await ack(guessAgain.socket, 'lantern:guess', { key, guess: ' KATE ' })).ok, true);
   const resolved = await result;
   assert.deepEqual(resolved.round.result.target, { en: 'Cat', lt: 'Katė' });
   assert.equal(resolved.round.result.guess, 'KATE');
-  assert.equal(resolved.round.result.earned, 1);
-  assert.equal(resolved.match.score, 1);
+  assert.equal(resolved.round.result.earned, 3);
+  assert.equal(resolved.match.score, 3);
   assert.deepEqual(resolved.round.result.clues.find(v => v.text === 'Žara'), {
-    text: 'Žara', clues: [{ text: 'Žara', author: 'Jūratė' }, { text: 'zara', author: 'Ąžuolas' }], manual: false, used: true,
+    text: 'Žara', clues: [{ text: 'Žara', author: 'Jūratė' }, { text: 'zara', author: 'Ąžuolas' }], manual: false, eliminated: true,
   });
   await pause();
   assert.equal((await ack(guessAgain.socket, 'lantern:guess', { key, guess: 'Cat' })).ok, false);
@@ -205,18 +195,15 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   await sleep(850);
   assert.equal(latest(f.display).phase, 'review');
   assert.equal(latest(f.display).round.deadline, null);
-  const opened = state(f.display.socket, s => s.phase === 'guessing');
+  const opened = state(f.display.socket, s => s.phase === 'result');
   for (const writer of [b, c]) assert.equal((await ready(writer, review.round)).ok, true);
-  const guessing = await opened;
-  assert.equal(guessing.round.points, 2);
-  assert.equal(guessing.round.nextReveal, 'all');
-  assert.equal(guessing.round.cards.filter(v => v.text).length, 1);
-  const firstResult = state(f.display.socket, s => s.phase === 'result');
-  assert.equal((await ack(a.socket, 'lantern:guess', { key, guess: 'Cat' })).ok, true);
-  const result = await firstResult;
-  assert.equal(result.round.result.earned, 2);
-  assert.equal(result.round.result.clues.filter(v => v.used).length, 1);
-  assert.equal(result.round.result.clues.every(v => v.clues.length === 2), true);
+  const result = await opened;
+  assert.equal(result.round.result.outcome, 'all-eliminated');
+  assert.equal(result.round.result.earned, 0);
+  assert.equal(result.round.deadline, null);
+  assert.deepEqual(result.round.cards, []);
+  assert.ok(result.round.result.clues.every(v => v.eliminated && v.clues.length === 2));
+  assert.equal((await ack(a.socket, 'lantern:guess', { key, guess: 'Cat' })).ok, false);
 
   await pause();
   const secondRound = state(f.display.socket, s => s.phase === 'writing');
@@ -232,11 +219,10 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   const partial = state(f.display.socket, s => s.phase === 'guessing');
   assert.equal((await ready(a, reviewOfPartial.round)).ok, true);
   const phase = await partial;
-  assert.equal(phase.round.cards.length, 2);
-  assert.equal(phase.round.nextReveal, null);
+  assert.deepEqual([...phase.round.cards].sort(), ['Black', 'Pet']);
   const timeout = await state(f.display.socket, s => s.phase === 'result');
   assert.equal(timeout.round.result.outcome, 'timeout');
-  assert.equal(timeout.match.score, 2);
+  assert.equal(timeout.match.score, 0);
   const resumed = await f.open(f.created);
   assert.equal((await ack(resumed.socket, 'player:resume', { token: b.token })).ok, true);
   assert.equal((await ack(resumed.socket, 'lantern:guess', { key: second.round.key, guess: 'Dog' })).ok, false);
@@ -252,9 +238,8 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   const finished = state(f.display.socket, s => s.phase === 'finished');
   assert.equal((await ack(f.host.socket, 'lantern:next', { key: third.round.key })).ok, true);
   const summary = await finished;
-  assert.equal(summary.match.score, 2);
-  assert.equal(summary.match.correct, 1);
-  assert.equal(summary.match.full, 0);
+  assert.equal(summary.match.score, 0);
+  assert.equal(summary.match.correct, 0);
   assert.equal(summary.match.rounds, 3);
   const lobby = state(f.display.socket, s => s.phase === 'lobby');
   await pause();
@@ -383,20 +368,17 @@ test('Football review groups Lithuanian word families, preserves exact originals
   assert.equal((await ready(a2, round, 5, false)).ok, true);
   assert.equal((await ready(b, round, 5)).ok, true);
   assert.equal(latest(f.display).phase, 'review');
-  const open = state(f.display.socket, s => s.phase === 'guessing');
+  const open = state(f.display.socket, s => s.phase === 'result');
   a2.socket.disconnect();
-  const guess = (await open).round;
-  assert.equal(guess.points, 2);
-  assert.equal(guess.cards.length, 2);
-  assert.equal(guess.cards.filter(card => card.text).length, 1);
-  assert.equal(guess.nextReveal, 'all');
-  assert.ok(guess.deadline > Date.now());
-  assert.doesNotMatch(JSON.stringify(guess), /begioja|kamuoliai|Jūratė|Ąžuolas/);
-  const result = state(f.display.socket, s => s.phase === 'result');
-  assert.equal((await ack(g2.socket, 'lantern:guess', { key: round.key, guess: 'Futbolas' })).ok, true);
-  const final = (await result).round.result;
-  assert.equal(final.earned, 2);
-  assert.ok(final.clues.every(group => group.manual));
+  const skipped = (await open).round;
+  assert.equal(skipped.deadline, null);
+  assert.deepEqual(skipped.cards, []);
+  assert.equal(f.display.public.some(snapshot => snapshot.phase === 'guessing'), false);
+  assert.equal((await ack(g2.socket, 'lantern:guess', { key: round.key, guess: 'Futbolas' })).ok, false);
+  const final = skipped.result;
+  assert.equal(final.outcome, 'all-eliminated');
+  assert.equal(final.earned, 0);
+  assert.ok(final.clues.every(group => group.manual && group.eliminated));
   assert.deepEqual(final.clues.map(group => group.clues), [
     [{ text: 'bega', author: 'Jūratė' }, { text: 'begioja', author: 'Ąžuolas' }],
     [{ text: 'kamuolys', author: 'Jūratė' }, { text: 'kamuoliai', author: 'Ąžuolas' }],
