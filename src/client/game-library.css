@@ -11,16 +11,17 @@
   width: 100%;
   /* Cap the scene, not its contents, so TV and ultrawide layouts keep the same framing. */
   max-width: 1905px;
+  min-width: 0;
   min-height: min(100svh, 66rem);
   margin: auto;
-  padding: clamp(1.25rem, 2.55vw, 3rem) clamp(1rem, 2.3vw, 2.75rem) clamp(5rem, 13vh, 9rem);
+  padding: clamp(1.25rem, min(2.55vw, 4svh), 3rem) clamp(1rem, 2.3vw, 2.75rem)
+    clamp(1.5rem, calc(21svh - 6.25rem), 9rem);
   display: grid;
   align-content: start;
   grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
   grid-template-areas: 'sign collection' 'preview collection';
   grid-template-rows: auto 1fr;
   column-gap: clamp(.85rem, 1.6vw, 2rem);
-  overflow: clip;
   /* Scenery sits behind a sharp, independent interface plane. */
   background:
     linear-gradient(180deg, #1309212b, transparent 62%),
@@ -35,10 +36,10 @@
   margin: 0; font: 700 1.15rem system-ui, sans-serif;
 }
 .library-preview, .library-collection { position: relative; z-index: 1; }
-.library-sign { grid-area: sign; position: relative; text-align: center; padding-bottom: clamp(1rem, 1.6vw, 1.8rem); }
+.library-sign { grid-area: sign; position: relative; text-align: center; padding-bottom: clamp(.65rem, min(1.6vw, 2.25svh), 1.8rem); }
 .library-brand {
   display: flex; justify-content: center; align-items: center;
-  font: 1000 clamp(3.2rem, 5.7vw, 7.3rem)/.95 var(--library-display);
+  font: 1000 clamp(3.2rem, min(5.7vw, 10svh), 7.3rem)/.95 var(--library-display);
   letter-spacing: -.04em; margin: 0;
   transform: rotate(-2deg);
   text-shadow: 0 .075em #180c2b, 0 .11em .2em #120823;
@@ -61,8 +62,8 @@
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(.85rem, 2.7vw, 3rem);
-  min-height: clamp(28rem, 61vh, 43rem);
-  padding: clamp(1rem, 2.7vw, 3rem);
+  min-height: clamp(22rem, 61svh, 43rem);
+  padding: clamp(1rem, min(2.7vw, calc(8svh - 1.65rem)), 3rem);
   border: 1px solid #8a65cf80;
   border-top: 2px solid #8b75f9aa;
   border-radius: clamp(1.2rem, 3vw, 2.7rem);
@@ -70,7 +71,7 @@
     linear-gradient(150deg, #342667, #311748 64%, #251135);
   box-shadow: inset 0 1px 14px #a37aff33, .45rem 1.4rem 2.2rem #100719ac, 0 .4rem .8rem #14092091;
 }
-.library-hero-box { position: relative; margin-left: clamp(.4rem, 1vw, 1.2rem); filter: drop-shadow(.4rem 1rem .75rem #090410df) drop-shadow(.07rem .16rem .15rem #150b28ef); }
+.library-hero-box { position: relative; max-width: 39svh; margin-left: clamp(.4rem, 1vw, 1.2rem); filter: drop-shadow(.4rem 1rem .75rem #090410df) drop-shadow(.07rem .16rem .15rem #150b28ef); }
 @media (prefers-reduced-motion: no-preference) {
   .library-hero-box { animation: library-hero-rock 9s ease-in-out infinite; }
 }
@@ -90,13 +91,17 @@
   position: relative; display: block; width: 100%; height: auto; aspect-ratio: 2 / 3;
   border-radius: .25rem; outline: 1px solid #fcde9b88; outline-offset: -1px;
 }
+/* Hidden copies share a grid cell with the visible text and size it naturally. */
+.library-title, .library-description, .library-meta [data-meta] { display: grid; overflow-wrap: anywhere; }
+.library-title > span, .library-description > span, .library-meta [data-meta] > span { grid-area: 1 / 1; }
+.library-copy-sizer { visibility: hidden; }
 .library-title {
   color: var(--library-ink); margin: 0 0 .8rem;
-  font: 900 clamp(1.95rem, 3.1vw, 3.95rem)/.99 var(--library-display); letter-spacing: -.03em;
+  font: 900 clamp(1.95rem, min(3.1vw, 6svh), 3.95rem)/.99 var(--library-display); letter-spacing: -.03em;
 }
-.library-title::after { content: ''; display: block; width: 70%; height: .13em; margin: .23em 0; border-radius: 100%; background: var(--library-gold); transform: rotate(-2deg); }
-.library-description { font-size: clamp(.98rem, 1.55vw, 1.75rem); line-height: 1.32; margin: 0; }
-.library-meta { display: grid; justify-items: start; gap: .55rem; margin: clamp(.8rem, 2vw, 1.8rem) 0; padding: 0; list-style: none; }
+.library-title::after { content: ''; display: block; width: 70%; height: .13em; margin: .23em 0; grid-row: 2; border-radius: 100%; background: var(--library-gold); transform: rotate(-2deg); }
+.library-description { font-size: clamp(.98rem, min(1.55vw, 3.1svh), 1.75rem); line-height: 1.32; margin: 0; }
+.library-meta { display: grid; justify-items: start; gap: clamp(.35rem, 1svh, .55rem); margin: clamp(.7rem, min(2vw, 2.6svh), 1.8rem) 0; padding: 0; list-style: none; }
 .library-meta li {
   display: flex; align-items: center; gap: .65rem;
   padding: .38em .7em; color: var(--library-ink); border: 1px solid #8d68b1a6;
@@ -116,7 +121,7 @@
 
 .library-collection { grid-area: collection; min-width: 0; position: relative; }
 .library-collection-head {
-  min-height: clamp(4.2rem, 6vw, 7rem);
+  min-height: clamp(4.2rem, min(6vw, 11svh), 7rem);
   display: flex; justify-content: end; align-items: start; padding: .5rem .85rem 0;
 }
 .library-collection-head h2 {
@@ -154,9 +159,12 @@
 }
 .library-shelves {
   --box-width: clamp(7rem, 12.4vw, 13.4rem);
-  --shelf-height: calc(var(--box-width) * 1.5 + 2.55rem);
+  --shelf-space: clamp(20rem, 64svh, 47rem);
+  /* Two rows fit on standard displays; additional rows can still scroll. */
+  --cover-width: min(var(--box-width), calc((var(--shelf-space) / 2 - 2.55rem) / 1.5));
+  --shelf-height: calc(var(--cover-width) * 1.5 + 2.55rem);
   position: relative;
-  height: clamp(25rem, 64vh, 47rem);
+  height: var(--shelf-space);
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--box-width));
   grid-auto-rows: var(--shelf-height);
@@ -171,7 +179,7 @@
 }
 .library-box {
   align-self: end; position: relative; display: block;
-  width: 100%; min-height: 0; margin: 0 0 calc(var(--shelf-height) * .075);
+  width: var(--cover-width); justify-self: center; min-height: 0; margin: 0 0 calc(var(--shelf-height) * .075);
   padding: 0; border: 0; border-radius: .28rem; -webkit-tap-highlight-color: transparent;
   --box-glow-width: clamp(5px, .42vw, 8px);
   --box-shadow: .31rem .05rem #613444, .75rem .34rem .8rem #140a19c4, .08rem .18rem .2rem #0f0817e8;
@@ -202,11 +210,11 @@
   }
 }
 @keyframes library-glow-pulse { 50% { opacity: 1; } 0%, 100% { opacity: .55; } }
-.library-lights, .library-vine, .library-table, .library-leaves { position: absolute; pointer-events: none; user-select: none; }
+.library-lights, .library-vine, .library-foreground, .library-table, .library-leaves { position: absolute; pointer-events: none; user-select: none; }
 .library-lights {
-  left: 44%; right: 0; top: -1.18rem; height: 5rem; z-index: 1;
+  left: 44%; right: 0; top: 0; height: 3.82rem; z-index: 1;
   /* Tile at native size, so resizing adds bulbs rather than stretching the wire. */
-  background: url('/game-library/string-lights.svg') left top / 264px 80px repeat-x;
+  background: url('/game-library/string-lights.svg') left -1.18rem / 264px 80px repeat-x;
 }
 .library-vine, .library-table, .library-leaves {
   z-index: 3;
@@ -221,6 +229,8 @@
   background-image: url('/game-library/vine.webp');
   filter: drop-shadow(.3rem .5rem .3rem #180c19ba);
 }
+/* Clip just the painted foreground, never controls or text. */
+.library-foreground { inset: 0; z-index: 3; overflow: clip; }
 /* These props are rooted to the scene floor, not the independently sized furniture. */
 .library-table, .library-leaves { bottom: -.375rem; }
 .library-table {
@@ -246,7 +256,7 @@
   .library-sign { padding: .4rem 0 .15rem; }
   .library-preview { min-height: 0; width: 100%; max-width: 43rem; margin: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
   .library-hero-box { width: 100%; max-width: 14rem; justify-self: center; }
-  .library-title { font-size: clamp(1.6rem, 5vw, 3rem); overflow-wrap: normal; }
+  .library-title { font-size: clamp(1.6rem, 5vw, 3rem); }
   .library-description { font-size: clamp(.85rem, 2.6vw, 1.1rem); }
   .library-meta { gap: .3rem; }
   .library-meta li { font-size: clamp(.74rem, 2.4vw, 1rem); gap: .35em; }
@@ -255,6 +265,11 @@
   .library-collection-head { min-height: 3.2rem; justify-content: center; }
   .library-collection-head h2 { transform: rotate(-5deg); line-height: 1; align-items: center; }
   .library-collection-head h2 > span > span { display: inline; margin-inline-start: 0; }
-  .library-shelves { --box-width: clamp(4.25rem, 21vw, 9rem); height: auto; overflow: visible; }
-  .library-lights, .library-vine, .library-table, .library-leaves { display: none; }
+  .library-shelves { --box-width: clamp(4.25rem, 21vw, 9rem); --cover-width: var(--box-width); height: auto; overflow: visible; }
+  .library-lights, .library-vine, .library-foreground, .library-table, .library-leaves { display: none; }
+}
+
+@media (max-width: 23rem) {
+  .library-preview { grid-template-columns: 1fr; }
+  .library-hero-box { max-width: 8rem; }
 }

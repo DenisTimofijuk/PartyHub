@@ -16,7 +16,7 @@ const details: Record<RoomGame, { description: string; players: string; style: s
     players: '2–8 players', style: 'Co-op or Team Battle', genre: 'Drawing',
   },
   'clue-lantern': {
-    description: 'Write secret clues and keep only the unique ones. Can your group find the word before the lantern goes dark?',
+    description: 'Give unique clues and guess the word before the lantern goes dark!',
     players: '3–8 players', style: 'Cooperative or Team Battle', genre: 'Word game',
   },
 };
@@ -30,6 +30,10 @@ const icons = {
 const icon = (name: keyof typeof icons) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const cover = (id: RoomGame) => `/game-covers/${id}.webp`;
+
+// Let CSS reserve each slot from the full catalog, including when text wraps or fonts fall back.
+const copySlot = (value: (id: RoomGame) => string) =>
+  `<span data-library-current></span>${roomGames.map(id => `<span class="library-copy-sizer" aria-hidden="true">${value(id)}</span>`).join('')}`;
 
 export function mountGameLibrary(app: HTMLElement) {
   document.body.classList.add('library-room');
@@ -45,11 +49,11 @@ export function mountGameLibrary(app: HTMLElement) {
       <div class="library-hero-box"><img class="library-hero" width="1024" height="1536" alt=""></div>
       <div class="library-game-info">
         <div class="library-copy" aria-live="polite">
-          <h2 class="library-title"></h2>
-          <p class="library-description"></p>
+          <h2 class="library-title">${copySlot(id => ROOM_GAMES[id].name)}</h2>
+          <p class="library-description">${copySlot(id => details[id].description)}</p>
         </div>
         <ul class="library-meta">
-          ${(['players', 'style', 'genre'] as const).map(key => `<li>${icon(key)}<span data-meta="${key}"></span></li>`).join('')}
+          ${(['players', 'style', 'genre'] as const).map(key => `<li>${icon(key)}<span data-meta="${key}">${copySlot(id => details[id][key])}</span></li>`).join('')}
         </ul>
         <a class="library-browse">Browse rooms <span aria-hidden="true">›</span></a>
       </div>
@@ -67,12 +71,14 @@ export function mountGameLibrary(app: HTMLElement) {
         </div>
       </div>
     </section>
-    <div class="library-table" aria-hidden="true"></div>
-    <div class="library-leaves" aria-hidden="true"></div>`;
+    <div class="library-foreground" aria-hidden="true">
+      <div class="library-table"></div>
+      <div class="library-leaves"></div>
+    </div>`;
 
   const image = app.querySelector<HTMLImageElement>('.library-hero')!;
-  const title = app.querySelector('.library-title')!;
-  const description = app.querySelector('.library-description')!;
+  const title = app.querySelector('.library-title [data-library-current]')!;
+  const description = app.querySelector('.library-description [data-library-current]')!;
   const browse = app.querySelector<HTMLAnchorElement>('.library-browse')!;
   const meta = app.querySelectorAll<HTMLElement>('[data-meta]');
   const shelves = app.querySelector<HTMLElement>('.library-shelves')!;
@@ -97,7 +103,9 @@ export function mountGameLibrary(app: HTMLElement) {
     image.src = cover(id);
     browse.href = game.path;
     browse.setAttribute('aria-label', `Browse rooms for ${game.name}`);
-    for (const item of meta) item.textContent = details[id][item.dataset.meta as 'players' | 'style' | 'genre'];
+    for (const item of meta) {
+      item.querySelector('[data-library-current]')!.textContent = details[id][item.dataset.meta as 'players' | 'style' | 'genre'];
+    }
   }
 
   for (const [index, box] of boxes.entries()) box.addEventListener('click', () => select(index));
