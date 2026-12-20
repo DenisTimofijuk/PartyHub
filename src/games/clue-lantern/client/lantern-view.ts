@@ -1,11 +1,6 @@
 import type { LanternState } from '../shared/lantern.js';
-import lantern from './lantern-stars.webp';
-import lanternLarge from './lantern-stars-wide.webp';
 
-export const flame = `<picture class="lantern-art" aria-hidden="true">
-  <source media="(min-width: 60rem)" srcset="${lanternLarge}">
-  <img src="${lantern}" width="184" height="236" alt="">
-</picture>`;
+export const flame = `<img class="lantern-art" src="/clue-lantern/lantern-stars.png" width="184" height="236" alt="">`;
 export const escape = (value: string) => value.replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
 export const element = <T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) => parent.querySelector<T>(selector)!;

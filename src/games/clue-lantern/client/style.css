@@ -44,17 +44,6 @@
 .lantern-lobby-main, .lantern-qr { padding: clamp(1.1rem, 2.5vw, 2.5rem); }
 .lantern-intro { display: grid; grid-template-columns: minmax(6rem, 28%) 1fr; gap: 1rem; align-items: center; }
 .lantern-art { width: min(100%, 14rem); height: auto; display: block; margin-inline: auto; }
-.lantern-art img { display: block; width: 100%; height: auto; }
-@media (prefers-reduced-motion: no-preference) {
-  .lantern-art img { animation: lantern-starlight 4.8s ease-in-out infinite; }
-  @keyframes lantern-starlight {
-    0%, 100% { filter: brightness(1); }
-    38% { filter: brightness(1.11); }
-    58% { filter: brightness(1.04); }
-    76% { filter: brightness(1.09); }
-  }
-}
-
 .lantern-rules { padding-left: 1.2em; color: var(--lantern-muted); }
 .lantern-rules li + li { margin-top: .52em; }
 .lantern-rules b { color: var(--library-ink); }
@@ -238,7 +227,10 @@
 .lantern-result-scene .lantern-result-clues li :is(span,small) { color: #694555; }
 
 .lantern-review-scene .lantern-art { filter: drop-shadow(0 0 1.15rem #df853a65); }
-
+@media (prefers-reduced-motion: no-preference) {
+  .lantern-review-scene .lantern-art { animation: lantern-review-light 4s ease-in-out infinite alternate; }
+  @keyframes lantern-review-light { to { filter: drop-shadow(0 0 1.85rem #e88f487c); } }
+}
 .lantern-review-help { color: var(--lantern-muted); margin: .05rem 0 .25rem; }
 .lantern-review-help summary { display: list-item; padding: .65rem 0; min-height: 44px; cursor: pointer; font-weight: 850; }
 .lantern-review-groups {
@@ -268,8 +260,3 @@
 .lantern-phone .lantern-vote-button { width: 100%; }
 .lantern-result-voting { margin: .75rem 0; }
 .lantern-app .lantern-vote-button[aria-pressed="true"] { background: #422553; border-color: #ffdd90; color: #ffe4a3; box-shadow: none; }
-/* The wide image's black backdrop blends into the room; the small image already has alpha. */
-@media (min-width: 60rem) {
-  .lantern-room .lantern-art { mix-blend-mode: screen; filter: none; }
-  .lantern-room .lantern-writing .lantern-art { filter: brightness(calc(.81 + .19 * var(--lantern-progress))); }
-}
