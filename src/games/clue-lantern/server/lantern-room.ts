@@ -1,9 +1,9 @@
 import type { Server } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { CLUE_LIMIT, GUESS_LIMIT, lanternDefaults, type LanternSettings, type LanternReply,
+import { CLUE_LIMIT, lanternDefaults, type LanternSettings, type LanternReply,
   type LanternState, type LanternPrivate } from '../shared/lantern.js';
-import { lanternWords, normalizeWord, type LanternWord } from './lantern-words.js';
+import { cleanGuess, lanternWords, matchesAnswer, normalizeWord, type LanternWord } from './lantern-words.js';
 
 type Phase = Exclude<LanternState['phase'], 'lobby' | 'finished'>;
 type Result = NonNullable<NonNullable<LanternState['round']>['result']>;
@@ -167,11 +167,6 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     return pattern.test(text) ? text : null;
   }
 
-  function matches(word: LanternWord, text: string) {
-    const key = normalizeWord(text);
-    return word.accepted.some(answer => normalizeWord(answer) === key);
-  }
-
   return {
     attach(socket, member) {
       let last = -Infinity;
@@ -230,7 +225,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         for (const clue of clues) {
           const word = clean(clue, CLUE_LIMIT, /^\p{L}[\p{L}\p{M}]*$/u);
           if (!word) return 'Use one word per clue, with letters only.';
-          if (matches(round.word, word)) return 'A clue cannot be the secret word or an accepted answer.';
+          if (matchesAnswer(round.word, word)) return 'A clue cannot be the secret word or an accepted answer.';
           if (words.some(previous => normalizeWord(previous) === normalizeWord(word))) return 'Your two clues must be different.';
           words.push(word);
         }
@@ -251,9 +246,9 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       socket.on('lantern:guess', (request, reply) => act(reply, () => {
         if (!round || round.phase !== 'guessing' || request?.key !== round.key || member() !== round.guesser) return stale;
         if (request.guess === null) return resolve(round, 'pass');
-        const guess = clean(request.guess, GUESS_LIMIT, /^\p{L}[\p{L}\p{M}]*(?:[ '’-]+\p{L}[\p{L}\p{M}]*)*$/u);
+        const guess = cleanGuess(request.guess);
         if (!guess) return 'Enter an answer in English or Lithuanian.';
-        resolve(round, matches(round.word, guess) ? 'correct' : 'wrong', guess);
+        resolve(round, matchesAnswer(round.word, guess) ? 'correct' : 'wrong', guess);
       }));
     },
     watch(socket) { expire(); socket.emit('lantern:state', snapshot()); },

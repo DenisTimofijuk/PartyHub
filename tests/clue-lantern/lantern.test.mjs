@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fixture, signal, until } from '../support/rooms.mjs';
-import { lanternWords, normalizeWord } from '../../dist/server/games/clue-lantern/server/lantern-words.js';
+import { cleanGuess, lanternWords, matchesAnswer, normalizeWord } from '../../dist/server/games/clue-lantern/server/lantern-words.js';
 
 const game = 'clue-lantern';
 const api = '/api/clue-lantern-rooms';
@@ -49,25 +49,53 @@ async function start(f, settings) {
 const defaultSettings = { turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' };
 const sendClues = (player, key, ...clues) => ack(player.socket, 'lantern:clues', { key, clues });
 
-test('production deck has distinct bilingual concepts, exact aliases, and a 24-round pool per difficulty', () => {
+test('every production label and alias passes the real guess validator and exact matcher', () => {
   assert.ok(lanternWords.length >= 590 && lanternWords.length <= 640);
   assert.equal(new Set(lanternWords.map(word => word.category)).size, 9);
-  for (const difficulty of ['easy', 'hard'])
-    assert.ok(lanternWords.filter(word => word.difficulty === difficulty).length >= 24);
-  const ids = new Set(), owners = new Map();
+  for (const difficulty of ['easy', 'mixed', 'hard'])
+    assert.ok(lanternWords.filter(word => difficulty === 'mixed' || word.difficulty === difficulty).length >= 24);
+
+  const ids = new Set(), targets = new Map(), owners = new Map();
   for (const word of lanternWords) {
     assert.match(word.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-    assert.ok(!ids.has(word.id)); ids.add(word.id);
-    assert.ok(word.en.trim() && word.lt.trim());
-    assert.ok(word.accepted.includes(word.en) && word.accepted.includes(word.lt));
+    assert.ok(!ids.has(word.id), `Duplicate ID: ${word.id}`);
+    ids.add(word.id);
+    assert.ok(['easy', 'hard'].includes(word.difficulty));
+    for (const key of new Set([normalizeWord(word.en), normalizeWord(word.lt)])) {
+      assert.ok(key && !targets.has(key), `Duplicate or missing target: ${word.id} / ${key}`);
+      targets.set(key, word.id);
+    }
+    const seen = new Set();
     for (const answer of word.accepted) {
       const key = normalizeWord(answer);
-      assert.ok(key && (!owners.has(key) || owners.get(key) === word.id), `${key} belongs to more than one target`);
+      assert.ok(!seen.has(key), `Redundant alias: ${word.id} / ${answer}`);
+      seen.add(key);
+      // Cross-concept collisions are errors. There are no shared accepted spellings in this deck.
+      assert.ok(!owners.has(key), `Ambiguous answer ${answer}: ${owners.get(key)} / ${word.id}`);
       owners.set(key, word.id);
     }
+    for (const answer of [word.en, word.lt, ...word.accepted]) {
+      assert.equal(answer, answer.trim(), `Malformed entry: ${word.id}`);
+      for (const spelling of [answer, answer.normalize('NFD'), normalizeWord(answer).toUpperCase()]) {
+        const input = cleanGuess(`  ${spelling.replaceAll(' ', '  ')}  `);
+        assert.ok(input && matchesAnswer(word, input), `Unplayable answer: ${word.id} / ${spelling}`);
+      }
+    }
   }
-  assert.equal(normalizeWord('  Šviežias  Žodis  '), 'sviezias zodis');
+  assert.equal(normalizeWord('  Šviežias   Žodis  '), 'sviezias zodis');
   assert.equal(normalizeWord('Me\u0307nulis'), 'menulis');
+  assert.equal(cleanGuess('Katė 123'), null);
+  const byId = id => lanternWords.find(word => word.id === id);
+  for (const [id, input] of [['cinema', 'kino teatras'], ['cinema', 'MOVIE THEATRE'],
+    ['magnifying-glass', 'didinamasis  stiklas'], ['remote-control', 'pultelis'],
+    ['remote-control', 'NUOTOLINIO VALDYMO PULTAS'], ['lawyer', 'TEISININKE'],
+    ['pharmacy', "CHEMIST'S SHOP"], ['hide-and-seek', 'Hide and seek']]) {
+    assert.ok(matchesAnswer(byId(id), cleanGuess(input)), `${id} should accept ${input}`);
+  }
+  for (const [id, input] of [['blueberry', 'Mėlynė'], ['reindeer', 'Elnias'],
+    ['border', 'Siena'], ['circuit', 'Grandinė'], ['remote-control', 'Telefonas']]) {
+    assert.ok(!matchesAnswer(byId(id), cleanGuess(input)), `${id} should reject ${input}`);
+  }
 });
 
 test('round secrets are isolated, normalize exact clues, group repeats and spend points before a bilingual guess', async t => {
@@ -88,6 +116,7 @@ test('round secrets are isolated, normalize exact clues, group repeats and spend
   assert.equal((await sendClues(a, key, ' Kate ', 'Pet')).ok, false);
   await pause();
   assert.equal((await sendClues(a, key, 'secret word', 'Pet')).ok, false);
+  assert.equal(latest(a).round.deadline, deadline);
   await pause();
   assert.equal((await sendClues(a, key, 'Žara', 'zara')).ok, false);
   await pause();
@@ -108,7 +137,12 @@ test('round secrets are isolated, normalize exact clues, group repeats and spend
   assert.equal(open.round.cards.filter(v => v.text).length, 2);
   assert.doesNotMatch(JSON.stringify(open.round), /authors|Žara|zara|target|Katė/);
   assert.equal((await ack(c.socket, 'lantern:guess', { key, guess: 'Cat' })).ok, false);
+  assert.equal((await ack(guesser.socket, 'lantern:guess', { key, guess: '123' })).ok, false);
+  assert.equal(latest(guesser).round.deadline, open.round.deadline);
+  await pause();
+  const firstReveal = state(guesser.socket, s => s.round?.points === 2);
   assert.equal((await ack(guesser.socket, 'lantern:reveal', { key, points: 3 })).ok, true);
+  assert.equal((await firstReveal).round.deadline, open.round.deadline);
   await pause();
   assert.equal((await ack(guesser.socket, 'lantern:reveal', { key, points: 3 })).ok, false);
   await pause();

@@ -11,9 +11,9 @@ const game = 'clue-lantern';
 const path = '/clue-lantern';
 const flame = `<img class="lantern-art" src="${lantern}" width="550" height="706" alt="">`;
 const rules = `<ol class="lantern-rules">
-  <li><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. Send one word per field. Matching clues share one envelope.</li>
+  <li><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. With 3–4 players, each writer sends two different one-word clues. With 5–8, each sends one. Matching clues share one envelope.</li>
   <li><b>Open clues.</b> Up to two unique clues are free for 3 points. Spend a point for another clue, then one more to open all the rest. If every clue repeats, one opens automatically for 2 possible points.</li>
-  <li><b>Make one guess.</b> Answer in either language; accents are optional. A miss, pass, or timeout earns no points. Then see who wrote what and swap roles.</li>
+  <li><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A miss, pass, or timeout earns no points. Then see who wrote what and swap roles.</li>
 </ol>`;
 
 const escape = (value: string) => value.replace(/[&<>"']/g, char =>
@@ -39,22 +39,35 @@ function theme(app: HTMLElement, phone: boolean) {
 
 function clock(element: HTMLElement) {
   let timer: number | undefined;
-  function set(deadline?: number | null, serverNow = 0) {
+  let deadline: number | null = null;
+  let end = 0;
+  let phaseKey = '';
+  let suspended = false;
+  function tick() {
     window.clearTimeout(timer);
-    element.hidden = deadline == null;
-    if (deadline == null) return;
-    const end = performance.now() + Math.max(0, deadline - serverNow);
-    function tick() {
-      const remaining = end - performance.now();
-      const seconds = Math.max(0, Math.ceil(remaining / 1000));
-      element.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      element.toggleAttribute('data-low-time', seconds <= 10);
-      if (seconds) timer = window.setTimeout(tick, Math.max(1, remaining - 1000 * (seconds - 1)));
-    }
-    tick();
+    element.hidden = deadline === null;
+    if (deadline === null || suspended) return;
+    const remaining = end - performance.now();
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    element.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    element.toggleAttribute('data-low-time', seconds <= 10);
+    if (seconds) timer = window.setTimeout(tick, Math.max(1, remaining - 1000 * (seconds - 1)));
   }
-  window.addEventListener('pagehide', () => set());
-  return set;
+  window.addEventListener('pagehide', () => { suspended = true; window.clearTimeout(timer); });
+  window.addEventListener('pageshow', () => { suspended = false; tick(); });
+  return (state?: LanternState) => {
+    const next = state?.round?.deadline ?? null;
+    // Translate the server's deadline only on receipt, never during a local render.
+    // Updates for the same phase can refine the clock but must not give time back.
+    const key = state?.round ? `${state.round.key}:${state.phase}` : '';
+    if (next !== null && state) {
+      const estimatedEnd = performance.now() + next - state.serverNow;
+      end = key === phaseKey && next === deadline ? Math.min(end, estimatedEnd) : estimatedEnd;
+    }
+    deadline = next;
+    phaseKey = key;
+    tick();
+  };
 }
 
 function renderCards(cards: LanternCard[], phone = false, previous: LanternCard[] = []) {
@@ -154,7 +167,6 @@ function mountDisplay(app: HTMLElement, id: string) {
     const { phase, roster, round, match } = state;
     lobby.hidden = phase !== 'lobby';
     stage.hidden = !lobby.hidden;
-    setTime(socket.connected ? round?.deadline : null, state.serverNow);
     if (phase === 'lobby') {
       element(app, '#lantern-count').textContent = `${roster.length} / 8 connected`;
       element(app, '#lantern-lobby-roster').innerHTML = roster.map(p => `<li>${escape(p.nickname)}</li>`).join('');
@@ -258,7 +270,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   });
   socket.on('connect', () => { message.textContent = ''; socket.emit('lobby:watch'); });
   socket.on('room:role', value => { host = value; render(); });
-  socket.on('lantern:state', value => { state = value; render(); });
+  socket.on('lantern:state', value => { state = value; setTime(value); render(); });
   socket.on('disconnect', () => { message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); stopEffects(); });
   socket.on('connect_error', () => { message.textContent = 'Not connected. Waiting for the room…'; });
   window.addEventListener('pagehide', () => stopEffects());
@@ -304,7 +316,6 @@ function mountPhone(app: HTMLElement, id: string) {
     }
     panel.toggleAttribute('data-edge-glow', actionable);
     element(app, '#lantern-phone-round').textContent = round ? `Round ${round.number} / ${state.match!.rounds}` : phase === 'finished' ? 'Match complete' : 'In lobby';
-    setTime(round?.deadline, state.serverNow);
 
     const key = `${round?.key ?? state.match?.key ?? 0}:${phase}:${mine?.role ?? ''}:${hasClues}`;
     if (key !== viewKey) {
@@ -318,13 +329,15 @@ function mountPhone(app: HTMLElement, id: string) {
           <h2 class="lantern-target"><span lang="en">${escape(en)}</span><span lang="lt">${escape(lt)}</span></h2>
           ${hasClues ? `<p><b>Sealed:</b> ${mine.submitted!.map(escape).join(' · ')}</p><p>Watch the shared screen.</p>`
           : `<form data-clues>
-            ${Array.from({ length: mine.slots! }, (_, i) => `<label>Clue ${mine.slots === 1 ? '' : i + 1}<input name="clue" maxlength="${CLUE_LIMIT}" placeholder="One word" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>`).join('')}
+            ${mine.slots === 2 ? '<p class="lantern-footnote" id="lantern-clue-hint">Write two different clues, one word in each field.</p>' : ''}
+            ${Array.from({ length: mine.slots! }, (_, i) => `<label>Clue ${mine.slots === 1 ? '' : i + 1}<input name="clue" ${mine.slots === 2 ? 'aria-describedby="lantern-clue-hint"' : ''} maxlength="${CLUE_LIMIT}" placeholder="One word" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>`).join('')}
             <button type="submit" class="lantern-primary">Send ${mine.slots === 1 ? 'clue' : 'clues'}</button>
           </form>`}`;
       } else if (isGuessing) {
         view.innerHTML = `<p class="lantern-kicker">Your guess · Tavo spėjimas</p><h2>Find the word</h2>
           <p id="lantern-potential"></p><div id="lantern-phone-cards"></div>
-          <form data-guess><label>Your answer <span>EN / LT</span><input name="guess" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+          <form data-guess><label>Your answer <span>EN / LT</span><input name="guess" aria-describedby="lantern-guess-hint" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+            <p class="lantern-footnote" id="lantern-guess-hint">Multiple words are OK. Lithuanian accents are optional.</p>
             <button class="lantern-primary" type="submit">Guess</button>
           </form><div class="lantern-guess-actions"><button class="lantern-secondary" data-reveal type="button"></button>
             <button class="lantern-secondary" data-pass type="button">Give up</button></div>`;
@@ -390,7 +403,7 @@ function mountPhone(app: HTMLElement, id: string) {
     render();
   }, offline, offline);
   socket.on('connect', () => socket.emit('lobby:watch'));
-  socket.on('lantern:state', value => { state = value; render(); });
+  socket.on('lantern:state', value => { state = value; setTime(value); render(); });
   socket.on('lantern:private', value => { priv = value; render(); });
 
   view.addEventListener('submit', event => {
