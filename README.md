@@ -9,6 +9,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Micro Racing | 1–8 drivers race 1–5 laps. Phones steer, accelerate and brake; the shared screen shows the track and standings. |
 | Codenames: Pictures | Two teams guess pictures together. The shared screen shows the board; only spymasters see the private key. |
 | Split Sketch | 2–8 players take turns guessing. Everyone else draws a separate piece, and the shared screen reveals the combined picture. |
+| Clue Lantern | 3–8 players write secret clues. Duplicate clues are eliminated, and the guesser sees all the unique clues at once. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -72,6 +73,16 @@ For **Team Battle**, select the mode and a 5-, 7- or 10-minute match on the shar
 
 Split Sketch starts with 19 animals. The game randomly picks from compatible animals not yet revealed in the current game. If those run out, it can reuse an animal, avoiding the last one when possible. A new game starts with the full pool. See the [local artwork preview](src/games/split-sketch/server/content/README.md#preview-locally) to inspect the illustrations.
 
+### Clue Lantern
+
+Host Clue Lantern on the shared display and scan its join QR with 3–8 phones. Set 1, 2 or 3 turns per player and separate 30-, 45- or 60-second clocks for writing and guessing. Choose Easy, Mixed or Hard. The defaults are 2 turns, 45 seconds for each phase and Mixed.
+
+Only writers see the secret word in English and Lithuanian. With 3–4 players, each writer sends two different one-word clues. With 5–8, each writer sends one one-word clue. Matching clues share one envelope. If anyone submitted clues, writers privately review them together without a timer. Tap matching forms (plurals, word families, spellings or direct translations) to group them, or select a manual group to separate it. Don’t say the clues aloud. Ready starts guessing once every connected writer confirms; editing resets readiness. The host can finish review if the group gets stuck. Every clue in a duplicate group is eliminated, whether matched automatically or grouped by the writers.
+
+When review ends, the TV and guesser’s phone show all unique clues at once. If no clues were submitted or all were eliminated, the round skips guessing and scores zero.
+
+The guesser gets one final attempt. The answer may be multiple words, in English or Lithuanian. Case and Lithuanian accents do not matter. A correct answer earns 3 points. Only after the round ends do results show the answer, each clue’s author, and which clues were eliminated. The host advances the round. Each player guesses once per cycle, and the team tracks its combined score out of 3 points per round. Play again or return to lobby from final results without rejoining. Refreshing a phone restores its role, committed clues and remaining time; unsent text is not restored.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):
@@ -81,7 +92,7 @@ docker login -u denistimofijuk
 npm run docker:publish
 ```
 
-`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for all three games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
+`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for all four games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
 
 After a successful push, install the matching image in TrueNAS Custom App: repository `denistimofijuk/partyhub`, tag `0.1.0` for the first release (use the actual published version thereafter), container port `3000/TCP`, and an available host port, e.g. `3000`. No privileged access or mounts are required for numbered cards. Use the optional read-only mounts above for local artwork and the rulebook. For private images configure pull credentials in TrueNAS. Open the host's LAN IP and mapped port in the browser; set `PARTYHUB_JOIN_ORIGIN` only if needed. Publication and real-device acceptance are separate steps.
 
