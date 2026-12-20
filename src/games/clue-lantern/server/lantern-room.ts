@@ -13,7 +13,7 @@ interface Review {
   base: LanternClue[][];
   groups: number[][];
   revision: number;
-  ready: Set<string>;
+  approvals: Set<string>;
 }
 interface Round {
   key: number;
@@ -25,6 +25,7 @@ interface Round {
   groups: Result['clues'];
   deadline: number | null;
   result: Result | null;
+  nextVotes: Set<string>;
 }
 interface Lane {
   players: LobbyPlayer[];
@@ -64,7 +65,6 @@ function readSettings(value: LanternSettings | null | undefined): LanternSetting
 export interface LanternTestOptions {
   writingMs?: number;
   guessingMs?: number;
-  resultMs?: number;
   battleMs?: number;
   random?: () => number;
   now?: () => number;
@@ -94,7 +94,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       return {
         id: player.id, nickname: player.nickname, online: connected(player),
         submitted: round?.submissions.has(player.id) ?? false,
-        ...(round?.review ? { ready: round.review.ready.has(player.id) && connected(player) } : {}),
+        ...(round?.review ? { approved: round.review.approvals.has(player.id) && connected(player) } : {}),
         ...(team ? { team } : {}),
       };
     });
@@ -108,12 +108,15 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         key: round.key, number: lane.number, guesser: round.guesser.id, deadline: round.deadline,
         cards: round.phase === 'guessing' ? round.groups.filter(group => !group.eliminated).map(group => group.text) : [],
         result: round.result,
+        ...(round.phase === 'result' ? { next: nextProgress(lane, round) } : {}),
       } : null,
     };
   }
 
   function snapshot(player?: LobbyPlayer): LanternState {
     const base = { settings, serverNow: now(), round: null, match: null };
+    const ownRound = laneFor(player)?.round;
+    const vote = player && ownRound?.phase === 'result' ? { nextVoted: ownRound.nextVotes.has(player.id) } : {};
     if (battle) {
       const team = player && laneFor(player) ? choices.get(player.id) : undefined;
       const own = team && !battle.finished ? laneView(battle.teams[team]) : undefined;
@@ -121,7 +124,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       // progress, clues or result audit. Results and rosters are public on the shared display.
       const views = battle.finished ? {} : player ? (team ? { [team]: own } : {})
         : { red: laneView(battle.teams.red), blue: laneView(battle.teams.blue) };
-      return { ...base, phase: battle.finished ? 'finished' : own?.phase ?? 'battle',
+      return { ...base, ...vote, phase: battle.finished ? 'finished' : own?.phase ?? 'battle',
         roster: own?.roster ?? roster(members()), round: own?.round ?? null, team,
         battle: { key: battle.key, deadline: battle.finished ? null : battle.deadline, teams: views,
           scores: { red: battle.teams.red.score, blue: battle.teams.blue.score },
@@ -132,7 +135,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     if (coop) {
       const { key, rounds, lane } = coop;
       const view = laneView(lane);
-      return { ...base, ...view, phase: lane.round?.phase ?? 'finished',
+      return { ...base, ...view, ...vote, phase: lane.round?.phase ?? 'finished',
         match: { key, rounds, score: lane.score, correct: lane.score } };
     }
     return { ...base, phase: 'lobby', roster: roster(online()), team: player && settings.mode === 'battle' ? choices.get(player.id) : undefined };
@@ -146,14 +149,14 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     const { key, guesser, word, phase, submissions } = round;
     if (player === guesser) return { key, role: 'guesser' };
     if (round.review) return { key, role: 'writer', target: { en: word.en, lt: word.lt },
-      review: { revision: round.review.revision, groups: privateGroups(round.review), ready: round.review.ready.has(player.id) } };
+      review: { revision: round.review.revision, groups: privateGroups(round.review), approved: round.review.approvals.has(player.id) } };
     if (phase !== 'writing') return battle ? { key, role: 'writer' } : null;
     return { key, role: 'writer', target: { en: word.en, lt: word.lt },
       slots: slots(lane), submitted: submissions.get(player.id) ?? [] };
   }
 
   function push(sendPrivate = false) {
-    const viewers = battle || settings.mode === 'battle' ? online() : [];
+    const viewers = battle || settings.mode === 'battle' || coop?.lane.round?.phase === 'result' ? online() : [];
     io.to(watchers).except(viewers.flatMap(player => [...player.sockets])).emit('lantern:state', snapshot());
     for (const player of viewers) io.to([...player.sockets]).emit('lantern:state', snapshot(player));
     if (sendPrivate) for (const player of members()) {
@@ -191,7 +194,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     lane.number++;
     used.add(word);
     const round: Round = { key: ++sequence, guesser: lane.players[index], word, phase: 'writing',
-      submissions: new Map(), review: null, groups: [], deadline: null, result: null };
+      submissions: new Map(), review: null, groups: [], deadline: null, result: null, nextVotes: new Set() };
     lane.round = round;
     phaseFor(round, 'writing', options.writingMs ?? settings.writing * 1000);
     return true;
@@ -225,7 +228,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     }
     const base = [...groups.values()];
     if (!base.length) return resolve(lane, current, 'empty');
-    const review = { base, groups: base.map((_, id) => [id]), revision: 0, ready: new Set<string>() };
+    const review = { base, groups: base.map((_, id) => [id]), revision: 0, approvals: new Set<string>() };
     if (battle && current.submissions.size === 1) return openClues(lane, current, review);
     phaseFor(current, 'review');
     current.review = review;
@@ -249,19 +252,38 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     phaseFor(current, 'guessing', options.guessingMs ?? settings.guessing * 1000);
   }
 
-  function finishIfReady(lane: Lane) {
+  function finishReviewIfApproved(lane: Lane) {
     const current = lane.round;
     if (!current?.review) return;
     const review = current.review;
     const writers = lane.players.filter(player => player !== current.guesser && connected(player));
-    if (writers.length && writers.every(player => review.ready.has(player.id))) openClues(lane, current, review);
+    if (writers.length && writers.every(player => review.approvals.has(player.id))) openClues(lane, current, review);
   }
 
   function resolve(lane: Lane, round: Round, outcome: Result['outcome'], guess: string | null = null) {
     const earned = Number(outcome === 'correct');
     lane.score += earned;
     round.result = { target: { en: round.word.en, lt: round.word.lt }, outcome, guess, earned, clues: round.groups };
-    phaseFor(round, 'result', battle ? options.resultMs ?? 3000 : undefined);
+    phaseFor(round, 'result');
+  }
+
+  function nextProgress(lane: Lane, round: Round) {
+    const voters = lane.players.filter(connected);
+    return { ready: voters.filter(player => round.nextVotes.has(player.id)).length, total: voters.length };
+  }
+
+  function advanceIfUnanimous(lane: Lane) {
+    const round = lane.round;
+    if (round?.phase !== 'result' || (battle && now() >= battle.deadline)) return false;
+    const { ready, total } = nextProgress(lane, round);
+    if (ready !== total || total < (battle ? 2 : 1)) return false;
+    if (coop && lane.number === coop.rounds) {
+      lane.round = null;
+      deck = [];
+      used.clear();
+      return true;
+    }
+    return begin(lane);
   }
 
   function tick() {
@@ -278,10 +300,6 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         if (battle && now() >= battle.deadline) return tick();
         if (round.phase === 'writing') startReview(lane, round);
         else if (round.phase === 'guessing') resolve(lane, round, 'timeout');
-        else if (round.phase === 'result') {
-          lane.round = null;
-          begin(lane);
-        }
         changed = true;
       } else if (battle && !round) {
         if (begin(lane)) changed = true;
@@ -374,15 +392,16 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         reset();
         push();
       }));
-      socket.on('lantern:next', (request, reply) => act(reply, () => {
-        if (!host()) return hostOnly;
-        const round = coop?.lane.round;
-        if (!coop || round?.phase !== 'result' || request?.key !== round.key) return stale;
-        if (coop.lane.number === coop.rounds) {
-          coop.lane.round = null;
-          deck = [];
-          used.clear();
-        } else begin(coop.lane);
+      socket.on('lantern:next-vote', (request, reply) => act(reply, () => {
+        const player = member();
+        const current = lane();
+        const round = current?.round;
+        if (!player || socket.data.host || !current || round?.phase !== 'result' || request?.key !== round.key
+          || typeof request.ready !== 'boolean' || !stillLive(current, round)) return stale;
+        if (round.nextVotes.has(player.id) === request.ready) return 'That vote is already recorded.';
+        if (request.ready) round.nextVotes.add(player.id);
+        else round.nextVotes.delete(player.id);
+        advanceIfUnanimous(current);
         gameChanged();
       }));
       socket.on('lantern:clues', (request, reply) => act(reply, () => {
@@ -432,17 +451,18 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         } else return stale;
         review.groups.sort((a, b) => a[0] - b[0]);
         review.revision++;
-        review.ready.clear();
+        review.approvals.clear();
         push(true);
       }));
-      socket.on('lantern:review-ready', (request, reply) => act(reply, () => {
+      socket.on('lantern:review-approve', (request, reply) => act(reply, () => {
         const context = reviewingWriter(request?.key);
-        if (!context || typeof request.ready !== 'boolean') return stale;
+        if (!context || typeof request.approved !== 'boolean') return stale;
         const { review, player, current } = context;
         if (request.revision !== review.revision) return reviewChanged;
-        if (request.ready) review.ready.add(player.id);
-        else review.ready.delete(player.id);
-        finishIfReady(current);
+        if (review.approvals.has(player.id) === request.approved) return 'That approval is already recorded.';
+        if (request.approved) review.approvals.add(player.id);
+        else review.approvals.delete(player.id);
+        finishReviewIfApproved(current);
         gameChanged();
       }));
       socket.on('lantern:review-finish', (request, reply) => act(reply, () => {
@@ -477,7 +497,9 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     },
     joined(socket, player, wasOffline) {
       tick();
-      if (wasOffline) push();
+      const current = laneFor(player);
+      if (wasOffline && current && advanceIfUnanimous(current)) gameChanged();
+      else if (wasOffline) push();
       socket.emit('lantern:state', snapshot(player));
       socket.emit('lantern:private', privateFor(player));
     },
@@ -486,7 +508,8 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       const current = laneFor(player);
       if (current) {
         if (battle && !connected(player) && player !== current.round?.guesser) finishWritingIfReady(current);
-        finishIfReady(current);
+        finishReviewIfApproved(current);
+        advanceIfUnanimous(current);
       }
       gameChanged();
     },

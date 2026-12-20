@@ -247,6 +247,16 @@
 .lantern-phone .lantern-review-clue[aria-pressed="true"] { background: #ffdd90; border-color: #ffe8ac; color: #382044; }
 .lantern-review-clue[aria-pressed="true"] small { color: #674154; }
 .lantern-review-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
-.lantern-review-progress { color: #ffda80; font-weight: 900; }
-.lantern-phone .lantern-review-ready { width: 100%; }
 .lantern-result-clues li > span { overflow-wrap: anywhere; }
+.lantern-phone .lantern-review-clue[data-eliminated],
+.lantern-app .lantern-result-clues li[data-eliminated] {
+  background: #42404a; border-color: #9c97a4; color: #fff7ea;
+  box-shadow: none;
+}
+.lantern-phone .lantern-review-clue[data-eliminated] small,
+.lantern-app .lantern-result-clues li[data-eliminated] :is(span, small) { color: #f0edf4; }
+.lantern-phone .lantern-review-clue[data-eliminated][aria-pressed="true"] { border-color: #ffdd90; box-shadow: inset 0 0 0 1px #ffdd90; }
+.lantern-vote-status { margin: .35rem 0 .65rem; text-align: center; color: var(--lantern-gold); font-weight: 900; }
+.lantern-phone .lantern-vote-button { width: 100%; }
+.lantern-result-voting { margin: .75rem 0; }
+.lantern-app .lantern-vote-button[aria-pressed="true"] { background: #422553; border-color: #ffdd90; color: #ffe4a3; box-shadow: none; }

@@ -1,6 +1,6 @@
 import { mountTeamVictory } from '../../../client/celebration/team-victory.js';
 import { LANTERN_TEAMS, teamName, type LanternBattleView, type LanternLaneView, type LanternMember } from '../shared/lantern.js';
-import { clock, element, escape, flame, guesser, outcomeLabels, renderCards, reviewProgress, writersFor } from './lantern-view.js';
+import { clock, element, escape, flame, guesser, outcomeLabels, renderCards, reviewProgress, nextVoteLabel, writersFor } from './lantern-view.js';
 import './battle.css';
 
 function memberList(players: LanternMember[], label: string) {
@@ -32,7 +32,7 @@ function roundContent(lane: LanternLaneView) {
     return `<div class="lantern-battle-answer"><p class="lantern-kicker">${outcomeLabels[outcome]} · +${earned}</p>
       <h3><span lang="en">${escape(target.en)}</span><span lang="lt">${escape(target.lt)}</span></h3>
       <p>${guess === null ? 'No final guess' : `Final guess: <b>${escape(guess)}</b>`}</p>
-      <p class="lantern-footnote">Next round starts automatically</p></div>`;
+      <p class="lantern-footnote">Vote on your phone to continue.</p></div>`;
   }
   const reviewing = lane.phase === 'review';
   const writers = writersFor(lane);
@@ -40,9 +40,9 @@ function roundContent(lane: LanternLaneView) {
     <div class="lantern-battle-lamp">${flame}</div>
     <div><p class="lantern-kicker">${reviewing ? 'Checking duplicates in private' : 'One word per clue'}</p>
       <ul class="lantern-envelopes" aria-label="${reviewing ? 'Writer readiness' : 'Writer progress'}">${writers.map(p => {
-    const marked = reviewing ? p.ready : p.submitted;
+    const marked = reviewing ? p.approved : p.submitted;
     return `<li ${marked ? 'data-sealed' : ''}><div class="lantern-envelope" aria-hidden="true"><span>${marked ? '✓' : '✦'}</span></div>
-          <strong>${escape(p.nickname)}</strong><small>${!p.online ? 'Offline' : reviewing ? (marked ? 'Ready' : 'Reviewing') : (marked ? 'Submitted' : 'Writing')}</small></li>`;
+          <strong>${escape(p.nickname)}</strong><small>${!p.online ? 'Offline' : reviewing ? (marked ? 'Approved' : 'Reviewing') : (marked ? 'Submitted' : 'Writing')}</small></li>`;
   }).join('')}</ul>
       <p class="lantern-battle-progress">${reviewing ? reviewProgress(lane) : `${writers.filter(p => p.submitted).length} of ${writers.length} writers submitted`}</p>
     </div></div>`;
@@ -59,7 +59,7 @@ export function mountLanternBattle(root: HTMLElement) {
       </header>
       <p class="lantern-battle-round" data-lane-round></p>
       <div class="lantern-battle-paper" data-lane-body></div>
-      <footer><div data-lane-roster></div>
+      <footer><p class="lantern-vote-status" data-lane-votes role="status" hidden></p><div data-lane-roster></div>
         <button type="button" class="lantern-secondary" data-battle-action="${team}" hidden>Finish ${teamName(team)} review…</button>
       </footer>
     </section>`).join('')}</div>
@@ -86,6 +86,9 @@ export function mountLanternBattle(root: HTMLElement) {
         const recovery = element<HTMLButtonElement>(panel, '[data-battle-action]');
         recovery.hidden = !host || lane?.phase !== 'review';
         recovery.disabled = busy;
+        const votes = element(panel, '[data-lane-votes]');
+        votes.hidden = !round?.next;
+        votes.textContent = round?.next ? nextVoteLabel(round.next) + (round.next.total < 2 ? ' · Waiting for teammates' : '') : '';
         if (!lane) { key = ''; return; }
         element(panel, '[data-lane-score]').textContent = String(battle?.scores[team] ?? 0);
         element(panel, '[data-lane-phase]').textContent = phases[lane.phase];

@@ -26,7 +26,7 @@ export function matchesAnswer(word: LanternWord, text: string) {
 }
 
 // Keep existing IDs when only the English display label changes.
-const priorIds: Readonly<Record<string, string>> = { spring: 'spring-coil', pine: 'pine-tree', 'ice-hockey': 'hockey' };
+const priorIds: Readonly<Record<string, string>> = { spring: 'spring-coil', pine: 'pine-tree' };
 
 export const lanternWords: readonly LanternWord[] = wordRows.flatMap(([category, difficulty, rows]) =>
   rows.trim().split('\n').map(line => {

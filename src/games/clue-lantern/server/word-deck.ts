@@ -1,4 +1,4 @@
-// Original bilingual collection. One concept per line: English|Lithuanian|optional exact aliases.
+// Original bilingual collection. Choose a natural, letters-only Lithuanian word first. One concept per line: English|Lithuanian|optional exact aliases.
 // The compiled deck is server-only. Add specific aliases, not broad semantic equivalents.
 export const wordRows: readonly [category: string, difficulty: 'easy' | 'hard', rows: string][] = [
   ['animals', 'easy', `
@@ -61,7 +61,7 @@ Otter|Ūdra
 Lynx|Lūšis
 Bison|Stumbras|European bison|Wisent
 Moose|Briedis|Eurasian elk
-Reindeer|Šiaurinis elnias|Caribou
+Stoat|Šermuonėlis|Ermine
 Mole|Kurmis
 Bat|Šikšnosparnis
 Ferret|Šeškas|Domestic ferret|Naminis šeškas
@@ -159,12 +159,12 @@ Fig|Figa|Figs|Figos
 Pomegranate|Granatas|Granato vaisius
 Cranberry|Spanguolė|Cranberries|Spanguolės
 Gooseberry|Agrastas|Gooseberries|Agrastai
-Hazelnut|Lazdyno riešutas
+Pistachio|Pistacija|Pistachio nut
 Almond|Migdolas
-Walnut|Graikinis riešutas
+Sesame|Sezamas|Sesame seeds|Sezamų sėklos
 Kefir|Kefyras
 Curd cheese|Varškė|Quark
-Sauerkraut|Rauginti kopūstai
+Horseradish|Krienai|Krienas
 Jam|Uogienė|Fruit jam
 Croissant|Kruasanas
 Dumpling|Virtinis|Dumplings|Virtiniai
@@ -191,7 +191,7 @@ Broom|Šluota
 Sponge|Kempinė|Kempinėlė
 Soap|Muilas
 Towel|Rankšluostis
-Toothbrush|Dantų šepetėlis
+Whistle|Švilpukas
 Comb|Šukos
 Scissors|Žirklės|Pair of scissors
 Needle|Adata
@@ -245,7 +245,7 @@ Zipper|Užtrauktukas|Zip|Zip fastener
 `],
   ['objects', 'hard', `
 Thimble|Antpirštis
-Hourglass|Smėlio laikrodis|Sandglass
+Metronome|Metronomas
 Compass|Kompasas
 Magnifying glass|Lupa|Didinamasis stiklas|Magnifier
 Corkscrew|Kamščiatraukis
@@ -267,7 +267,7 @@ Anvil|Priekalas
 Pulley|Skridinys
 Spring|Spyruoklė|Coil spring|Spring coil
 Stencil|Trafaretas
-Goggles|Apsauginiai akiniai|Safety goggles|Protective goggles|Saugos akiniai
+Monocle|Monoklis
 Horseshoe|Pasaga|Horse shoe
 Saddle|Balnas|Horse saddle
 Bookmark|Skirtukas|Knygos skirtukas|Book marker
@@ -339,7 +339,7 @@ Crater|Krateris
 Meteor|Meteoras
 Comet|Kometa
 Eclipse|Užtemimas|Saulės užtemimas|Mėnulio užtemimas|Solar eclipse|Lunar eclipse
-Aurora|Poliarinė pašvaistė|Pašvaistė|Šiaurės pašvaistė|Pietų pašvaistė|Northern lights|Southern lights|Polar lights|Aurora borealis|Aurora australis
+Aurora|Pašvaistė|Poliarinė pašvaistė|Šiaurės pašvaistė|Pietų pašvaistė|Northern lights|Southern lights|Polar lights|Aurora borealis|Aurora australis
 Hail|Kruša
 Dew|Rasa
 Frost|Šerkšnas|Hoarfrost|Hoar frost
@@ -357,7 +357,7 @@ Acorn|Gilė|Ąžuolo gilė
 House|Namas
 Apartment|Butas|Flat
 Kitchen|Virtuvė
-Bathroom|Vonios kambarys
+Sauna|Pirtis
 Bedroom|Miegamasis
 Garage|Garažas
 Garden|Sodas
@@ -375,14 +375,14 @@ Market|Turgus
 Shop|Parduotuvė|Store
 Hospital|Ligoninė
 Hotel|Viešbutis
-Airport|Oro uostas
+Airfield|Aerodromas
 Station|Stotis|Train station|Railway station|Geležinkelio stotis
 Harbor|Uostas|Harbour|Port|Seaport|Jūrų uostas
 Bridge|Tiltas
 Tunnel|Tunelis
 Church|Bažnyčia|Church building
 Castle|Pilis
-Playground|Žaidimų aikštelė
+Sandbox|Smėliadėžė|Sandpit
 Lighthouse|Švyturys
 Fountain|Fontanas
 Pharmacy|Vaistinė|Drugstore|Chemist’s shop
@@ -392,13 +392,13 @@ Observatory|Observatorija
 Planetarium|Planetariumas
 Aquarium|Akvariumas|Fish tank
 Greenhouse|Šiltnamis
-Orchard|Vaismedžių sodas|Fruit orchard
+Apiary|Bitynas
 Vineyard|Vynuogynas
 Quarry|Karjeras
 Mine|Kasykla
 Mill|Malūnas
 Dam|Užtvanka
-Reservoir|Vandens saugykla|Vandens rezervuaras
+Pond|Tvenkinys
 Warehouse|Sandėlis
 Attic|Palėpė|Loft
 Cellar|Rūsys|Basement
@@ -408,8 +408,8 @@ Alley|Skersgatvis|Alleyway
 Crossroads|Kryžkelė|Sankryža|Intersection
 Suburb|Priemiestis
 Embassy|Ambasada
-Border|Valstybės siena|Šalies siena|National border
-Courtroom|Teismo salė|Teismo posėdžių salė
+Strait|Sąsiauris
+Town hall|Rotušė
 Monastery|Vienuolynas
 Cemetery|Kapinės|Graveyard
 Campground|Stovyklavietė|Campsite
@@ -473,7 +473,7 @@ Editor|Redaktorius|Redaktorė
 `],
   ['technology', 'easy', `
 Computer|Kompiuteris
-Laptop|Nešiojamasis kompiuteris|Nešiojamas kompiuteris
+Flashlight|Žibintuvėlis|Electric torch|Pocket torch
 Phone|Telefonas|Telephone
 Tablet|Planšetė|Planšetinis kompiuteris
 Keyboard|Klaviatūra
@@ -508,17 +508,17 @@ Scanner|Skaitytuvas|Skeneris|Document scanner
 Modem|Modemas
 Router|Maršrutizatorius|Tinklo maršrutizatorius
 Antenna|Antena|Aerial
-Circuit|Elektros grandinė|Electrical circuit
+Transistor|Tranzistorius
 Switch|Jungiklis
 Fuse|Saugiklis
 Sensor|Jutiklis|Daviklis
 Laser|Lazeris
-Barcode|Brūkšninis kodas|Bar code
+Microchip|Mikroschema
 Pixel|Pikselis|Vaizdo taškas
 Algorithm|Algoritmas
 Password|Slaptažodis
 Spreadsheet|Skaičiuoklė|Elektroninė skaičiuoklė
-Database|Duomenų bazė
+Simulator|Simuliatorius
 Server|Serveris
 Joystick|Vairalazdė|Joy stick
 Turbine|Turbina
@@ -528,13 +528,13 @@ Satellite|Palydovas
   ['activities', 'easy', `
 Running|Bėgimas
 Swimming|Plaukimas
-Cycling|Važiavimas dviračiu|Biking
+Hiking|Žygiavimas|Hike|Hiking trip
 Football|Futbolas|Soccer
 Basketball|Krepšinis
 Volleyball|Tinklinis
 Tennis|Tenisas
 Boxing|Boksas
-Ice hockey|Ledo ritulys|Hockey
+Handball|Rankinis
 Skiing|Slidinėjimas
 Skating|Čiuožimas|Čiuožimas ant ledo|Ice skating
 Dancing|Šokiai|Šokimas
@@ -555,23 +555,23 @@ Darts|Smiginis
 Knitting|Mezgimas
 `],
   ['activities', 'hard', `
-Archery|Šaudymas iš lanko
+Judo|Dziudo
 Fencing|Fechtavimas
 Rowing|Irklavimas
 Sailing|Buriavimas
-Surfing|Banglenčių sportas|Wave surfing
+Curling|Kerlingas|Akmenslydis
 Wrestling|Imtynės
-Weightlifting|Sunkioji atletika|Weight lifting|Svorių kilnojimas
+Kickboxing|Kikboksas
 Gymnastics|Gimnastika
 Billiards|Biliardas
 Marathon|Maratonas
 Triathlon|Triatlonas
 Relay race|Estafetė|Relay
-Orienteering|Orientavimosi sportas
-Scuba diving|Nardymas su akvalangu|Scuba
-Skateboarding|Važiavimas riedlente|Riedlenčių sportas
-Snowboarding|Snieglenčių sportas|Čiuožimas snieglente
-Parachuting|Šuoliai parašiutu|Šuolis parašiutu|Skydiving
+Somersault|Kūlverstis
+Woodcarving|Drožyba|Wood carving|Medžio drožyba
+Sewing|Siuvimas
+Crocheting|Nėrimas|Crochet|Nėrimas vąšeliu
+Karaoke|Karaokė
 Pottery|Puodininkystė|Puodų žiedimas
 Embroidery|Siuvinėjimas
 Origami|Origamis

@@ -27,7 +27,7 @@ export interface LanternMember {
   nickname: string;
   online: boolean;
   submitted: boolean;
-  ready?: boolean;
+  approved?: boolean;
   team?: LanternTeam;
 }
 
@@ -37,6 +37,7 @@ export interface LanternRoundView {
   guesser: string;
   deadline: number | null;
   cards: string[];
+  next?: { ready: number; total: number };
   result: null | {
     target: WordPair;
     guess: string | null;
@@ -68,6 +69,7 @@ export interface LanternState {
   round: LanternRoundView | null;
   match: null | { key: number; rounds: number; score: number; correct: number };
   team?: LanternTeam;
+  nextVoted?: boolean;
   battle?: LanternBattleView;
 }
 
@@ -77,7 +79,7 @@ export interface LanternPrivate {
   target?: WordPair;
   slots?: 1 | 2;
   submitted?: string[];
-  review?: { revision: number; groups: LanternReviewGroup[]; ready: boolean };
+  review?: { revision: number; groups: LanternReviewGroup[]; approved: boolean };
 }
 export type LanternReply = { ok: true } | { ok: false; message: string };
 
@@ -87,10 +89,10 @@ export interface LanternClientEvents {
   'lantern:shuffle': (reply: (result: LanternReply) => void) => void;
   'lantern:start': (reply: (result: LanternReply) => void) => void;
   'lantern:lobby': (reply: (result: LanternReply) => void) => void;
-  'lantern:next': (request: { key: number }, reply: (result: LanternReply) => void) => void;
+  'lantern:next-vote': (request: { key: number; ready: boolean }, reply: (result: LanternReply) => void) => void;
   'lantern:clues': (request: { key: number; clues: string[] }, reply: (result: LanternReply) => void) => void;
   'lantern:review-edit': (request: LanternReviewEdit, reply: (result: LanternReply) => void) => void;
-  'lantern:review-ready': (request: { key: number; revision: number; ready: boolean }, reply: (result: LanternReply) => void) => void;
+  'lantern:review-approve': (request: { key: number; revision: number; approved: boolean }, reply: (result: LanternReply) => void) => void;
   'lantern:review-finish': (request: { key: number }, reply: (result: LanternReply) => void) => void;
   'lantern:guess': (request: { key: number; guess: string | null }, reply: (result: LanternReply) => void) => void;
 }
