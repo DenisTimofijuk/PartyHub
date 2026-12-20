@@ -1,14 +1,15 @@
 import type { Server } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { CLUE_LIMIT, POINTS_PER_CORRECT, lanternDefaults, type LanternSettings, type LanternReply,
-  type LanternState, type LanternPrivate, type LanternClue, type LanternReviewGroup } from '../shared/lantern.js';
+import { CLUE_LIMIT, LANTERN_TEAMS, LANTERN_MINUTES, lanternDefaults, type LanternSettings, type LanternReply,
+  type LanternState, type LanternPrivate, type LanternClue, type LanternReviewGroup, type LanternLaneView,
+  type LanternRoundView, type LanternTeam, type LanternMember } from '../shared/lantern.js';
 import { cleanGuess, lanternWords, matchesAnswer, normalizeWord, type LanternWord } from './lantern-words.js';
 
-type Phase = Exclude<LanternState['phase'], 'lobby' | 'finished'>;
-type Result = NonNullable<NonNullable<LanternState['round']>['result']>;
+type Phase = Exclude<LanternLaneView['phase'], 'waiting'>;
+type Result = NonNullable<LanternRoundView['result']>;
 interface Review {
-  // Manual groups are partitions of immutable automatic groups, so splitting cannot break exact matches.
+  // Manual groups partition immutable automatic groups: splitting never breaks exact matches.
   base: LanternClue[][];
   groups: number[][];
   revision: number;
@@ -25,6 +26,23 @@ interface Round {
   deadline: number | null;
   result: Result | null;
 }
+interface Lane {
+  players: LobbyPlayer[];
+  cursor: number;
+  number: number;
+  score: number;
+  round: Round | null;
+}
+interface Battle {
+  key: number;
+  deadline: number;
+  finished: boolean;
+  teams: Record<LanternTeam, Lane>;
+}
+
+const connected = (player: LobbyPlayer) => player.sockets.size > 0;
+const slots = (lane: Lane) => lane.players.length <= 4 ? 2 : 1;
+const createLane = (players: LobbyPlayer[]): Lane => ({ players, cursor: 0, number: 0, score: 0, round: null });
 
 function shuffled<T>(values: readonly T[], random: () => number): T[] {
   const result = values.slice();
@@ -36,101 +54,154 @@ function shuffled<T>(values: readonly T[], random: () => number): T[] {
 }
 
 function readSettings(value: LanternSettings | null | undefined): LanternSettings | null {
-  if (!value || ![1, 2, 3].includes(value.turns) || ![30, 45, 60].includes(value.writing)
+  if (!value || (value.mode !== 'cooperative' && value.mode !== 'battle') || !LANTERN_MINUTES.includes(value.minutes)
+    || ![1, 2, 3].includes(value.turns) || ![30, 45, 60].includes(value.writing)
     || ![30, 45, 60].includes(value.guessing) || !['easy', 'mixed', 'hard'].includes(value.difficulty)) return null;
-  return { turns: value.turns, writing: value.writing, guessing: value.guessing, difficulty: value.difficulty };
+  return { mode: value.mode, minutes: value.minutes, turns: value.turns, writing: value.writing,
+    guessing: value.guessing, difficulty: value.difficulty };
 }
 
-// Optional short durations and deterministic draws are used only by local verification.
 export interface LanternTestOptions {
   writingMs?: number;
   guessingMs?: number;
+  resultMs?: number;
+  battleMs?: number;
   random?: () => number;
+  now?: () => number;
 }
 
 export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string,
   online: () => LobbyPlayer[], options: LanternTestOptions = {}): LobbyGame {
   const random = options.random ?? Math.random;
+  const now = options.now ?? (() => performance.timeOrigin + performance.now());
   let settings: LanternSettings = { ...lanternDefaults };
-  let match: LanternState['match'] = null;
-  let round: Round | null = null;
-  let players: LobbyPlayer[] = [];
+  let coop: { key: number; rounds: number; lane: Lane } | null = null;
+  let battle: Battle | null = null;
+  const choices = new Map<string, LanternTeam>();
   let deck: LanternWord[] = [];
-  let number = 0;
+  const used = new Set<LanternWord>();
   let sequence = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const slots = () => players.length <= 4 ? 2 : 1;
-  const phase = (): LanternState['phase'] => round?.phase ?? (match ? 'finished' : 'lobby');
+  let armed = Infinity;
 
-  function snapshot(): LanternState {
-    return {
-      phase: phase(), settings, match, serverNow: Date.now(),
-      roster: (match ? players : online()).map(player => ({
-        id: player.id, nickname: player.nickname, online: player.sockets.size > 0,
+  const lanes = () => battle ? [battle.teams.red, battle.teams.blue] : coop ? [coop.lane] : [];
+  const members = () => lanes().flatMap(lane => lane.players);
+  const laneFor = (player?: LobbyPlayer) => player && lanes().find(lane => lane.players.includes(player));
+
+  function roster(players: LobbyPlayer[], round?: Round | null): LanternMember[] {
+    return players.map(player => {
+      const team = settings.mode === 'battle' ? choices.get(player.id) : undefined;
+      return {
+        id: player.id, nickname: player.nickname, online: connected(player),
         submitted: round?.submissions.has(player.id) ?? false,
-        ...(round?.review ? { ready: round.review.ready.has(player.id) && player.sockets.size > 0 } : {}),
-      })),
+        ...(round?.review ? { ready: round.review.ready.has(player.id) && connected(player) } : {}),
+        ...(team ? { team } : {}),
+      };
+    });
+  }
+
+  function laneView(lane: Lane): LanternLaneView {
+    const round = lane.round;
+    return {
+      phase: round?.phase ?? 'waiting', roster: roster(lane.players, round),
       round: round ? {
-        key: round.key, number, guesser: round.guesser.id, deadline: round.deadline,
+        key: round.key, number: lane.number, guesser: round.guesser.id, deadline: round.deadline,
         cards: round.phase === 'guessing' ? round.groups.filter(group => !group.eliminated).map(group => group.text) : [],
         result: round.result,
       } : null,
     };
   }
 
+  function snapshot(player?: LobbyPlayer): LanternState {
+    const base = { settings, serverNow: now(), round: null, match: null };
+    if (battle) {
+      const team = player && laneFor(player) ? choices.get(player.id) : undefined;
+      const own = team && !battle.finished ? laneView(battle.teams[team]) : undefined;
+      // Displays see both public lanes. Player sockets get only their lane, never the opponent's review
+      // progress, clues or result audit. Results and rosters are public on the shared display.
+      const views = battle.finished ? {} : player ? (team ? { [team]: own } : {})
+        : { red: laneView(battle.teams.red), blue: laneView(battle.teams.blue) };
+      return { ...base, phase: battle.finished ? 'finished' : own?.phase ?? 'battle',
+        roster: own?.roster ?? roster(members()), round: own?.round ?? null, team,
+        battle: { key: battle.key, deadline: battle.finished ? null : battle.deadline, teams: views,
+          scores: { red: battle.teams.red.score, blue: battle.teams.blue.score },
+          members: { red: battle.teams.red.players.map(p => p.nickname), blue: battle.teams.blue.players.map(p => p.nickname) },
+        },
+      };
+    }
+    if (coop) {
+      const { key, rounds, lane } = coop;
+      const view = laneView(lane);
+      return { ...base, ...view, phase: lane.round?.phase ?? 'finished',
+        match: { key, rounds, score: lane.score, correct: lane.score } };
+    }
+    return { ...base, phase: 'lobby', roster: roster(online()), team: player && settings.mode === 'battle' ? choices.get(player.id) : undefined };
+  }
+
   function privateFor(player: LobbyPlayer): LanternPrivate | null {
-    if (!round || round.phase === 'result' || !players.includes(player)) return null;
+    if (battle?.finished) return null;
+    const lane = laneFor(player);
+    const round = lane?.round;
+    if (!lane || !round || round.phase === 'result') return null;
     const { key, guesser, word, phase, submissions } = round;
     if (player === guesser) return { key, role: 'guesser' };
     if (round.review) return { key, role: 'writer', target: { en: word.en, lt: word.lt },
       review: { revision: round.review.revision, groups: privateGroups(round.review), ready: round.review.ready.has(player.id) } };
-    if (phase !== 'writing') return null;
+    if (phase !== 'writing') return battle ? { key, role: 'writer' } : null;
     return { key, role: 'writer', target: { en: word.en, lt: word.lt },
-      slots: slots(), submitted: submissions.get(player.id) ?? [] };
+      slots: slots(lane), submitted: submissions.get(player.id) ?? [] };
   }
 
   function push(sendPrivate = false) {
-    io.to(watchers).emit('lantern:state', snapshot());
-    if (sendPrivate) for (const player of players) {
-      const state = privateFor(player);
-      for (const id of player.sockets) io.to(id).emit('lantern:private', state);
+    const viewers = battle || settings.mode === 'battle' ? online() : [];
+    io.to(watchers).except(viewers.flatMap(player => [...player.sockets])).emit('lantern:state', snapshot());
+    for (const player of viewers) io.to([...player.sockets]).emit('lantern:state', snapshot(player));
+    if (sendPrivate) for (const player of members()) {
+      if (connected(player)) io.to([...player.sockets]).emit('lantern:private', privateFor(player));
     }
   }
 
-  function clearTimer() { clearTimeout(timer); timer = undefined; }
-  function arm(current: Round, duration: number) {
-    clearTimer();
-    current.deadline = Date.now() + duration;
-    const tick = () => {
-      if (round !== current || current.deadline === null) return;
-      if (!expire()) timer = setTimeout(tick, Math.max(1, current.deadline - Date.now()));
-    };
-    timer = setTimeout(tick, duration);
+  function arm() {
+    const due = Math.min(battle && !battle.finished ? battle.deadline : Infinity,
+      ...lanes().map(lane => lane.round?.deadline ?? Infinity));
+    if (timer !== undefined && due === armed) return;
+    clearTimeout(timer);
+    armed = due;
+    timer = Number.isFinite(due) ? setTimeout(() => {
+      timer = undefined;
+      tick();
+    }, Math.max(1, due - now())).unref() : undefined;
   }
 
-  function expire() {
-    if (!round || round.deadline === null || Date.now() < round.deadline) return false;
-    if (round.phase === 'writing') startReview(round);
-    else if (round.phase === 'guessing') resolve(round, 'timeout');
+  function phaseFor(round: Round, phase: Phase, duration?: number) {
+    round.phase = phase;
+    round.deadline = duration === undefined ? null : Math.min(now() + duration, battle?.deadline ?? Infinity);
+  }
+
+  function begin(lane: Lane) {
+    if (battle && (now() >= battle.deadline || lane.players.filter(connected).length < 2)) return false;
+    const reserved = lanes().filter(other => other !== lane).map(other => other.round?.word);
+    const available = deck.filter(word => !reserved.includes(word));
+    const word = available.find(candidate => !used.has(candidate))
+      ?? available[Math.floor(random() * available.length)];
+    if (!word) return false;
+    let index = lane.cursor;
+    if (battle) while (!connected(lane.players[index])) index = (index + 1) % lane.players.length;
+    lane.cursor = (index + 1) % lane.players.length;
+    lane.number++;
+    used.add(word);
+    const round: Round = { key: ++sequence, guesser: lane.players[index], word, phase: 'writing',
+      submissions: new Map(), review: null, groups: [], deadline: null, result: null };
+    lane.round = round;
+    phaseFor(round, 'writing', options.writingMs ?? settings.writing * 1000);
     return true;
   }
 
-  function begin() {
-    number++;
-    round = {
-      key: ++sequence, guesser: players[(number - 1) % players.length], word: deck[number - 1],
-      phase: 'writing', submissions: new Map(), review: null, groups: [], deadline: null, result: null,
-    };
-    arm(round, options.writingMs ?? settings.writing * 1000);
-    push(true);
-  }
-
   function reset() {
-    clearTimer();
-    match = round = null;
-    players = [];
+    coop = battle = null;
     deck = [];
-    number = 0;
+    used.clear();
+    arm();
   }
 
   function reviewGroups(review: Review) {
@@ -143,9 +214,9 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     }));
   }
 
-  function startReview(current: Round) {
+  function startReview(lane: Lane, current: Round) {
     const groups = new Map<string, LanternClue[]>();
-    for (const player of players) for (const text of current.submissions.get(player.id) ?? []) {
+    for (const player of lane.players) for (const text of current.submissions.get(player.id) ?? []) {
       const key = normalizeWord(text);
       const clue = { text, author: player.nickname };
       const group = groups.get(key);
@@ -153,45 +224,74 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       else groups.set(key, [clue]);
     }
     const base = [...groups.values()];
-    if (!base.length) return resolve(current, 'empty');
-    clearTimer();
-    current.deadline = null;
-    current.phase = 'review';
-    current.review = { base, groups: base.map((_, id) => [id]), revision: 0, ready: new Set() };
-    push(true);
+    if (!base.length) return resolve(lane, current, 'empty');
+    const review = { base, groups: base.map((_, id) => [id]), revision: 0, ready: new Set<string>() };
+    if (battle && current.submissions.size === 1) return openClues(lane, current, review);
+    phaseFor(current, 'review');
+    current.review = review;
   }
 
-  function openClues(current: Round, review: Review) {
+  function openClues(lane: Lane, current: Round, review: Review) {
     current.groups = shuffled(reviewGroups(review).map(({ clues, manual }) => ({
       text: clues[0].text, clues, manual, eliminated: clues.length > 1,
     })), random);
     current.review = null;
-    if (current.groups.every(group => group.eliminated)) return resolve(current, 'all-eliminated');
-    current.phase = 'guessing';
-    arm(current, options.guessingMs ?? settings.guessing * 1000);
-    push(true);
+    if (current.groups.every(group => group.eliminated)) return resolve(lane, current, 'all-eliminated');
+    phaseFor(current, 'guessing', options.guessingMs ?? settings.guessing * 1000);
   }
 
-  function finishIfReady() {
-    const current = round;
-    if (!current?.review) return false;
+  function finishIfReady(lane: Lane) {
+    const current = lane.round;
+    if (!current?.review) return;
     const review = current.review;
-    const connected = players.filter(player => player !== current.guesser && player.sockets.size > 0);
-    if (!connected.length || !connected.every(player => review.ready.has(player.id))) return false;
-    openClues(current, review);
-    return true;
+    const writers = lane.players.filter(player => player !== current.guesser && connected(player));
+    if (writers.length && writers.every(player => review.ready.has(player.id))) openClues(lane, current, review);
   }
 
-  function resolve(current: Round, outcome: Result['outcome'], guess: string | null = null) {
-    if (!match || current.phase === 'result') return;
-    clearTimer();
-    current.phase = 'result';
-    current.deadline = null;
-    const earned = outcome === 'correct' ? POINTS_PER_CORRECT : 0;
-    match = { ...match, score: match.score + earned, correct: match.correct + Number(earned > 0) };
-    current.result = { target: { en: current.word.en, lt: current.word.lt }, outcome, guess, earned,
-      clues: current.groups };
-    push(true);
+  function resolve(lane: Lane, round: Round, outcome: Result['outcome'], guess: string | null = null) {
+    const earned = Number(outcome === 'correct');
+    lane.score += earned;
+    round.result = { target: { en: round.word.en, lt: round.word.lt }, outcome, guess, earned, clues: round.groups };
+    phaseFor(round, 'result', battle ? options.resultMs ?? 3000 : undefined);
+  }
+
+  function tick() {
+    let changed = false;
+    if (battle && !battle.finished && now() >= battle.deadline) {
+      battle.finished = true;
+      for (const lane of lanes()) lane.round = null;
+      deck = [];
+      used.clear();
+      changed = true;
+    } else if (!battle?.finished) for (const lane of lanes()) {
+      const round = lane.round;
+      if (round && round.deadline !== null && now() >= round.deadline) {
+        if (battle && now() >= battle.deadline) return tick();
+        if (round.phase === 'writing') startReview(lane, round);
+        else if (round.phase === 'guessing') resolve(lane, round, 'timeout');
+        else if (round.phase === 'result') {
+          lane.round = null;
+          begin(lane);
+        }
+        changed = true;
+      } else if (battle && !round) {
+        if (begin(lane)) changed = true;
+      }
+    }
+    if (battle && !battle.finished && now() >= battle.deadline) return tick();
+    arm();
+    if (changed) push(true);
+  }
+
+  function gameChanged() { arm(); push(true); }
+
+  function stillLive(lane: Lane, round: Round) {
+    const time = now();
+    if ((battle && time >= battle.deadline) || (round.deadline !== null && time >= round.deadline)) {
+      tick();
+      return false;
+    }
+    return lane.round === round;
   }
 
   function clean(value: unknown, limit: number, pattern: RegExp) {
@@ -199,61 +299,91 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     const text = value.trim().normalize('NFC');
     return pattern.test(text) ? text : null;
   }
-
   return {
     attach(socket, member) {
       let last = -Infinity;
       function act(reply: (result: LanternReply) => void, operation: () => string | void) {
         if (typeof reply !== 'function') return;
-        expire();
+        tick();
         const now = performance.now();
         if (now - last < 120) return reply({ ok: false, message: 'Please wait a moment.' });
         last = now;
         const message = operation();
         reply(message ? { ok: false, message } : { ok: true });
       }
+      const host = () => socket.data.host && socket.rooms.has(watchers) && !member();
+      const lane = () => laneFor(member());
       const hostOnly = 'Only the host can do that.';
       const stale = 'That action is not available in this round.';
       socket.on('lantern:settings', (value, reply) => act(reply, () => {
-        if (!socket.data.host) return hostOnly;
-        if (match) return stale;
+        if (!host()) return hostOnly;
+        if (coop || battle) return stale;
         const updated = readSettings(value);
         if (!updated) return 'Choose one of the listed settings.';
         settings = updated;
         push();
       }));
+      socket.on('lantern:team', (team, reply) => act(reply, () => {
+        const player = member();
+        if (!player || socket.data.host || coop || battle || settings.mode !== 'battle') return stale;
+        if (!LANTERN_TEAMS.includes(team)) return 'Choose Red or Blue.';
+        choices.set(player.id, team);
+        push();
+      }));
+      socket.on('lantern:shuffle', reply => act(reply, () => {
+        if (!host()) return hostOnly;
+        if (coop || battle || settings.mode !== 'battle') return stale;
+        const players = online();
+        if (players.length < 4 || players.length > 8) return 'Connect 4–8 players before shuffling.';
+        const redCount = Math.floor(players.length / 2) + (players.length % 2 ? Math.floor(random() * 2) : 0);
+        shuffled(players, random).forEach((player, index) => choices.set(player.id, index < redCount ? 'red' : 'blue'));
+        push();
+      }));
       socket.on('lantern:start', reply => act(reply, () => {
-        if (!socket.data.host) return hostOnly;
-        if (round) return stale;
+        if (!host()) return hostOnly;
+        if (coop?.lane.round || (battle && !battle.finished)) return stale;
         const roster = online();
-        if (roster.length < 3 || roster.length > 8) return 'Clue Lantern needs 3–8 connected players.';
-        players = shuffled(roster, random);
+        if (settings.mode === 'battle') {
+          const red = battle?.teams.red.players ?? roster.filter(player => choices.get(player.id) === 'red');
+          const blue = battle?.teams.blue.players ?? roster.filter(player => choices.get(player.id) === 'blue');
+          if (red.length < 2 || blue.length < 2 || (!battle && red.length + blue.length !== roster.length)
+            || red.length + blue.length > 8) return 'Assign every player, with at least two on each team.';
+          battle = { key: ++sequence, deadline: now() + (options.battleMs ?? settings.minutes * 60_000),
+            finished: false, teams: { red: createLane(shuffled(red, random)), blue: createLane(shuffled(blue, random)) } };
+        } else {
+          if (roster.length < 3 || roster.length > 8) return 'Clue Lantern needs 3–8 connected players.';
+          coop = { key: ++sequence, rounds: roster.length * settings.turns, lane: createLane(shuffled(roster, random)) };
+        }
         deck = shuffled(lanternWords.filter(word => settings.difficulty === 'mixed' || word.difficulty === settings.difficulty), random);
-        number = 0;
-        match = { key: ++sequence, rounds: players.length * settings.turns, score: 0, correct: 0 };
-        begin();
+        used.clear();
+        for (const current of lanes()) begin(current);
+        gameChanged();
       }));
       socket.on('lantern:lobby', reply => act(reply, () => {
-        if (!socket.data.host) return hostOnly;
-        if (phase() !== 'finished') return stale;
+        if (!host()) return hostOnly;
+        if (!battle?.finished && (!coop || coop.lane.round)) return stale;
         reset();
         push();
       }));
       socket.on('lantern:next', (request, reply) => act(reply, () => {
-        if (!socket.data.host) return hostOnly;
-        if (!round || round.phase !== 'result' || request?.key !== round.key || !match) return stale;
-        if (number === match.rounds) {
-          round = null;
+        if (!host()) return hostOnly;
+        const round = coop?.lane.round;
+        if (!coop || round?.phase !== 'result' || request?.key !== round.key) return stale;
+        if (coop.lane.number === coop.rounds) {
+          coop.lane.round = null;
           deck = [];
-          push(true);
-        } else begin();
+          used.clear();
+        } else begin(coop.lane);
+        gameChanged();
       }));
       socket.on('lantern:clues', (request, reply) => act(reply, () => {
         const player = member();
-        if (!round || round.phase !== 'writing' || request?.key !== round.key || !player
-          || player === round.guesser || !players.includes(player) || round.submissions.has(player.id)) return stale;
+        const current = lane();
+        const round = current?.round;
+        if (!round || !current || round.phase !== 'writing' || request?.key !== round.key || !player
+          || player === round.guesser || round.submissions.has(player.id)) return stale;
         const clues = request.clues;
-        if (!Array.isArray(clues) || clues.length !== slots()) return 'Enter a clue in each field.';
+        if (!Array.isArray(clues) || clues.length !== slots(current)) return 'Enter a clue in each field.';
         const words: string[] = [];
         for (const clue of clues) {
           const word = clean(clue, CLUE_LIMIT, /^\p{L}[\p{L}\p{M}]*$/u);
@@ -262,14 +392,17 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
           if (words.some(previous => normalizeWord(previous) === normalizeWord(word))) return 'Your two clues must be different.';
           words.push(word);
         }
+        if (!stillLive(current, round)) return stale;
         round.submissions.set(player.id, words);
-        if (round.submissions.size === players.length - 1) startReview(round);
-        else push(true);
+        if (round.submissions.size === current.players.length - 1) startReview(current, round);
+        gameChanged();
       }));
       function reviewingWriter(key: number | undefined) {
         const player = member();
-        return round?.review && round.key === key && player && player !== round.guesser && players.includes(player)
-          ? { review: round.review, player } : null;
+        const current = lane();
+        const round = current?.round;
+        return current && round?.review && round.key === key && player && player !== round.guesser
+          && stillLive(current, round) ? { review: round.review, player, current } : null;
       }
       const reviewChanged = 'The groups changed. Check them and try again.';
       socket.on('lantern:review-edit', (request, reply) => act(reply, () => {
@@ -296,41 +429,57 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       socket.on('lantern:review-ready', (request, reply) => act(reply, () => {
         const context = reviewingWriter(request?.key);
         if (!context || typeof request.ready !== 'boolean') return stale;
-        const { review, player } = context;
+        const { review, player, current } = context;
         if (request.revision !== review.revision) return reviewChanged;
         if (request.ready) review.ready.add(player.id);
         else review.ready.delete(player.id);
-        if (!finishIfReady()) push(true);
+        finishIfReady(current);
+        gameChanged();
       }));
       socket.on('lantern:review-finish', (request, reply) => act(reply, () => {
-        if (!socket.data.host) return hostOnly;
-        if (!round?.review || request?.key !== round.key) return stale;
-        openClues(round, round.review);
+        if (!host()) return hostOnly;
+        const current = lanes().find(value => value.round?.key === request?.key);
+        const round = current?.round;
+        if (!current || !round?.review || !stillLive(current, round)) return stale;
+        openClues(current, round, round.review);
+        gameChanged();
       }));
       socket.on('lantern:guess', (request, reply) => act(reply, () => {
-        if (!round || round.phase !== 'guessing' || request?.key !== round.key || member() !== round.guesser) return stale;
-        if (request.guess === null) return resolve(round, 'pass');
-        const guess = cleanGuess(request.guess);
-        if (!guess) return 'Enter an answer in English or Lithuanian.';
-        resolve(round, matchesAnswer(round.word, guess) ? 'correct' : 'wrong', guess);
+        const current = lane();
+        const round = current?.round;
+        if (!current || !round || round.phase !== 'guessing' || request?.key !== round.key || member() !== round.guesser) return stale;
+        const guess = request.guess === null ? null : cleanGuess(request.guess);
+        if (!guess && request.guess !== null) return 'Enter an answer in English or Lithuanian.';
+        const outcome = guess === null ? 'pass' : matchesAnswer(round.word, guess) ? 'correct' : 'wrong';
+        if (!stillLive(current, round)) return stale;
+        resolve(current, round, outcome, guess);
+        gameChanged();
       }));
     },
-    watch(socket) { expire(); socket.emit('lantern:state', snapshot()); },
+    watch(socket) {
+      tick();
+      socket.emit('lantern:state', snapshot(online().find(player => player.sockets.has(socket.id))));
+    },
     admit(player) {
-      if (match && (!player || !players.includes(player))) {
+      if ((coop || battle) && !laneFor(player)) {
         return 'A match is in progress. Join when the host returns to the lobby.';
       }
-      if (!match && online().length >= 8) return 'This room already has eight connected players.';
+      if (!coop && !battle && online().length >= 8) return 'This room already has eight connected players.';
     },
     joined(socket, player, wasOffline) {
-      expire();
+      tick();
       if (wasOffline) push();
-      socket.emit('lantern:state', snapshot());
+      socket.emit('lantern:state', snapshot(player));
       socket.emit('lantern:private', privateFor(player));
     },
-    disconnected() { if (!finishIfReady()) push(); },
-    canForgetPlayers: () => !match,
-    forgetPlayer() { /* The platform owns lobby identities. */ },
-    dispose: reset,
+    disconnected(_socket, player) {
+      tick();
+      const current = laneFor(player);
+      if (current) finishIfReady(current);
+      gameChanged();
+    },
+    canForgetPlayers: () => !coop && !battle,
+    forgetPlayer(id) { choices.delete(id); },
+    dispose() { reset(); choices.clear(); },
   };
 }

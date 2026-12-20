@@ -46,7 +46,7 @@ async function start(f, settings) {
   const [writing] = await Promise.all([next, ...assigned]);
   return writing;
 }
-const defaultSettings = { turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' };
+const defaultSettings = { mode: 'cooperative', minutes: 7, turns: 2, writing: 45, guessing: 45, difficulty: 'mixed' };
 const sendClues = (player, key, ...clues) => ack(player.socket, 'lantern:clues', { key, clues });
 const edit = (client, round, revision, request) =>
   ack(client.socket, 'lantern:review-edit', { key: round.key, revision, ...request });
@@ -174,8 +174,8 @@ test('round secrets stay private and all unique clues appear together before a b
   const resolved = await result;
   assert.deepEqual(resolved.round.result.target, { en: 'Cat', lt: 'Katė' });
   assert.equal(resolved.round.result.guess, 'KATE');
-  assert.equal(resolved.round.result.earned, 3);
-  assert.equal(resolved.match.score, 3);
+  assert.equal(resolved.round.result.earned, 1);
+  assert.equal(resolved.match.score, 1);
   assert.deepEqual(resolved.round.result.clues.find(v => v.text === 'Žara'), {
     text: 'Žara', clues: [{ text: 'Žara', author: 'Jūratė' }, { text: 'zara', author: 'Ąžuolas' }], manual: false, eliminated: true,
   });
@@ -383,4 +383,287 @@ test('Football review groups Lithuanian word families, preserves exact originals
     [{ text: 'bega', author: 'Jūratė' }, { text: 'begioja', author: 'Ąžuolas' }],
     [{ text: 'kamuolys', author: 'Jūratė' }, { text: 'kamuoliai', author: 'Ąžuolas' }],
   ]);
+});
+
+const battleSettings = { ...defaultSettings, mode: 'battle' };
+const battleState = (f, predicate) => state(f.display.socket, s => s.battle && predicate(s.battle, s));
+const teamOf = (f, team) => latest(f.display).roster.filter(p => p.team === team);
+const choose = (player, team) => ack(player.socket, 'lantern:team', team);
+async function setupBattle(f, redSize) {
+  assert.equal((await ack(f.host.socket, 'lantern:settings', battleSettings)).ok, true);
+  await Promise.all(f.people.map((player, index) => choose(player, index < redSize ? 'red' : 'blue')));
+  await pause();
+  const started = battleState(f, b => b.teams.red?.phase === 'writing');
+  const roles = f.people.map(player => until(player.socket, 'lantern:private', snapshot => snapshot !== null));
+  assert.equal((await ack(f.host.socket, 'lantern:start')).ok, true);
+  const [snapshot] = await Promise.all([started, ...roles]);
+  return snapshot.battle;
+}
+const guess = (player, round, answer) => ack(player.socket, 'lantern:guess', { key: round.key, guess: answer });
+const targetOf = writer => latest(writer, 'private').target;
+async function restore(f, player) {
+  player.socket.disconnect();
+  const restored = await f.open(f.created);
+  const privateState = signal(restored.socket, 'lantern:private');
+  Object.assign(restored, await ack(restored.socket, 'player:resume', { token: player.token }));
+  assert.equal(restored.ok, true);
+  await privateState;
+  return restored;
+}
+
+test('Team Battle lobby validates authorization, durations, shuffle balance, late arrivals and locked membership', async t => {
+  const f = await room(t, {}, 5);
+  assert.deepEqual(latest(f.display).settings, defaultSettings);
+  assert.equal((await choose(f.people[0], 'red')).ok, false);
+  assert.equal((await ack(f.host.socket, 'lantern:settings', { ...battleSettings, minutes: 6 })).ok, false);
+  await pause();
+  assert.equal((await ack(f.host.socket, 'lantern:settings', battleSettings)).ok, true);
+  assert.equal((await ack(f.display.socket, 'lantern:shuffle')).ok, false);
+  await pause();
+  assert.equal((await ack(f.host.socket, 'lantern:start')).ok, false);
+  await pause();
+  const shuffled = [f.display, ...f.people].map(client => state(client.socket, s => s.roster.every(player => player.team)));
+  assert.equal((await ack(f.host.socket, 'lantern:shuffle')).ok, true);
+  await Promise.all(shuffled);
+  assert.deepEqual([teamOf(f, 'red').length, teamOf(f, 'blue').length].sort(), [2, 3]);
+  const mover = f.people.find(p => latest(p).team === 'red');
+  const moved = await restore(f, mover);
+  assert.equal(latest(moved).team, 'red');
+  assert.equal((await choose(moved, 'purple')).ok, false);
+  await pause();
+  const started = battleState(f, b => b.teams.red?.phase === 'writing');
+  assert.equal((await ack(f.host.socket, 'lantern:start')).ok, true);
+  const match = (await started).battle;
+  assert.ok(Math.abs(match.deadline - latest(f.display).serverNow - 420_000) < 1000);
+  assert.equal((await choose(moved, 'blue')).ok, false);
+  await pause();
+  assert.equal((await ack(f.host.socket, 'lantern:shuffle')).ok, false);
+  const late = await f.open(f.created);
+  assert.equal((await ack(late.socket, 'player:join', { nickname: 'Late player' })).ok, false);
+  assert.equal(late.private.length, 0);
+});
+
+for (const [redSize, blueSize] of [[2, 2], [3, 3], [4, 4], [2, 3], [2, 6]]) {
+  test(`Team Battle ${redSize}v${blueSize}: own roles, clue counts, target privacy and rotation`, async t => {
+    const f = await room(t, { resultMs: 370 }, redSize + blueSize);
+    const all = await setupBattle(f, redSize);
+    assert.deepEqual(all.scores, { red: 0, blue: 0 });
+    const first = all.teams.red.round;
+    const second = all.teams.blue.round;
+    const [rg, rw, ...others] = f.people.slice(0, redSize);
+    const [bg, bw] = f.people.slice(redSize);
+    const redTarget = targetOf(rw), blueTarget = targetOf(bw);
+    assert.notDeepEqual(redTarget, blueTarget);
+    for (const [player, round, team] of [[rg, first, 'red'], [bg, second, 'blue']]) {
+      assert.deepEqual(latest(player, 'private'), { key: round.key, role: 'guesser' });
+      assert.deepEqual(Object.keys(latest(player).battle.teams), [team]);
+    }
+    assert.equal(latest(rw, 'private').slots, 2);
+    assert.equal(latest(bw, 'private').slots, blueSize > 4 ? 1 : 2);
+    assert.doesNotMatch(JSON.stringify(all), /"target"|"review"|"groups"|"Katė"/);
+    assert.equal(f.display.private.length + f.host.private.length, 0);
+    assert.equal((await sendClues(bw, first.key, 'Yew', 'Orbit')).ok, false);
+    await pause();
+    const redGuessing = battleState(f, b => b.teams.red?.phase === 'guessing');
+    for (const [i, writer] of [rw, ...others].entries()) {
+      assert.equal((await sendClues(writer, first.key, ['Yew', 'Orbit', 'Whiskers'][i], ['Silver', 'Crater', 'Brisk'][i])).ok, true);
+    }
+    if (redSize > 2) {
+      assert.equal(latest(f.display).battle.teams.red.phase, 'review');
+      assert.equal(latest(f.display).battle.teams.red.round.deadline, null);
+      await pause();
+      await Promise.all([rw, ...others].map(writer => ready(writer, first)));
+    }
+    const opened = await redGuessing;
+    assert.equal(opened.battle.teams.blue.phase, 'writing');
+    assert.equal(latest(bw).battle.teams.red, undefined);
+    assert.doesNotMatch(JSON.stringify(latest(bw)), /Whiskers|Silver/);
+    const result = battleState(f, b => b.teams.red?.phase === 'result');
+    assert.equal((await guess(rg, first, normalizeWord(redTarget.lt))).ok, true);
+    const resultState = await result;
+    assert.equal(resultState.battle.teams.red.round.result.earned, 1);
+    assert.deepEqual(resultState.battle.scores, { red: 1, blue: 0 });
+    assert.equal(latest(bw).battle.teams.red, undefined);
+    assert.equal((await ack(f.host.socket, 'lantern:next', { key: first.key })).ok, false);
+    const changed = until(rg.socket, 'lantern:private', value => value?.role === 'writer' && value.key !== first.key);
+    const next = await battleState(f, b => b.teams.red?.round?.number === 2);
+    await changed;
+    assert.equal(next.battle.teams.red.round.guesser, resultState.battle.teams.red.roster[1].id);
+    assert.equal(next.battle.teams.blue.round.key, second.key);
+    assert.equal(next.battle.deadline, all.deadline);
+    assert.notDeepEqual(targetOf(rg), blueTarget);
+    assert.notDeepEqual(targetOf(rg), redTarget);
+    assert.equal((await guess(rg, first, redTarget.en)).ok, false);
+  });
+}
+
+test('concurrent clue review and guessing stay isolated; readiness and reconnect recover through every phase', async t => {
+  const f = await room(t, { resultMs: 1200, guessingMs: 10_000 }, 5);
+  let [rg, rw, other, bg, bw] = f.people;
+  const battle = await setupBattle(f, 3);
+  const red = battle.teams.red.round, blue = battle.teams.blue.round;
+  const redTarget = targetOf(rw), blueTarget = targetOf(bw);
+  await sendClues(rw, red.key, 'Žara', 'Night');
+  rw = await restore(f, rw);
+  assert.deepEqual(latest(rw, 'private').submitted, ['Žara', 'Night']);
+  assert.equal(latest(rw).round.deadline, red.deadline);
+  const reviewed = battleState(f, b => b.teams.red.phase === 'review');
+  await sendClues(other, red.key, 'zara', 'Nights');
+  await reviewed;
+  const phases = battleState(f, b => b.teams.red.phase === 'review' && b.teams.blue.phase === 'guessing');
+  await sendClues(bw, blue.key, 'Petals', 'Breeze');
+  const mixed = await phases;
+  assert.equal(mixed.battle.teams.red.phase, 'review');
+  assert.equal(mixed.battle.teams.blue.phase, 'guessing');
+  assert.ok(!JSON.stringify(mixed.battle.teams.red).includes('Nights'));
+  assert.ok(!JSON.stringify(latest(bg)).includes('Nights'));
+  assert.ok(!JSON.stringify(latest(rg)).includes('Breeze'));
+  assert.equal((await edit(bg, red, 0, { action: 'group', ids: [0, 1] })).ok, false);
+  assert.equal((await ready(rw, red)).ok, true);
+  rw = await restore(f, rw);
+  assert.equal(latest(rw, 'private').review.ready, true);
+  const changed = writerReview(other, 1);
+  assert.equal((await edit(rw, red, 0, { action: 'group', ids: [1, 2] })).ok, true);
+  assert.equal((await changed).review.ready, false);
+  assert.equal(latest(rw, 'private').review.ready, false);
+  // A disconnected writer no longer blocks the connected writer.
+  const eliminated = battleState(f, b => b.teams.red.phase === 'result');
+  other.socket.disconnect();
+  await pause();
+  assert.equal((await ready(rw, red, 1)).ok, true);
+  const result = await eliminated;
+  assert.equal(result.battle.teams.red.round.result.outcome, 'all-eliminated');
+  assert.deepEqual(result.battle.teams.red.round.result.target, redTarget);
+  assert.equal(result.battle.teams.blue.phase, 'guessing');
+  bg = await restore(f, bg);
+  assert.equal(latest(bg).round.deadline, mixed.battle.teams.blue.round.deadline);
+  assert.deepEqual([...latest(bg).round.cards].sort(), ['Breeze', 'Petals']);
+  assert.deepEqual(latest(bg, 'private'), { key: blue.key, role: 'guesser' });
+  assert.equal((await guess(bg, blue, blueTarget.en)).ok, true);
+  const blueResult = await restore(f, bg);
+  assert.equal(latest(blueResult).round.result.outcome, 'correct');
+  assert.equal(latest(blueResult, 'private'), null);
+  assert.equal(latest(blueResult).battle.scores.blue, 1);
+});
+
+test('one offline team waits between rounds while the other plays; host can recover either review without seeing it', async t => {
+  const f = await room(t, { resultMs: 340 }, 5);
+  const [rg, rw, bg, bw, other] = f.people;
+  const initial = await setupBattle(f, 2);
+  const red = initial.teams.red.round, blue = initial.teams.blue.round;
+  await sendClues(bw, blue.key, 'Yew', 'Orbit');
+  const reviewed = battleState(f, b => b.teams.blue.phase === 'review');
+  await sendClues(other, blue.key, 'Petals', 'Breeze');
+  await reviewed;
+  assert.equal(f.host.private.length, 0);
+  await pause();
+  assert.equal((await finishReview(f.host, blue)).ok, true);
+  const bTarget = targetOf(rw);
+  await sendClues(rw, red.key, 'Night', 'Silver');
+  assert.equal((await guess(rg, red, bTarget.en)).ok, true);
+  rw.socket.disconnect();
+  const waiting = await battleState(f, b => b.teams.red.phase === 'waiting');
+  assert.equal(waiting.battle.teams.blue.phase, 'guessing');
+  assert.equal(waiting.battle.deadline, initial.deadline);
+  assert.equal((await guess(bg, blue, null)).ok, true);
+  const redBack = battleState(f, b => b.teams.red.round?.number === 2);
+  const restored = await restore(f, rw);
+  const stateAfter = await redBack;
+  assert.equal(stateAfter.battle.teams.red.round.guesser, latest(restored).roster[1].id);
+  assert.equal(latest(restored).team, 'red');
+});
+
+for (const phase of ['writing', 'review', 'guessing', 'result', 'waiting']) {
+  test(`global deadline wins during ${phase}, rejects concurrent stale events, and replays or returns to lobby`, async t => {
+    let time = Date.now();
+    const f = await room(t, { now: () => time, writingMs: 50_000, guessingMs: 50_000, resultMs: 3000, battleMs: 80_000 }, 6);
+    const initial = await setupBattle(f, 3);
+    const [rg, rw, rr, bg, bw, br] = f.people;
+    const red = initial.teams.red.round, blue = initial.teams.blue.round;
+    const redTarget = targetOf(rw), blueTarget = targetOf(bw);
+    if (phase !== 'writing') {
+      const reviews = battleState(f, b => b.teams.red.phase === 'review' && b.teams.blue.phase === 'review');
+      await Promise.all([sendClues(rw, red.key, 'Night', 'Silver'), sendClues(rr, red.key, 'Žara', 'Crater'),
+        sendClues(bw, blue.key, 'Petals', 'Breeze'), sendClues(br, blue.key, 'Yew', 'Orbit')]);
+      await reviews;
+      if (phase !== 'review') {
+        await pause();
+        const guessing = battleState(f, b => b.teams.red.phase === 'guessing' && b.teams.blue.phase === 'guessing');
+        await Promise.all([ready(rw, red), ready(rr, red), ready(bw, blue), ready(br, blue)]);
+        await guessing;
+        if (phase === 'result' || phase === 'waiting') {
+          time += 10;
+          const shown = battleState(f, b => b.teams.red.phase === 'result');
+          assert.equal((await guess(rg, red, phase === 'waiting' ? redTarget.en : null)).ok, true);
+          await shown;
+          if (phase === 'waiting') {
+            const offline = battleState(f, b => b.teams.red.roster.filter(player => player.online).length === 1);
+            rw.socket.disconnect();
+            rr.socket.disconnect();
+            await offline;
+            time += 3000;
+            const waits = battleState(f, b => b.teams.red.phase === 'waiting');
+            await pause();
+            assert.equal((await ack(f.host.socket, 'lantern:next', { key: red.key })).ok, false);
+            await waits;
+          }
+        }
+      }
+    }
+    // Incoming actions must enforce the deadline even before the scheduled callback.
+    const expected = phase === 'waiting' ? { red: 1, blue: 0 } : { red: 0, blue: 0 };
+    await pause();
+    time = initial.deadline;
+    const done = battleState(f, b => b.deadline === null);
+    const results = await Promise.all([guess(rg, red, redTarget.en), guess(bg, blue, blueTarget.lt), sendClues(br, blue.key, 'Other', 'Unseen')]);
+    assert.ok(results.every(reply => !reply.ok));
+    const final = await done;
+    assert.deepEqual(final.battle.scores, expected);
+    assert.deepEqual(final.battle.teams, {});
+    assert.equal(final.phase, 'finished');
+    await pause();
+    assert.equal(latest(bg, 'private'), null);
+    const reconnected = await restore(f, bg);
+    assert.equal(latest(reconnected).phase, 'finished');
+    assert.equal(latest(reconnected).team, 'blue');
+    const replay = battleState(f, b => b.key !== initial.key && b.deadline !== null);
+    await pause();
+    assert.equal((await ack(f.host.socket, 'lantern:start')).ok, true);
+    assert.deepEqual((await replay).battle.members, final.battle.members);
+    assert.deepEqual(latest(f.display).battle.scores, { red: 0, blue: 0 });
+    assert.equal(latest(reconnected).team, 'blue');
+    await pause();
+    time = latest(f.display).battle.deadline;
+    await ack(f.host.socket, 'lantern:next', { key: red.key });
+    await pause();
+    const back = state(f.display.socket, s => s.phase === 'lobby');
+    assert.equal((await ack(f.host.socket, 'lantern:lobby')).ok, true);
+    await back;
+    assert.equal(latest(reconnected).team, 'blue');
+  });
+}
+
+test('both correct guesses count just before the shared boundary; duplicates and later actions cannot score', async t => {
+  let time = Date.now();
+  const f = await room(t, { now: () => time, writingMs: 200_000, guessingMs: 200_000, battleMs: 120_000 }, 4);
+  const started = await setupBattle(f, 2);
+  const [rg, rw, bg, bw] = f.people;
+  const red = started.teams.red.round, blue = started.teams.blue.round;
+  const redTarget = targetOf(rw), blueTarget = targetOf(bw);
+  const open = battleState(f, b => b.teams.red.phase === 'guessing' && b.teams.blue.phase === 'guessing');
+  await Promise.all([sendClues(rw, red.key, 'Silver', 'Crater'), sendClues(bw, blue.key, 'Petals', 'Breeze')]);
+  const opened = await open;
+  assert.equal(opened.battle.teams.red.round.deadline, started.deadline);
+  assert.equal(opened.battle.teams.blue.round.deadline, started.deadline);
+  time = started.deadline - 1;
+  const both = battleState(f, b => b.scores.red === 1 && b.scores.blue === 1);
+  const replies = await Promise.all([guess(rg, red, redTarget.en), guess(bg, blue, normalizeWord(blueTarget.lt))]);
+  assert.ok(replies.every(reply => reply.ok));
+  assert.equal((await both).battle.teams.red.phase, 'result');
+  time++;
+  await pause();
+  const finished = battleState(f, b => b.deadline === null);
+  const repeats = await Promise.all([guess(rg, red, redTarget.en), guess(bg, blue, blueTarget.en)]);
+  assert.ok(repeats.every(reply => !reply.ok));
+  assert.deepEqual((await finished).battle.scores, { red: 1, blue: 1 });
 });

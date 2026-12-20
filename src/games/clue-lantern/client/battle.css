@@ -1,0 +1,125 @@
+.lantern-app [data-team="red"] { --lantern-team-ink: #ffb1b8; --lantern-team-shadow: #6a3147; --lantern-team-dark: #432238; }
+.lantern-app [data-team="blue"] { --lantern-team-ink: #b1e2ff; --lantern-team-shadow: #2f577b; --lantern-team-dark: #232f54; }
+.lantern-lobby-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem; }
+#lantern-shuffle-wrap { display: flex; align-items: center; gap: .55rem; font-weight: 850; }
+#lantern-shuffle { padding: .5rem; }
+#lantern-shuffle svg { display: block; width: 1.4rem; height: 1.4rem; }
+.lantern-lobby-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-block: .6rem 1rem; }
+.lantern-unassigned { grid-column: 1 / -1; margin: 0; color: var(--lantern-muted); }
+.lantern-team-lobby {
+  border: 1px solid var(--lantern-team-shadow); border-radius: .72rem;
+  padding: .65rem .8rem; background: var(--lantern-team-dark);
+}
+.lantern-team-lobby h3 { margin: 0 0 .4rem; color: var(--lantern-team-ink); font-size: 1.1rem; }
+.lantern-team-lobby h3 span { margin-inline-start: .2em; opacity: .8; }
+.lantern-team-lobby p { margin: 0; color: var(--lantern-muted); }
+.lantern-team-members { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0; list-style: none; }
+.lantern-team-members li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .05rem .4rem;
+  padding: .3rem .56rem; border-radius: .5rem; min-width: 0; max-width: 100%;
+  background: #1d102c9c; border: 1px solid #fff3e228; line-height: 1.2;
+}
+.lantern-team-members i { width: .45em; height: .45em; border-radius: 50%; background: #98e3b0; }
+.lantern-team-members li[data-online="false"] i { background: #ee9ca7; }
+.lantern-team-members small { grid-column: 2; color: var(--lantern-muted); }
+.lantern-battle-brand { display: none; }
+.lantern-battle-live .lantern-battle-brand { display: block; color: #ffda84; font-size: .79rem; letter-spacing: .16em; font-weight: 950; text-transform: uppercase; }
+.lantern-battle-live .lantern-meta {
+  padding: .35rem 1.2rem .48rem; border: 1px solid #d5a467b3; border-radius: .72rem;
+  background: linear-gradient(160deg, #865133, #482325 40%, #361c32 100%);
+  box-shadow: inset 0 1px #ffcb8366, 0 .3rem #321827, 0 .55rem 1rem #170c24;
+}
+.lantern-battle-live .lantern-meta .lantern-clock { padding: 0; background: none; border: 0; font-size: clamp(2.2rem,4vw,4.35rem); }
+.lantern-battle-live .lantern-heading h1 { font-size: clamp(1.75rem,4vw,4.6rem); }
+.lantern-battle-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.85rem, 2vw, 2rem); }
+.lantern-battle-lane {
+  --edge-size: 4px;
+  min-width: 0; padding: clamp(.75rem, 1.6vw, 1.65rem); min-height: min(73dvh, 49rem);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: .75rem;
+  border-color: var(--lantern-team-shadow); border-top: 3px solid var(--lantern-team-ink);
+  background: radial-gradient(ellipse at 48% 0%, var(--lantern-team-shadow), #281634 69%);
+}
+.lantern-battle-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .4rem .8rem; }
+.lantern-battle-head h2 {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .48rem; margin: 0;
+  color: var(--lantern-team-ink); font-size: clamp(1.35rem, 2.85vw, 3.2rem); line-height: 1;
+}
+.lantern-battle-head h2 strong {
+  inline-size: 1.65em; min-height: 1.28em; display: grid; place-items: center; border-radius: .35em;
+  color: #fff6ec; background: var(--lantern-team-dark); border: 1px solid var(--lantern-team-ink); font-variant-numeric: tabular-nums;
+}
+.lantern-battle-head > div { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.lantern-phase-badge { border: 1px solid var(--lantern-team-shadow); border-radius: 1em; padding: .26em .68em; font-weight: 950; background: var(--lantern-team-dark); color: var(--lantern-team-ink); }
+.lantern-phase-time { display: inline-flex; gap: .28rem; align-items: center; font-size: clamp(1rem, 1.6vw, 1.6rem); }
+.lantern-phase-time svg { width: 1em; height: 1em; color: var(--lantern-gold); }
+.lantern-battle-round { margin: 0; font-size: clamp(1rem, 1.55vw, 1.6rem); font-weight: 900; }
+.lantern-battle-paper {
+  display: grid; align-content: center; text-align: center; min-width: 0;
+  padding: clamp(.65rem,1.35vw,1.35rem);
+  border: 1px solid #cfa17c80; border-radius: .82rem;
+  background: radial-gradient(ellipse at 22% 89%, #af583658, transparent 56%), radial-gradient(ellipse at 54% 0%, #59355388, #251630 84%);
+  box-shadow: inset 0 0 0 .17rem #e8ad682e, 0 .25rem .4rem #160d22;
+}
+.lantern-battle-work { display: grid; grid-template-columns: minmax(0, .35fr) minmax(0, 1fr); align-items: center; gap: .65rem; }
+.lantern-battle-lamp { position: relative; padding-bottom: .45rem; }
+.lantern-battle-lamp .lantern-art { width: min(100%, 12rem); filter: drop-shadow(0 .4rem 1rem #ed8a3c6b); }
+.lantern-battle-lamp::after { content: ''; display: block; height: .55rem; border-radius: .2rem; background: var(--library-wood); box-shadow: 0 .25rem #472522; }
+.lantern-battle-paper .lantern-kicker { font-size: clamp(.88rem, 1.3vw, 1.35rem); }
+.lantern-battle-work .lantern-envelopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.4rem), 1fr)); margin: .8rem 0 0; }
+.lantern-battle-work .lantern-envelopes li { width: 100%; min-width: 0; }
+.lantern-battle-work .lantern-envelopes strong { font-size: clamp(.87rem,1.27vw,1.38rem); }
+.lantern-battle-progress { color: #ffdf97; font-size: clamp(.95rem, 1.43vw, 1.42rem); font-weight: 950; margin: .75rem 0 0; }
+.lantern-battle-paper .lantern-rail { margin: .8rem 0; }
+.lantern-battle-paper .lantern-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.4rem), 1fr)); }
+.lantern-battle-paper .lantern-slip { min-height: clamp(2.8rem, 8.2dvh, 5.2rem); font-size: clamp(1.05rem, 1.8vw, 2.05rem); }
+.lantern-battle-answer h3, .lantern-battle-wait h3 { font-size: clamp(1.45rem, 3vw, 3.6rem); line-height: 1; margin: .35em 0; }
+.lantern-battle-answer h3 span { display: block; }
+.lantern-battle-answer h3 span + span { color: var(--lantern-gold); font-size: .75em; margin-top: .15em; }
+.lantern-battle-wait .lantern-art { width: 5rem; }
+.lantern-battle-lane footer button { margin-top: .55rem; }
+.lantern-phone-battle {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; min-height: 2.45rem;
+  padding: .3rem .65rem; margin-bottom: .55rem; border: 1px solid var(--lantern-team-shadow);
+  border-radius: .6rem; background: var(--lantern-team-dark); color: var(--lantern-team-ink);
+}
+.lantern-phone-match-time { margin-inline-start: auto; font-size: .88rem; font-weight: 900; }
+.lantern-phone-match-time .lantern-clock { margin-inline-start: .16rem; }
+.lantern-team-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: .8rem 0 .5rem; }
+.lantern-team-buttons button {
+  min-height: 44px; margin: 0; padding: .5rem .3rem; border: 1px solid var(--lantern-team-ink);
+  background: var(--lantern-team-dark); color: var(--lantern-team-ink); font-weight: 950;
+}
+.lantern-team-buttons button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--lantern-team-ink); background: var(--lantern-team-shadow); }
+.lantern-app.lantern-battle-finished {
+  position: relative; isolation: isolate; overflow: clip; width: 100%;
+  min-height: 100dvh; padding: clamp(2.6rem, 6vh, 4.7rem) clamp(.9rem, 4vw, 4rem) 1rem;
+  display: grid; align-content: center;
+  background: radial-gradient(ellipse at 50% 28%, #e8a65135, transparent 38%),
+    radial-gradient(ellipse at 50% 57%, #653268, #271538 59%, #140c25 87%);
+}
+.lantern-battle-finished::before {
+  content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 5.25rem;
+  background: url('/game-library/string-lights.svg') center top / 330px 100px repeat-x; pointer-events: none;
+}
+.lantern-battle-finished .lantern-heading { display: flex; justify-content: flex-end; z-index: 3; margin: 0; }
+.lantern-battle-finished .lantern-heading > :not(.lantern-links) { display: none; }
+.lantern-battle-finished .lantern-notice, .lantern-battle-results-controls { position: relative; z-index: 3; }
+@media (max-width: 46rem) {
+  .lantern-battle-lanes { grid-template-columns: 1fr; }
+  .lantern-battle-lane { min-height: 22rem; }
+}
+.lantern-battle-paper .lantern-cards:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lantern-battle-paper .lantern-slip { font-size: clamp(1.05rem, 1.65vw, 1.9rem); }
+@media (max-height: 51rem) and (min-width: 46.01rem) {
+  .lantern-app.lantern-battle-live { padding-block: .85rem; }
+  .lantern-battle-live .lantern-heading { margin-bottom: .65rem; }
+  .lantern-battle-live .lantern-meta .lantern-clock { font-size: clamp(2rem, 7.2dvh, 3.25rem); }
+  .lantern-battle-lane { gap: .55rem; padding: .8rem; }
+  .lantern-battle-paper { padding: .65rem; }
+  .lantern-battle-paper .lantern-rail { margin: .4rem 0; }
+  .lantern-battle-paper .lantern-cards { gap: .45rem; }
+}
+.lantern-phone:has(#lantern-phone-battle:not([hidden])) .lantern-cards-phone {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-wrap: balance;
+}

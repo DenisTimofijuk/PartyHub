@@ -9,7 +9,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Micro Racing | 1–8 drivers race 1–5 laps. Phones steer, accelerate and brake; the shared screen shows the track and standings. |
 | Codenames: Pictures | Two teams guess pictures together. The shared screen shows the board; only spymasters see the private key. |
 | Split Sketch | 2–8 players take turns guessing. Everyone else draws a separate piece, and the shared screen reveals the combined picture. |
-| Clue Lantern | 3–8 players write secret clues. Duplicate clues are eliminated, and the guesser sees all the unique clues at once. |
+| Clue Lantern | 3–8 players write secret clues. Duplicates are eliminated, and the guesser sees all unique clues at once. Play together or race another team. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -81,7 +81,11 @@ Only writers see the secret word in English and Lithuanian. With 3–4 players, 
 
 When review ends, the TV and guesser’s phone show all unique clues at once. If no clues were submitted or all were eliminated, the round skips guessing and scores zero.
 
-The guesser gets one final attempt. The answer may be multiple words, in English or Lithuanian. Case and Lithuanian accents do not matter. A correct answer earns 3 points. Only after the round ends do results show the answer, each clue’s author, and which clues were eliminated. The host advances the round. Each player guesses once per cycle, and the team tracks its combined score out of 3 points per round. Play again or return to lobby from final results without rejoining. Refreshing a phone restores its role, committed clues and remaining time; unsent text is not restored.
+The guesser gets one final attempt. The answer may be multiple words, in English or Lithuanian. Case and Lithuanian accents do not matter. A correct answer earns one point; every other outcome earns zero. Only after the round ends do results show the answer, each clue’s author, and which clues were eliminated. The host advances the round. In Cooperative, each player guesses once per cycle and the maximum score is the number of rounds. Play again or return to lobby from final results without rejoining. Refreshing a phone restores its role, committed clues and remaining time; unsent text is not restored.
+
+**Team Battle** needs 4–8 players with at least two on each team. Choose the mode and a 5-, 7- or 10-minute match (default 7). Phones pick a side, or the host can shuffle everyone as evenly as possible. Uneven teams are allowed. Each team rotates guessers and plays independently. Clue limits are based on team size, not the whole room. A single contributing writer skips review; otherwise review is untimed while the global match clock keeps running. Each round result stays up for three seconds before the next round starts automatically.
+
+The global clock never pauses. If fewer than two teammates are connected between rounds, their side waits without interrupting the other team. The most correct guesses at the deadline wins; equal scores are a draw. **Play again** keeps team assignments. **Return to lobby** lets connected players change teams or switch modes.
 
 ## Publish to Docker Hub and install on TrueNAS
 
