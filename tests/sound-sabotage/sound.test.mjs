@@ -32,6 +32,9 @@ async function room(t, count = 4, options = {}) {
 async function phase(p, expected) {
   return last(p)?.phase === expected ? last(p) : until(p.socket, 'sabotage:state', s => s.phase === expected);
 }
+async function nextRound(players, key) {
+  for (const p of players) assert.equal((await ack(p, 'sabotage:next', { key, ready: true })).ok, true);
+}
 async function pick(p, key, sound = secret(p).sounds.find(sound => !secret(p).taken.includes(sound.id)).id) {
   return ack(p, 'sabotage:select', { key, sound });
 }
@@ -57,15 +60,15 @@ test('all mapped local files are served as MP3; scenario map remains private', a
   assert.equal(content.scenarios.length, 10);
   assert.equal(Object.keys(content.sounds).length, 50);
   for (const target of content.scenarios) {
-    assert.equal(target.alternatives.length, 3);
-    assert.equal(new Set([target.id, ...target.alternatives.map(a => a.id)]).size, 4);
+    assert.equal(target.alternatives.length, 7);
+    assert.equal(new Set([target.id, ...target.alternatives.map(a => a.id)]).size, 8);
     for (const alternative of target.alternatives) {
       assert.notEqual(alternative.name.en, target.name.en);
       assert.notEqual(alternative.name.lt, target.name.lt);
       assert.ok(alternative.soundIds.some(id => target.soundIds.includes(id)), 'each alternative shares a plausible core sound');
     }
     const pool = new Set([...target.soundIds, ...target.alternatives.flatMap(a => a.soundIds)]);
-    assert.ok(pool.size >= 8 && pool.size <= 12, 'enough unique choices without overwhelming phones');
+    assert.ok(pool.size >= 9, 'enough choices for the largest hard-mode round');
   }
   assert.equal(new Set(Object.values(content.sounds).map(s => s.file)).size, 50);
   for (const [id, s] of Object.entries(content.sounds)) {
@@ -115,19 +118,21 @@ test('four-player full match rotates roles, isolates secrets, rejects stale inpu
     if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
     assert.equal(secret(guesser).answers.length, 4);
     assert.equal(secret(guesser).target, undefined);
-    assert.deepEqual(new Set(secret(guesser).answers.map(s => s.id)), new Set([target.id, ...target.alternatives.map(a => a.id)]));
+    assert.ok(secret(guesser).answers.some(s => s.id === target.id));
+    assert.ok(secret(guesser).answers.every(s => s.id === target.id || target.alternatives.some(a => a.id === s.id)));
     assert.ok(secret(guesser).answers.some(s => s.name.en === secret(saboteur).decoy.en));
     assert.equal((await ack(saboteur, 'sabotage:guess', { key, answer: target.id })).ok, false);
-    const answer = n % 2 ? target.alternatives[0].id : target.id;
+    const answer = n % 2 ? secret(guesser).answers.find(s => s.id !== target.id).id : target.id;
     assert.equal((await ack(guesser, 'sabotage:guess', { key, answer })).ok, true);
     const result = await phase(display, 'result');
     assert.equal(result.round.result.outcome, n % 2 ? 'wrong' : 'correct');
-    assert.equal(result.round.result.saboteur, saboteur.nickname);
+    assert.deepEqual(result.round.result.saboteurs, [saboteur.nickname]);
     assert.equal(result.round.result.clips.length, 3);
     assert.deepEqual(result.round.result.target, target.name);
     assert.equal((await ack(guesser, 'sabotage:guess', { key, answer })).ok, false);
-    assert.equal((await ack(host, 'sabotage:next', { key })).ok, true);
-    assert.equal((await ack(host, 'sabotage:next', { key })).ok, false);
+    assert.equal((await ack(host, 'sabotage:next', { key, ready: true })).ok, false);
+    await nextRound(players, key);
+    assert.equal((await ack(players[0], 'sabotage:next', { key, ready: true })).ok, false);
   }
   const finished = await phase(display, 'finished');
   assert.equal(targets.size, 4); assert.equal(guessers.size, 4); assert.ok(saboteurs.size < 4, 'deterministic random choice may repeat a saboteur');
@@ -229,7 +234,7 @@ test('missing saboteur discards all choices anonymously; next round waits for re
   await play(f, key2, players.find(p => secret(p)?.role === 'guesser'));
   assert.equal((await phase(f.display, 'result')).round.result.outcome, 'timeout');
   assert.equal(last(f.display).match.sabotage, 1);
-  assert.equal((await ack(f.host, 'sabotage:next', { key: key2 })).ok, true);
+  await nextRound(players, key2);
   const ended = signal(f.display.socket, 'room:closed');
   assert.equal((await ack(f.host, 'room:end')).ok, true);
   await ended; await sleep(250);
@@ -240,13 +245,13 @@ test('missing saboteur discards all choices anonymously; next round waits for re
 test('host configures both timers including unlimited; duplicate races lock one unique sound anonymously', async t => {
   const f = await room(t, 4, { choosingMs: 120, guessingMs: 120 });
   const { host, display, players } = f;
-  const settings = { choosing: 0, guessing: 0 };
+  const settings = { choosing: 0, guessing: 0, difficulty: 'standard' };
   assert.equal((await ack(display, 'sabotage:settings', settings)).ok, false);
-  assert.equal((await ack(host, 'sabotage:settings', { choosing: 45, guessing: 0 })).ok, false);
+  assert.equal((await ack(host, 'sabotage:settings', { choosing: 45, guessing: 0, difficulty: 'standard' })).ok, false);
   assert.equal((await ack(host, 'sabotage:settings', null)).ok, false);
   for (const seconds of [30, 60, 90, 120, 300, 600, 0]) {
     const changed = until(display.socket, 'sabotage:state', s => s.settings.choosing === seconds && s.settings.guessing === seconds);
-    assert.equal((await ack(host, 'sabotage:settings', { choosing: seconds, guessing: seconds })).ok, true);
+    assert.equal((await ack(host, 'sabotage:settings', { choosing: seconds, guessing: seconds, difficulty: 'standard' })).ok, true);
     await changed;
   }
   assert.equal((await ack(host, 'sabotage:start')).ok, true);
@@ -255,7 +260,7 @@ test('host configures both timers including unlimited; duplicate races lock one 
   assert.equal(choosing.round.deadline, null);
   await sleep(180);
   assert.equal(last(display).phase, 'choosing');
-  assert.equal((await ack(host, 'sabotage:settings', { choosing: 60, guessing: 60 })).ok, false);
+  assert.equal((await ack(host, 'sabotage:settings', { choosing: 60, guessing: 60, difficulty: 'standard' })).ok, false);
   const writers = players.filter(p => secret(p).role !== 'guesser');
   const guesser = players.find(p => secret(p).role === 'guesser');
   const id = secret(writers[0]).sounds[0].id;
@@ -311,7 +316,7 @@ test('a missing ordinary contributor also discards a round; repeated timeouts ad
 
 test('independent configured durations become real server deadlines in each phase', async t => {
   const f = await room(t);
-  const settings = { choosing: 120, guessing: 90 };
+  const settings = { choosing: 120, guessing: 90, difficulty: 'standard' };
   assert.equal((await ack(f.host, 'sabotage:settings', settings)).ok, true);
   assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
   const choosing = await phase(f.display, 'choosing');
@@ -341,7 +346,7 @@ test('bots fill empty seats at boundaries; reconnecting players do not replace t
   const absent = f.players[3];
   absent.socket.disconnect();
   await until(f.display.socket, 'sabotage:state', s => s.roster.some(p => !p.online));
-  assert.equal((await ack(f.host, 'sabotage:next', { key })).ok, true);
+  await nextRound(f.players.filter(p => p !== absent), key);
   const second = await phase(f.display, 'choosing');
   assert.equal(second.round.requiredCount, 3);
   assert.equal(second.roster.filter(p => p.bot).length, 1);
@@ -455,7 +460,7 @@ test('two and three human matches fill four seats, use role-aware unique bot sou
           assert.ok(possible.includes(clip.label.en));
         } else assert.ok(targetLabels.includes(clip.label.en));
       }
-      assert.equal((await ack(host, 'sabotage:next', { key })).ok, true);
+      await nextRound(players, key);
     }
     assert.equal(guessers.size, count);
     assert.deepEqual((await phase(display, 'finished')).match, { rounds: count, completed: count, group: count, sabotage: 0 });
@@ -479,4 +484,108 @@ test('one human cannot start; bots do not rescue a missing human submission', as
   assert.equal(skipped.round.clipCount, 0);
   assert.equal(skipped.round.result, null);
   assert.equal(skipped.match.group + skipped.match.sabotage, 0);
+});
+
+test('difficulty scales distinct saboteurs, adds a guaranteed bot in hard mode, and preserves single round scoring', async t => {
+  for (const [count, difficulty, expected] of [[2, 'hard', 2], [4, 'hard', 2], [6, 'standard', 2], [8, 'hard', 3]]) {
+    const f = await room(t, count);
+    const settings = { choosing: 0, guessing: 0, difficulty };
+    assert.equal((await ack(f.players[0], 'sabotage:settings', settings)).ok, false);
+    assert.equal((await ack(f.host, 'sabotage:settings', { ...settings, difficulty: 'invalid' })).ok, false);
+    assert.equal((await ack(f.host, 'sabotage:settings', settings)).ok, true);
+    assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
+    const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
+    assert.deepEqual(choosing.settings, settings);
+    const bots = Math.max(0, 4 - count) + Number(difficulty === 'hard');
+    assert.equal(choosing.roster.filter(p => p.bot).length, bots);
+    assert.equal(choosing.round.requiredCount, count + bots - 1);
+    assert.doesNotMatch(JSON.stringify(choosing), /"target"|"decoy"|"saboteurs"|"answers"|"file"|"author"/i);
+    assert.equal((await ack(f.host, 'sabotage:settings', { ...settings, difficulty: 'standard' })).ok, false);
+    await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
+    const guesser = f.players.find(p => secret(p).role === 'guesser');
+    const writers = f.players.filter(p => p !== guesser), target = targetOf(writers[0]);
+    const saboteurs = writers.filter(p => secret(p).role === 'saboteur');
+    assert.ok(saboteurs.every(p => secret(p).decoy.en === secret(saboteurs[0]).decoy.en));
+    assert.ok(writers.filter(p => secret(p).role === 'designer').every(p => secret(p).decoy === undefined));
+    assert.ok(secret(writers[0]).sounds.length >= count + bots - 1);
+    for (const [i, writer] of writers.entries()) assert.equal((await pick(writer, key, secret(writer).sounds[i].id)).ok, true);
+    const listening = await phase(f.display, 'listening');
+    assert.equal(listening.round.clipCount, count + bots - 1);
+    const clips = await play(f, key, guesser);
+    assert.equal(new Set(clips).size, listening.round.clipCount);
+    if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
+    const wrong = secret(guesser).answers.find(s => s.id !== target.id);
+    assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: wrong.id })).ok, true);
+    const result = await phase(f.display, 'result');
+    assert.equal(result.round.result.saboteurs.length, expected);
+    assert.equal(result.round.result.clips.filter(c => c.sabotage).length, expected);
+    if (difficulty === 'hard') assert.ok(result.round.result.clips.some(c => c.sabotage && choosing.roster.some(p => p.bot && p.nickname === c.author)));
+    assert.equal(result.match.sabotage, 1);
+  }
+});
+
+test('same target can present many different plausible answer sets', async t => {
+  // Seed the random generator anew for each match; gather outcomes for
+  // repeated targets rather than assuming a specific shuffle order.
+  let seed = 42;
+  const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 2**32; };
+  const f = await room(t, 2, { random });
+  const seen = new Map();
+  for (let n = 0; n < 16; n++) {
+    assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
+    const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
+    await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
+    const guesser = f.players.find(p => secret(p).role === 'guesser');
+    const writer = f.players.find(p => p !== guesser), target = targetOf(writer);
+    assert.equal((await pick(writer, key)).ok, true);
+    await phase(f.display, 'listening'); await play(f, key, guesser);
+    if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
+    const answers = secret(guesser).answers.map(a => a.id);
+    assert.equal(new Set(answers).size, 4);
+    assert.ok(answers.includes(target.id));
+    assert.ok(answers.every(id => id === target.id || target.alternatives.some(a => a.id === id)));
+    const variants = seen.get(target.id) ?? new Set();
+    variants.add(answers.sort().join(',')); seen.set(target.id, variants);
+    assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
+    await phase(f.display, 'lobby');
+  }
+  assert.ok([...seen.values()].some(set => set.size > 1));
+});
+
+test('next round voting is unanimous, reversible, reconnect-safe and not host-controlled', async t => {
+  const f = await room(t, 3);
+  assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
+  const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
+  await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
+  const guesser = f.players.find(p => secret(p).role === 'guesser');
+  const writers = f.players.filter(p => p !== guesser);
+  for (const [i, writer] of writers.entries()) assert.equal((await pick(writer, key, secret(writer).sounds[i].id)).ok, true);
+  await phase(f.display, 'listening'); await play(f, key, guesser);
+  assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: targetOf(writers[0]).id })).ok, true);
+  const result = await phase(f.display, 'result');
+  assert.equal(result.round.nextRequired, 3);
+  assert.equal(result.round.nextReady, 0);
+  assert.equal((await ack(f.host, 'sabotage:next', { key, ready: true })).ok, false);
+  assert.equal((await ack(f.display, 'sabotage:next', { key, ready: true })).ok, false);
+  const [a, b, c] = f.players;
+  assert.equal((await ack(a, 'sabotage:next', { key, ready: true })).ok, true);
+  assert.equal((await ack(a, 'sabotage:next', { key, ready: true })).ok, true);
+  if (last(f.display).round.nextReady !== 1) await until(f.display.socket, 'sabotage:state', s => s.round?.nextReady === 1);
+  assert.equal(last(f.display).phase, 'result');
+  a.socket.disconnect();
+  await until(f.display.socket, 'sabotage:state', s => s.round?.nextRequired === 2);
+  const resumed = await f.connect();
+  assert.equal((await ack(resumed, 'player:resume', { token: a.token })).ok, true);
+  assert.equal(secret(resumed).nextReady, true);
+  assert.equal((await ack(resumed, 'sabotage:next', { key, ready: false })).ok, true);
+  assert.equal((await ack(b, 'sabotage:next', { key, ready: true })).ok, true);
+  assert.equal((await ack(c, 'sabotage:next', { key, ready: true })).ok, true);
+  assert.equal(last(f.display).phase, 'result');
+  // With the only unready human offline, the remaining votes are unanimous.
+  resumed.socket.disconnect();
+  const next = await phase(f.display, 'choosing');
+  assert.notEqual(next.round.key, key);
+  assert.equal(next.round.nextReady, 0);
+  assert.equal(next.roster.filter(p => p.bot).length, 2);
+  assert.equal((await ack(b, 'sabotage:next', { key, ready: true })).ok, false);
 });

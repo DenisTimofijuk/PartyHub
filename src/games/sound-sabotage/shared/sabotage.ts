@@ -3,14 +3,15 @@ export type SoundChoice = { id: string; label: Bilingual };
 export type ScenarioChoice = { id: string; name: Bilingual };
 export const SOUND_DURATIONS = [0, 30, 60, 90, 120, 300, 600] as const;
 export type SoundDuration = typeof SOUND_DURATIONS[number]; // 0 = no time limit
-export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration }
-export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30 };
+export type SoundDifficulty = 'standard' | 'hard';
+export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration; difficulty: SoundDifficulty }
+export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30, difficulty: 'standard' };
 export type SoundRole = 'designer' | 'saboteur' | 'guesser';
 export type SoundPhase = 'lobby' | 'choosing' | 'listening' | 'guessing' | 'result' | 'skipped' | 'waiting' | 'finished';
 export interface SoundResult {
   target: Bilingual;
   guess: Bilingual | null;
-  saboteur: string;
+  saboteurs: string[];
   outcome: 'correct' | 'wrong' | 'timeout';
   clips: { author: string; label: Bilingual; sabotage: boolean }[];
 }
@@ -21,7 +22,7 @@ export interface SoundState {
   roster: { id: string; nickname: string; online: boolean; bot: boolean }[];
   match: { rounds: number; completed: number; group: number; sabotage: number } | null;
   round: { key: number; number: number; guesser: string; deadline: number | null;
-    selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; result: SoundResult | null } | null;
+    selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; nextReady: number; nextRequired: number; result: SoundResult | null } | null;
   available: boolean;
   audioReady: boolean;
 }
@@ -35,6 +36,7 @@ export interface SoundPrivate {
   taken?: string[];
   canSelect?: boolean;
   answers?: ScenarioChoice[];
+  nextReady?: boolean;
 }
 export type SoundReply = { ok: true } | { ok: false; message: string };
 export type SoundPlayback = { key: number; playbackId: number; clips: string[] };
@@ -43,7 +45,7 @@ export interface SoundClientEvents {
   'sabotage:settings': (settings: SoundSettings, reply: (value: SoundReply) => void) => void;
   'sabotage:start': (reply: (value: SoundReply) => void) => void;
   'sabotage:lobby': (reply: (value: SoundReply) => void) => void;
-  'sabotage:next': (request: RoundRequest, reply: (value: SoundReply) => void) => void;
+  'sabotage:next': (request: RoundRequest & { ready: boolean }, reply: (value: SoundReply) => void) => void;
   'sabotage:select': (request: RoundRequest & { sound: string }, reply: (value: SoundReply) => void) => void;
   'sabotage:audio-ready': (ready: boolean, reply: (value: SoundReply) => void) => void;
   'sabotage:play': (request: RoundRequest, reply: (value: SoundReply) => void) => void;
