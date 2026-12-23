@@ -62,11 +62,6 @@
 .sound-bilingual small { color:#d5c1e0; font-size:.7em; line-height:1.2; font-weight:650; }
 .sound-reveal { text-align:center; margin:1rem 0; }
 .sound-reveal h2 { color:var(--library-gold); font-size:clamp(1.6rem,3vw,3rem); }
-.sound-revealed-clips { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.55rem; list-style:none; margin:0; padding:0; }
-.sound-revealed-clips li { background:#221335; border:1px solid var(--sound-line); border-radius:.7rem; display:grid; grid-template-columns:2rem minmax(0,1fr); align-content:center; gap:.2rem .55rem; padding:.65rem; }
-.sound-revealed-clips li > small { grid-column:2; color:#d5c1e0; overflow-wrap:anywhere; }
-.sound-revealed-clips [data-saboteur] { border-color:#ee9e85; background:#542840; }
-.sound-number { font-weight:950; color:var(--library-gold); }
 /* Only post-join phones use the compact console; the join form keeps its entry theme. */
 .sound-phone-room:not(.room-entry) > .site-header { display:none; }
 .sound-room:not(.room-entry) .sound-phone { width:min(calc(100% - .75rem),36rem); padding:.45rem 0; }
@@ -127,11 +122,8 @@
 @media(prefers-reduced-motion:reduce) { .sound-celebrate .sound-final-prize,.sound-celebrate .sound-smoke i { animation:none; } .sound-fireworks { display:none; } }
 
 /* Only revealed rounds have a reference board. The actual selection screen stays anonymous. */
-.sound-revealed-clips [data-accidental] { border-color:#e9ba68; background:#45342e; }
 .sound-discussion { margin-top:.85rem; padding-top:.7rem; border-top:1px solid var(--sound-line); }
 .sound-discussion h3 { margin:.25rem 0 .65rem; color:var(--library-gold); font-size:clamp(1.05rem,2vw,1.4rem); }
-.sound-discussion h4 { margin:.6rem 0 .35rem; font-size:1rem; }
-.sound-discussion .sound-helper { margin:.3rem 0 .55rem; color:#d5c1e0; font-size:.88rem; }
 .sound-review-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.75rem),1fr)); gap:.4rem; }
 .sound-review-grid.answers { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
 .sound-review-grid li { display:grid; align-content:start; gap:.3rem; padding:.5rem .65rem; border:1px solid var(--sound-line); background:#221335; border-radius:.6rem; font-size:.86rem; overflow-wrap:anywhere; }

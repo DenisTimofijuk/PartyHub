@@ -45,22 +45,15 @@ function resultMarkup(state: SoundState) {
   const r = state.round!.result!;
   const title = r.outcome === 'correct' ? 'The group got it!' : 'Sabotage successful!';
   return `<div class="sound-reveal"><p class="sound-kicker">${title}</p><h2 class="sound-bilingual">${bilingual(r.target)}</h2>
-    <p>${r.guess ? `Guessed: <strong>${escape(r.guess.en)} / ${escape(r.guess.lt)}</strong>` : 'No answer submitted'} · ${r.saboteurs.length === 1 ? 'Saboteur' : 'Saboteurs'}: <strong>${r.saboteurs.map(escape).join(', ')}</strong></p></div>
-    <ul class="sound-revealed-clips">${r.clips.map((clip, i) => `<li ${clip.sabotage ? 'data-saboteur' : clip.accidental ? 'data-accidental' : ''}><span class="sound-number">${i + 1}</span><strong class="sound-bilingual">${bilingual(clip.label)}</strong><small>${escape(clip.author)}${clip.sabotage ? ' · Saboteur' : clip.accidental ? ' · Off-target designer' : ''}</small></li>`).join('')}</ul>`;
+    <p>${r.guess ? `Guessed: <strong>${escape(r.guess.en)} / ${escape(r.guess.lt)}</strong>` : 'No answer submitted'} · ${r.saboteurs.length === 1 ? 'Saboteur' : 'Saboteurs'}: <strong>${r.saboteurs.map(escape).join(', ')}</strong></p></div>`;
 }
 function answerReviewMarkup(r: NonNullable<NonNullable<SoundState['round']>['result']>) {
   return `<ul class="sound-review-grid answers">${r.answerOptions.map(a => `<li ${a.correct ? 'data-target' : ''} ${a.chosen ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(a.name)}</strong>
       <small>${[a.correct ? 'Correct answer' : 'Wrong answer', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ')}</small></li>`).join('')}</ul>`;
 }
-function discussionMarkup(state: SoundState) {
-  const r = state.round!.result!;
-  return `<section class="sound-discussion"><h3>Round review / Raundo aptarimas</h3>
-    <h4>All guessing options / Visi spėjimo variantai</h4>
-    ${answerReviewMarkup(r)}
-    <h4>Full soundboard / Visi garsų variantai (${r.soundOptions.length})</h4>
-    <p class="sound-helper">Core sounds belong to the target’s collection. Other sounds can still be plausible; the list is a reference, not a judgment.</p>
-    <ul class="sound-review-grid">${r.soundOptions.map(s => `<li ${s.onTarget ? 'data-target' : ''} ${s.used ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(s.label)}</strong>
-      <small>${s.onTarget ? 'Core sound' : 'Other sound'}${s.used ? ' · Selected' : ''}</small></li>`).join('')}</ul></section>`;
+function phoneAnswerReviewMarkup(state: SoundState) {
+  return `<section class="sound-discussion"><h3>Guessing options / Spėjimo variantai</h3>
+    ${answerReviewMarkup(state.round!.result!)}</section>`;
 }
 // The TV combines the original options and the played clips into one board.
 // Playback number and author are attached to the exact selected sound ID.
@@ -360,7 +353,7 @@ function mountPhone(app: HTMLElement, id: string) {
     else if (phase === 'waiting') scene.innerHTML = '<h2>Waiting for players</h2><p>At least two connected players are needed.</p>';
     else if (phase === 'skipped') scene.innerHTML = '<h2>Round skipped</h2><p>Not all sounds were confirmed. No points awarded. A new round starts shortly.</p>';
     else if (phase === 'finished' && match) scene.innerHTML = '<h2>Game over</h2>' + scores(state) + awardsMarkup(state) + `<p>${match.completed - match.group - match.sabotage} rounds skipped. Wait for the host to return to the lobby.</p>`;
-    else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<p class="sound-ready-info">Ready: <strong>${round.nextReady} / ${round.nextRequired}</strong></p><button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? '✓ Ready · Cancel' : match!.completed === match!.rounds ? 'Final results' : 'Next round'}</button>` + discussionMarkup(state);
+    else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<p class="sound-ready-info">Ready: <strong>${round.nextReady} / ${round.nextRequired}</strong></p><button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? '✓ Ready · Cancel' : match!.completed === match!.rounds ? 'Final results' : 'Next round'}</button>` + phoneAnswerReviewMarkup(state);
     else if (!role) scene.innerHTML = '<h2>Waiting for the next round</h2><p>If you reconnected after this round began, you can play in the next one.</p>';
     else if (role.role === 'guesser') {
       const playbackControls = (phase === 'listening' || phase === 'guessing') && round
