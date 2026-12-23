@@ -26,5 +26,3 @@ export const board = {
   // Wall edges in grid intersection coordinates.
   walls: [[1,4,3,4], [3,4,3,5], [6,2,6,4], [9,2,11,2], [1,8,3,8], [6,6,6,8], [10,6,10,7]],
 } as const;
-
-export const execution = { robot: player, action: 'Back up', step: 2, total: 5 } as const;

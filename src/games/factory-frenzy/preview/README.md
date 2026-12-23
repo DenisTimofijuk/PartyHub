@@ -1,6 +1,6 @@
 # Factory Frenzy R01: TV and phone prototypes
 
-These are two standalone Vite pages. They use local fixtures, do not synchronize, and are not listed or shipped as a PartyHub game. Command names, the five-step plan and the board are test samples, not accepted rules.
+These are two standalone Vite pages. They use local fixtures, do not synchronize, and are not listed or shipped as a PartyHub game. Command names, the five-step plan, board, sample clock and public badges are test samples, not accepted rules. The TV examples are independent public snapshots, not a match replay, simulation or synchronized clock.
 
 ## Try them on your LAN
 
@@ -16,7 +16,7 @@ These are two standalone Vite pages. They use local fixtures, do not synchronize
 
 ## Physical acceptance
 
-- **TV:** From the sofa, match the six numbered robots on the board to the manifest. Identify their white front arrows, especially robot 04 (Pip) facing south in the crowded center. Match Pip’s “Next 2” badge to checkpoint 2. Identify the walls, belts, turntables and pits. Select **Show execution** and check whether the active robot and single public action are immediately apparent without disclosing any plan. **Reset** brings back planning.
+- **TV:** From the sofa, match the six numbered robots on the board to the manifest. Identify their white front arrows, especially robot 04 (Pip) facing south in the crowded center. Match Pip’s “Next 2” badge to checkpoint 2. Identify the walls, belts, turntables and pits. Check the sample planning time and locked count. Select **Show execution**, then **Next example** to inspect four independent outcomes: Pip reaching checkpoint 2, Rivet on an eastward belt, Bolt blocked by Weld, and Crank at recovery. Check that the active/affected robots, current step, event and consequence are immediately apparent, occupied tile cues stay visible beside the robot, and roster states change from editing/locked to active/queued/done/affected/recovering. Worn, Shield on and Anchor badges illustrate potential public conditions/equipment only; they do not define rules. No other player's unrevealed commands are shown. **Reset** brings back planning.
 - **Phone:** Five sample cards start in the program, in order, and four more are visible below. Drag step 3 onto step 1 to move it. Drag a spare onto a step to swap the two cards. You can also tap a source and then a destination. **Undo** reverses the last move; **Reset order** puts the cards back without resetting the clock.
 - **Check both submission paths:** Change the order and tap **Submit program**. Then select **Try again**, change the order, and let the 60-second prototype timer run out. The waiting view must show exactly the order last dropped or tapped; an in-progress drag does not count. **Try again** starts over locally. The TV does not update, and the 60 seconds is not a final game rule.
 - Note your TV/browser size, viewing distance, phone/browser and what was hard to distinguish or tap in [#97](https://github.com/DenisTimofijuk/PartyHub/issues/97). The previews cannot prove gameplay timing or synchronization.
