@@ -6,14 +6,14 @@ import type { SoundContent, SoundScenario } from './sound-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type MemberSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
-type Stats = { fastestMs: number; replays: number; correct: number; misled: number };
+type Stats = { fastestMs: number; replays: number; correct: number; misled: number; accidental: number };
 type Match = { key: number; rounds: number; players: LobbyPlayer[]; completed: number; group: number; sabotage: number;
   turns: Map<string, number>; used: Set<string>; lastTarget?: string; stats: Map<string, Stats> };
 type Bot = { id: string; nickname: string; bot: true };
 type Contributor = LobbyPlayer | Bot;
 const isBot = (p: Contributor): p is Bot => 'bot' in p;
 type Round = { key: number; number: number; guesser: LobbyPlayer; saboteurs: Set<Contributor>; contributors: Contributor[];
-  target: SoundScenario; decoy: SoundScenario['alternatives'][number]; options: string[]; answers: ScenarioChoice[];
+  target: SoundScenario; decoy: SoundScenario['hardAlternatives'][number]; options: string[]; answers: ScenarioChoice[];
   startedAt: number; selectionMs: Map<string, number>; replays: number; picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; nextVotes: Set<string>; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
@@ -52,12 +52,19 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     add('replays', s => s.replays);
     add('listener', s => s.correct);
     add('sabotage', s => s.misled);
+    add('confusion', s => s.accidental);
     return result;
+  }
+  function finalStats(): SoundState['final'] {
+    if (phase !== 'finished' || !match) return null;
+    const players = match.players.map(p => ({ nickname: p.nickname, count: match!.stats.get(p.id)!.accidental }))
+      .filter(p => p.count > 0).sort((a, b) => b.count - a.count);
+    return { key: match.key, awards: awards(), accidental: { total: players.reduce((sum, p) => sum + p.count, 0), players } };
   }
   function snapshot(): SoundState {
     const eligible = phase === 'result' ? match!.players.filter(online) : [];
     return {
-      phase, final: phase === 'finished' && match ? { key: match.key, awards: awards() } : null, serverNow: Date.now(), available: content.available, audioReady: audioDisplay !== null, settings,
+      phase, final: finalStats(), serverNow: Date.now(), available: content.available, audioReady: audioDisplay !== null, settings,
       roster: [
         ...(match?.players ?? roster()).map(p => ({ id: p.id, nickname: p.nickname, online: online(p), bot: false })),
         ...(round?.contributors.filter(isBot) ?? []).map(p => ({ id: p.id, nickname: p.nickname, online: true, bot: true })),
@@ -151,13 +158,18 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const target = shuffled(fresh.length ? fresh : unused)[0];
     match.lastTarget = target.id;
     match.used.add(target.id);
-    const alternatives = shuffled(target.alternatives).slice(0, 3);
+    const hard = settings.difficulty === 'hard';
+    const difficultyPool = hard ? target.hardAlternatives :
+      content.scenarios.filter(s => target.easyAlternatives.includes(s.id));
+    const alternatives = shuffled(difficultyPool).slice(0, 3);
     const decoy = alternatives[0];
     const answers = shuffled([target, ...alternatives]);
-    const pool = new Set([...target.soundIds, ...alternatives.flatMap(s => s.soundIds)]);
+    // Easy alternatives have their full six-sound catalogs. Sample three
+    // sounds from each to keep the phone board compact (at most 15 choices).
+    const pool = new Set([...target.soundIds, ...alternatives.flatMap(s => hard ? s.soundIds : shuffled(s.soundIds).slice(0, 3))]);
     // Top up very similar sets with other contextual sounds if needed for
     // a large hard-mode group. Do not expose which were added or why.
-    for (const id of shuffled(target.alternatives.flatMap(s => s.soundIds))) {
+    for (const id of shuffled(difficultyPool.flatMap(s => s.soundIds))) {
       if (pool.size >= Math.max(9, candidates.length)) break;
       pool.add(id);
     }
@@ -207,6 +219,8 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     for (const [id, ms] of r.selectionMs) {
       const stats = match.stats.get(id)!;
       stats.fastestMs = Math.min(stats.fastestMs, ms);
+      const member = r.contributors.find(p => p.id === id)!;
+      if (!r.saboteurs.has(member) && !r.target.soundIds.includes(r.picks.get(id)!)) stats.accidental++;
     }
     const listener = match.stats.get(r.guesser.id)!;
     listener.replays += r.replays;
@@ -216,10 +230,16 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     }
     r.result = {
       target: r.target.name, guess: answer?.name ?? null, saboteurs: [...r.saboteurs].map(p => p.nickname), outcome,
-      clips: r.sequence.map(([playerId, sound]) => ({
-        author: r.contributors.find(p => p.id === playerId)!.nickname,
-        label: content.sounds[sound].label, sabotage: [...r.saboteurs].some(p => playerId === p.id),
-      })),
+      clips: r.sequence.map(([playerId, sound]) => {
+        const author = r.contributors.find(p => p.id === playerId)!;
+        const sabotage = r.saboteurs.has(author), onTarget = r.target.soundIds.includes(sound);
+        return { author: author.nickname, label: content.sounds[sound].label, sabotage, onTarget,
+          accidental: !isBot(author) && !sabotage && !onTarget };
+      }),
+      answerOptions: r.answers.map(({ id, name }) => ({ id, name, correct: id === r.target.id,
+        chosen: id === answer?.id, decoy: id === r.decoy.id })),
+      soundOptions: r.options.map(id => ({ id, label: content.sounds[id].label,
+        onTarget: r.target.soundIds.includes(id), used: r.sequence.some(([, sound]) => sound === id) })),
     };
     phase = 'result'; publish();
   }
@@ -258,7 +278,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (members.length < 2 || members.length > 8) return reply(error('Sound Sabotage needs 2–8 connected human players.'));
         match = { key: ++serial, rounds: members.length * settings.turns, players: shuffled(members), completed: 0, group: 0, sabotage: 0,
           turns: new Map(members.map(p => [p.id, 0])), used: new Set(),
-          stats: new Map(members.map(p => [p.id, { fastestMs: Infinity, replays: 0, correct: 0, misled: 0 }])) };
+          stats: new Map(members.map(p => [p.id, { fastestMs: Infinity, replays: 0, correct: 0, misled: 0, accidental: 0 }])) };
         beginRound(); reply(ok);
       });
       socket.on('sabotage:lobby', reply => {

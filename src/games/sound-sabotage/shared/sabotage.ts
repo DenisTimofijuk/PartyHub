@@ -15,11 +15,13 @@ export interface SoundResult {
   guess: Bilingual | null;
   saboteurs: string[];
   outcome: 'correct' | 'wrong' | 'timeout';
-  clips: { author: string; label: Bilingual; sabotage: boolean }[];
+  clips: { author: string; label: Bilingual; sabotage: boolean; onTarget: boolean; accidental: boolean }[];
+  answerOptions: (ScenarioChoice & { correct: boolean; chosen: boolean; decoy: boolean })[];
+  soundOptions: (SoundChoice & { onTarget: boolean; used: boolean })[];
 }
-export type SoundAward = { kind: 'speed' | 'replays' | 'listener' | 'sabotage'; names: string[]; value: number };
+export type SoundAward = { kind: 'speed' | 'replays' | 'listener' | 'sabotage' | 'confusion'; names: string[]; value: number };
 export interface SoundState {
-  final: { key: number; awards: SoundAward[] } | null;
+  final: { key: number; awards: SoundAward[]; accidental: { total: number; players: { nickname: string; count: number }[] } } | null;
   phase: SoundPhase;
   serverNow: number;
   settings: SoundSettings;

@@ -60,14 +60,21 @@ test('all mapped local files are served as MP3; scenario map remains private', a
   assert.equal(content.scenarios.length, 10);
   assert.equal(Object.keys(content.sounds).length, 50);
   for (const target of content.scenarios) {
-    assert.equal(target.alternatives.length, 7);
-    assert.equal(new Set([target.id, ...target.alternatives.map(a => a.id)]).size, 8);
-    for (const alternative of target.alternatives) {
+    assert.equal(target.easyAlternatives.length, 8);
+    assert.equal(new Set(target.easyAlternatives).size, 8);
+    for (const id of target.easyAlternatives) {
+      const alternative = content.scenarios.find(s => s.id === id);
+      assert.ok(alternative && alternative !== target);
+      assert.ok(alternative.soundIds.every(id => !target.soundIds.includes(id)), 'easy alternatives use distinct sound environments');
+    }
+    assert.equal(target.hardAlternatives.length, 7);
+    assert.equal(new Set([target.id, ...target.hardAlternatives.map(a => a.id)]).size, 8);
+    for (const alternative of target.hardAlternatives) {
       assert.notEqual(alternative.name.en, target.name.en);
       assert.notEqual(alternative.name.lt, target.name.lt);
       assert.ok(alternative.soundIds.some(id => target.soundIds.includes(id)), 'each alternative shares a plausible core sound');
     }
-    const pool = new Set([...target.soundIds, ...target.alternatives.flatMap(a => a.soundIds)]);
+    const pool = new Set([...target.soundIds, ...target.hardAlternatives.flatMap(a => a.soundIds)]);
     assert.ok(pool.size >= 9, 'enough choices for the largest hard-mode round');
   }
   assert.equal(new Set(Object.values(content.sounds).map(s => s.file)).size, 50);
@@ -119,7 +126,7 @@ test('four-player full match rotates roles, isolates secrets, rejects stale inpu
     assert.equal(secret(guesser).answers.length, 4);
     assert.equal(secret(guesser).target, undefined);
     assert.ok(secret(guesser).answers.some(s => s.id === target.id));
-    assert.ok(secret(guesser).answers.every(s => s.id === target.id || target.alternatives.some(a => a.id === s.id)));
+    assert.ok(secret(guesser).answers.every(s => s.id === target.id || target.easyAlternatives.includes(s.id)));
     assert.ok(secret(guesser).answers.some(s => s.name.en === secret(saboteur).decoy.en));
     assert.equal((await ack(saboteur, 'sabotage:guess', { key, answer: target.id })).ok, false);
     const answer = n % 2 ? secret(guesser).answers.find(s => s.id !== target.id).id : target.id;
@@ -309,6 +316,7 @@ test('a missing ordinary contributor also discards a round; repeated timeouts ad
   const complete = await phase(f.display, 'finished');
   assert.deepEqual(complete.match, { rounds: 4, completed: 4, group: 0, sabotage: 0 });
   assert.deepEqual(complete.final.awards, []);
+  assert.deepEqual(complete.final.accidental, { total: 0, players: [] });
   assert.equal(f.display.states.filter(s => s.phase === 'result' || s.phase === 'listening').length, 0);
   assert.equal(new Set(f.display.states.filter(s => s.phase === 'skipped').map(s => s.round.key)).size, 4);
   assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
@@ -457,7 +465,8 @@ test('two and three human matches fill four seats, use role-aware unique bot sou
       const targetLabels = target.soundIds.map(id => content.sounds[id].label.en);
       for (const clip of botClips) {
         if (clip.sabotage) {
-          const possible = target.alternatives.flatMap(a => a.soundIds).map(id => content.sounds[id].label.en);
+          const decoy = content.scenarios.find(s => s.id === result.round.result.answerOptions.find(a => a.decoy).id);
+          const possible = decoy.soundIds.map(id => content.sounds[id].label.en);
           assert.ok(possible.includes(clip.label.en));
         } else assert.ok(targetLabels.includes(clip.label.en));
       }
@@ -532,6 +541,7 @@ test('same target can present many different plausible answer sets', async t => 
   const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 2**32; };
   const f = await room(t, 2, { random });
   const seen = new Map();
+  assert.equal((await ack(f.host, 'sabotage:settings', { choosing: 0, guessing: 0, difficulty: 'hard', turns: 1 })).ok, true);
   for (let n = 0; n < 16; n++) {
     assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
     const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
@@ -544,7 +554,7 @@ test('same target can present many different plausible answer sets', async t => 
     const answers = secret(guesser).answers.map(a => a.id);
     assert.equal(new Set(answers).size, 4);
     assert.ok(answers.includes(target.id));
-    assert.ok(answers.every(id => id === target.id || target.alternatives.some(a => a.id === id)));
+    assert.ok(answers.every(id => id === target.id || target.hardAlternatives.some(a => a.id === id)));
     const variants = seen.get(target.id) ?? new Set();
     variants.add(answers.sort().join(',')); seen.set(target.id, variants);
     assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
@@ -674,4 +684,82 @@ test('configurable turns rotate fairly, recycle target pool, and publish human-o
   assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
   assert.equal((await phase(f.display, 'choosing')).match.completed, 0);
   assert.equal(last(f.display).final, null);
+});
+
+test('easy and hard use their own answer pools; round review exposes exactly the options and accidental picks only after reveal', async t => {
+  for (const difficulty of ['standard', 'hard']) {
+    const f = await room(t, 4);
+    const settings = { choosing: 0, guessing: 0, difficulty, turns: 1 };
+    assert.equal((await ack(f.host, 'sabotage:settings', settings)).ok, true);
+    assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
+    const accidental = new Map();
+    for (let n = 0; n < 4; n++) {
+      const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
+      await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
+      const guesser = f.players.find(p => secret(p).role === 'guesser');
+      const writers = f.players.filter(p => p !== guesser);
+      const target = targetOf(writers[0]);
+      const soundboard = secret(writers[0]).sounds;
+      assert.ok(soundboard.every(s => Object.keys(s).length === 2), 'no core/decoy classifications on phones');
+      if (difficulty === 'standard') assert.ok(soundboard.length <= 15);
+      assert.ok(target.soundIds.every(id => soundboard.some(s => s.id === id)));
+      assert.equal(choosing.round.result, null);
+      const used = new Set();
+      const saboteur = writers.find(p => secret(p).role === 'saboteur');
+      const intendedDecoy = secret(saboteur).decoy;
+      const designers = writers.filter(p => p !== saboteur);
+      const confusing = designers[0];
+      const offTarget = soundboard.find(s => !target.soundIds.includes(s.id));
+      assert.ok(offTarget);
+      assert.equal((await pick(confusing, key, offTarget.id)).ok, true);
+      used.add(offTarget.id);
+      accidental.set(confusing.nickname, (accidental.get(confusing.nickname) ?? 0) + 1);
+      const core = soundboard.find(s => target.soundIds.includes(s.id));
+      assert.equal((await pick(designers[1], key, core.id)).ok, true);
+      used.add(core.id);
+      const misleading = soundboard.find(s => !used.has(s.id) && !target.soundIds.includes(s.id)) ??
+        soundboard.find(s => !used.has(s.id));
+      assert.equal((await pick(saboteur, key, misleading.id)).ok, true);
+      const listening = await phase(f.display, 'listening');
+      assert.equal(listening.round.result, null);
+      await play(f, key, guesser);
+      if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
+      const answers = secret(guesser).answers;
+      assert.equal(last(f.display).round.result, null);
+      const pool = difficulty === 'standard' ? target.easyAlternatives : target.hardAlternatives.map(a => a.id);
+      assert.ok(answers.every(a => a.id === target.id || pool.includes(a.id)));
+      assert.equal(answers.filter(a => a.id !== target.id).length, 3);
+      assert.ok(answers.every(a => Object.keys(a).length === 2), 'no answer annotations before reveal');
+      const chosen = n % 2 ? answers.find(a => a.id !== target.id) : answers.find(a => a.id === target.id);
+      assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: chosen.id })).ok, true);
+      const state = await phase(f.display, 'result');
+      const result = state.round.result;
+      assert.equal(state.final, null);
+      assert.deepEqual(result.answerOptions.map(({id,name}) => ({id,name})), answers);
+      assert.equal(result.answerOptions.find(a => a.correct).id, target.id);
+      assert.equal(result.answerOptions.find(a => a.chosen).id, chosen.id);
+      assert.deepEqual(result.answerOptions.find(a => a.decoy).name, intendedDecoy);
+      assert.deepEqual(result.soundOptions.map(({id,label}) => ({id,label})), soundboard);
+      assert.equal(result.soundOptions.filter(s => s.used).length, result.clips.length);
+      assert.ok(result.soundOptions.every(s => s.onTarget === target.soundIds.includes(s.id)));
+      assert.ok(result.clips.every(c => c.onTarget === target.soundIds.some(id => content.sounds[id].label.en === c.label.en)));
+      assert.deepEqual(result.clips.filter(c => c.accidental).map(c => c.author), [confusing.nickname]);
+      assert.equal(result.clips.find(c => c.author === designers[1].nickname).accidental, false);
+      assert.ok(result.clips.filter(c => c.sabotage).every(c => !c.accidental));
+      if (n === 0) {
+        const observer = await f.connect();
+        assert.deepEqual(last(observer).round.result, result);
+      }
+      await nextRound(f.players, key);
+    }
+    const done = await phase(f.display, 'finished');
+    assert.equal(done.final.accidental.total, 4);
+    assert.deepEqual(new Map(done.final.accidental.players.map(p => [p.nickname, p.count])), accidental);
+    const award = done.final.awards.find(a => a.kind === 'confusion');
+    const max = Math.max(...accidental.values());
+    assert.equal(award.value, max);
+    assert.deepEqual(new Set(award.names), new Set([...accidental].filter(([,n]) => n === max).map(([name]) => name)));
+    assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
+    assert.equal((await phase(f.display, 'lobby')).final, null);
+  }
 });

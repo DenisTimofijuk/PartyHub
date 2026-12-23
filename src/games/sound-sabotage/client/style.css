@@ -120,3 +120,18 @@
 .sound-awards article small,.sound-no-awards { color:#d5c1e0; }
 .sound-phone .sound-awards > div { grid-template-columns:1fr; }
 @media(prefers-reduced-motion:reduce) { .sound-celebrate .sound-final-prize,.sound-celebrate .sound-smoke i { animation:none; } .sound-fireworks { display:none; } }
+
+/* Only revealed rounds have a reference board. The actual selection screen stays anonymous. */
+.sound-revealed-clips [data-accidental] { border-color:#e9ba68; background:#45342e; }
+.sound-discussion { margin-top:.85rem; padding-top:.7rem; border-top:1px solid var(--sound-line); }
+.sound-discussion h3 { margin:.25rem 0 .65rem; color:var(--library-gold); font-size:clamp(1.05rem,2vw,1.4rem); }
+.sound-discussion h4 { margin:.6rem 0 .35rem; font-size:1rem; }
+.sound-discussion .sound-helper { margin:.3rem 0 .55rem; color:#d5c1e0; font-size:.88rem; }
+.sound-review-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.75rem),1fr)); gap:.4rem; }
+.sound-review-grid.answers { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+.sound-review-grid li { display:grid; align-content:start; gap:.3rem; padding:.5rem .65rem; border:1px solid var(--sound-line); background:#221335; border-radius:.6rem; font-size:.86rem; overflow-wrap:anywhere; }
+.sound-review-grid li[data-target] { border-color:#68c7b88c; background:#183f40; }
+.sound-review-grid li[data-used] { box-shadow:inset 0 0 0 1px #ffce27; }
+.sound-review-grid li > small { color:#e4c69f; font-size:.74rem; }
+.sound-chaos-summary { color:#e4c69f; font-size:.9rem; margin:.65rem 0 0; overflow-wrap:anywhere; }
+.sound-phone .sound-review-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
