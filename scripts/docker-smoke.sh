@@ -32,6 +32,7 @@ for (const [prefix, api] of [
   ["/codenames-pictures", "/api/codenames-rooms"],
   ["/split-sketch", "/api/split-sketch-rooms"],
   ["/clue-lantern", "/api/clue-lantern-rooms"],
+  ["/sound-sabotage", "/api/sound-sabotage-rooms"],
 ]) {
   const creation = await request(api, { method: "POST" });
   assert.equal(creation.status, 201, api);
@@ -43,9 +44,13 @@ for (const [prefix, api] of [
   for (const path of [prefix, `${prefix}/${id}`, `${prefix}/${id}/join`]) await page(path);
 }
 
+const audio = await request("/sound-sabotage/sounds/dragon-studio-rooster-crowing-364473.mp3", { method: "HEAD" });
+assert.equal(audio.status, 200);
+assert.equal(audio.headers.get("content-type"), "audio/mpeg");
+
 const handshake = await request("/socket.io/?EIO=4&transport=polling");
 assert.equal(handshake.status, 200);
 const packet = await handshake.text();
 assert.equal(packet[0], "0");
 assert.ok(JSON.parse(packet.slice(1)).sid);
-console.log("Micro Racing, Codenames: Pictures, Split Sketch, Clue Lantern, and Socket.IO smoke checks passed.");'
+console.log("Micro Racing, Codenames: Pictures, Split Sketch, Clue Lantern, Sound Sabotage, and Socket.IO smoke checks passed.");'

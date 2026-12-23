@@ -1,3 +1,5 @@
+import { soundViews } from '../games/sound-sabotage/client/sound-sabotage.js';
+import '../games/sound-sabotage/client/style.css';
 import { lanternViews } from '../games/clue-lantern/client/clue-lantern.js';
 import '../games/clue-lantern/client/style.css';
 import { readDirectoryPath, readRoomPath, type RoomGame } from '../shared/lobby.js';
@@ -26,6 +28,7 @@ const views: Record<RoomGame, {
   'codenames-pictures': picturesViews,
   'split-sketch': sketchViews,
   'clue-lantern': lanternViews,
+  'sound-sabotage': soundViews,
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;

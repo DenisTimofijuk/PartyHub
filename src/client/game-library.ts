@@ -15,6 +15,10 @@ const details: Record<RoomGame, { description: string; players: string; style: s
     description: 'Draw a piece on your phone. Can your guesser name the picture?',
     players: '2–8 players', style: 'Co-op or Team Battle', genre: 'Drawing',
   },
+  'sound-sabotage': {
+    description: 'Listen carefully. One player is secretly misleading your team!',
+    players: '2–8 players', style: 'Hidden role', genre: 'Sound guessing',
+  },
   'clue-lantern': {
     description: 'Give unique clues and guess the word before the lantern goes dark!',
     players: '3–8 players', style: 'Cooperative or Team Battle', genre: 'Word game',
