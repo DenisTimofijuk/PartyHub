@@ -122,7 +122,7 @@ test('four-player full match rotates roles, isolates secrets, rejects stale inpu
   assert.deepEqual((await phase(display, 'choosing')).match, { rounds: 4, completed: 0, group: 0, sabotage: 0 });
 });
 
-test('eight-player cap, private reconnect, offline contributor completion and host playback recovery', async t => {
+test('eight-player cap, all assigned contributors reconnect and host playback recovery', async t => {
   const f = await room(t, 8);
   const extra = await f.connect();
   assert.equal((await ack(extra, 'player:join', { nickname: 'Nine' })).ok, false);
@@ -140,66 +140,65 @@ test('eight-player cap, private reconnect, offline contributor completion and ho
   assert.equal(secret(restore).selected, selection.selected);
   assert.deepEqual(secret(restore).target, selection.target);
   for (const [i, writer] of writers.filter(p => p !== first && p !== missing).entries()) assert.equal((await pick(writer, key, secret(writer).sounds[i + 1].id)).ok, true);
+  assert.equal(last(f.display).phase, 'choosing');
+  assert.equal(last(f.display).round.selectedCount, 6);
+  assert.equal(last(f.display).round.requiredCount, 7);
+  const restoredMissing = await f.connect();
+  assert.equal((await ack(restoredMissing, 'player:resume', { token: missing.token })).ok, true);
+  assert.equal(secret(restoredMissing).canSelect, true);
+  assert.equal((await pick(restoredMissing, key, secret(restoredMissing).sounds[6].id)).ok, true);
   const listening = await phase(f.display, 'listening');
-  assert.equal(listening.round.clipCount, 6);
+  assert.equal(listening.round.clipCount, 7);
   assert.equal((await ack(f.host, 'sabotage:play', { key })).ok, true);
   assert.equal((await ack(f.host, 'sabotage:play', { key })).ok, false);
   const reset = until(f.display.socket, 'sabotage:state', s => s.phase === 'listening' && !s.round.playing);
   f.host.socket.disconnect(); await reset;
   assert.equal((await ack(f.host = await f.connect(true), 'sabotage:play', { key })).ok, true);
   assert.equal((await ack(f.host, 'sabotage:stop', { key })).ok, true);
-  assert.equal((await play(f, key)).length, 6);
+  assert.equal((await play(f, key)).length, 7);
   const guesser = f.players.find(p => secret(p)?.role === 'guesser');
   assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: targetOf(restore).id })).ok, true);
   assert.equal((await phase(f.display, 'result')).match.group, 1);
 });
 
-test('mandatory selection after deadline, reconnect waiting boundary and isolated teardown', async t => {
-  const f = await room(t, 4, { choosingMs: 200, guessingMs: 150 });
+test('missing saboteur discards all choices anonymously; next round waits for reconnect and room teardown stays isolated', async t => {
+  const f = await room(t, 4, { choosingMs: 350, guessingMs: 150, skippedMs: 150 });
   const otherRoom = await f.createRoom(api), other = await f.connect(true, otherRoom);
   assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
   const first = await phase(f.display, 'choosing'), key = first.round.key;
   await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
   const saboteur = f.players.find(p => secret(p).role === 'saboteur');
-  const designer = f.players.find(p => secret(p).role === 'designer');
-  const wait = until(f.display.socket, 'sabotage:state', s => s.round?.mandatoryPending);
+  const designers = f.players.filter(p => secret(p).role === 'designer');
+  const target = targetOf(designers[0]);
+  for (const [i, designer] of designers.entries()) assert.equal((await pick(designer, key, secret(designer).sounds[i].id)).ok, true);
   saboteur.socket.disconnect();
-  const pending = await wait;
-  assert.equal(pending.phase, 'choosing');
-  assert.equal(pending.round.deadline, null);
-  assert.equal(pending.round.selectedCount, 0);
-  assert.equal(pending.match.group + pending.match.sabotage, 0);
-  assert.equal((await pick(designer, key)).ok, false);
-  assert.equal(secret(designer).mandatory, undefined);
-  assert.equal(secret(designer).canSelect, false);
+  const skipped = await phase(f.display, 'skipped');
+  assert.equal(skipped.round.result, null);
+  assert.equal(skipped.round.selectedCount, 0);
+  assert.equal(skipped.round.clipCount, 0);
+  assert.equal(skipped.match.completed, 1);
+  assert.equal(skipped.match.group + skipped.match.sabotage, 0);
+  assert.doesNotMatch(JSON.stringify(skipped), /"target"|"decoy"|"sounds"|"saboteur"|"answers"|"file"|"author"/i);
+  assert.equal((await pick(designers[0], key, 'rooster')).ok, false);
   assert.equal((await ack(f.host, 'sabotage:play', { key })).ok, false);
+  assert.equal((await ack(f.host, 'sabotage:next', { key })).ok, false);
+  await phase(f.display, 'waiting');
   const resumed = await f.connect();
   assert.equal((await ack(resumed, 'player:resume', { token: saboteur.token })).ok, true);
-  assert.equal(secret(resumed).mandatory, true);
-  assert.equal(secret(resumed).canSelect, true);
-  assert.equal((await pick(resumed, key)).ok, true);
-  await phase(f.display, 'listening');
-  await play(f, key);
-  await phase(f.display, 'result');
-  assert.equal(last(f.display).round.result.outcome, 'timeout');
-  assert.equal(last(f.display).match.sabotage, 1);
-  f.players[f.players.indexOf(saboteur)] = Object.assign(resumed, { token: saboteur.token, nickname: saboteur.nickname });
-  f.players[3].socket.disconnect();
-  await until(f.display.socket, 'sabotage:state', s => s.roster.some(p => !p.online));
-  assert.equal((await ack(f.host, 'sabotage:next', { key })).ok, true);
-  await phase(f.display, 'waiting');
-  const joined = await f.connect();
-  assert.equal((await ack(joined, 'player:resume', { token: f.players[3].token })).ok, true);
   const choosing = await phase(f.display, 'choosing');
   const key2 = choosing.round.key;
-  const players = [...f.players.slice(0, 3), joined];
+  assert.notEqual(key2, key);
+  assert.equal(choosing.round.number, 2);
+  assert.equal(choosing.round.selectedCount, 0);
+  const players = f.players.map(p => p === saboteur ? resumed : p);
   await Promise.all(players.map(p => secret(p)?.key === key2 ? null : until(p.socket, 'sabotage:private', v => v?.key === key2)));
-  const writer = players.find(p => secret(p).role === 'saboteur');
-  assert.equal((await pick(writer, key2)).ok, true);
-  assert.equal((await phase(f.display, 'listening')).round.clipCount, 1);
+  const writers = players.filter(p => secret(p).role !== 'guesser');
+  assert.notEqual(targetOf(writers[0]).id, target.id);
+  for (const [i, writer] of writers.entries()) assert.equal((await pick(writer, key2, secret(writer).sounds[i].id)).ok, true);
+  assert.equal((await phase(f.display, 'listening')).round.clipCount, 3);
   await play(f, key2);
   assert.equal((await phase(f.display, 'result')).round.result.outcome, 'timeout');
-  assert.equal(last(f.display).match.sabotage, 2);
+  assert.equal(last(f.display).match.sabotage, 1);
   assert.equal((await ack(f.host, 'sabotage:next', { key: key2 })).ok, true);
   const ended = signal(f.display.socket, 'room:closed');
   assert.equal((await ack(f.host, 'room:end')).ok, true);
@@ -226,7 +225,6 @@ test('host configures both timers including unlimited; duplicate races lock one 
   assert.equal(choosing.round.deadline, null);
   await sleep(180);
   assert.equal(last(display).phase, 'choosing');
-  assert.equal(last(display).round.mandatoryPending, false);
   assert.equal((await ack(host, 'sabotage:settings', { choosing: 60, guessing: 60 })).ok, false);
   const writers = players.filter(p => secret(p).role !== 'guesser');
   const guesser = players.find(p => secret(p).role === 'guesser');
@@ -259,17 +257,26 @@ test('host configures both timers including unlimited; duplicate races lock one 
   assert.deepEqual((await phase(display, 'lobby')).settings, settings);
 });
 
-test('selection clock expiry with a committed saboteur releases distinct available sounds', async t => {
-  const f = await room(t, 4, { choosingMs: 300, guessingMs: 500 });
+test('a missing ordinary contributor also discards a round; repeated timeouts advance to a scoreless finish', async t => {
+  const f = await room(t, 4, { choosingMs: 250, skippedMs: 100 });
   assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
   const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
   await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
-  const saboteur = f.players.find(p => secret(p).role === 'saboteur'), designer = f.players.find(p => secret(p).role === 'designer');
+  const saboteur = f.players.find(p => secret(p).role === 'saboteur');
+  const [a, b] = f.players.filter(p => secret(p).role === 'designer');
   assert.equal((await pick(saboteur, key)).ok, true);
-  const listening = await phase(f.display, 'listening');
-  assert.equal(listening.round.clipCount, 1);
-  assert.equal(listening.round.mandatoryPending, false);
-  assert.equal((await pick(designer, key, 'rooster')).ok, false);
+  assert.equal((await pick(a, key, secret(a).sounds[1].id)).ok, true);
+  const skipped = await phase(f.display, 'skipped');
+  assert.equal(skipped.match.completed, 1);
+  assert.equal(skipped.round.clipCount, 0);
+  assert.equal(skipped.round.result, null);
+  assert.equal((await pick(b, key, 'rooster')).ok, false);
+  const complete = await phase(f.display, 'finished');
+  assert.deepEqual(complete.match, { rounds: 4, completed: 4, group: 0, sabotage: 0 });
+  assert.equal(f.display.states.filter(s => s.phase === 'result' || s.phase === 'listening').length, 0);
+  assert.equal(new Set(f.display.states.filter(s => s.phase === 'skipped').map(s => s.round.key)).size, 4);
+  assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
+  assert.equal((await phase(f.display, 'lobby')).match, null);
 });
 
 test('independent configured durations become real server deadlines in each phase', async t => {
@@ -288,4 +295,34 @@ test('independent configured durations become real server deadlines in each phas
   const guessing = last(f.display);
   assert.ok(guessing.round.deadline - guessing.serverNow <= 90_000 && guessing.round.deadline - guessing.serverNow > 89_900);
   assert.deepEqual(guessing.settings, settings);
+});
+
+test('players offline at a new round boundary are not assigned mid-round', async t => {
+  const f = await room(t, 5);
+  assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
+  const first = await phase(f.display, 'choosing'), key = first.round.key;
+  await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
+  const writers = f.players.filter(p => secret(p).role !== 'guesser');
+  for (const [i, writer] of writers.entries()) assert.equal((await pick(writer, key, secret(writer).sounds[i].id)).ok, true);
+  await phase(f.display, 'listening'); await play(f, key);
+  const guesser = f.players.find(p => secret(p).role === 'guesser');
+  assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: targetOf(writers[0]).id })).ok, true);
+  await phase(f.display, 'result');
+  const absent = f.players[4];
+  absent.socket.disconnect();
+  await until(f.display.socket, 'sabotage:state', s => s.roster.some(p => !p.online));
+  assert.equal((await ack(f.host, 'sabotage:next', { key })).ok, true);
+  const second = await phase(f.display, 'choosing');
+  assert.equal(second.round.requiredCount, 3);
+  const restored = await f.connect();
+  assert.equal((await ack(restored, 'player:resume', { token: absent.token })).ok, true);
+  assert.equal(secret(restored), null);
+  const key2 = second.round.key;
+  assert.equal((await ack(restored, 'sabotage:select', { key: key2, sound: 'rooster' })).ok, false);
+  const stillConnected = f.players.filter(p => p !== absent);
+  await Promise.all(stillConnected.map(p => secret(p)?.key === key2 ? null : until(p.socket, 'sabotage:private', v => v?.key === key2)));
+  for (const [i, writer] of stillConnected.filter(p => secret(p).role !== 'guesser').entries()) {
+    assert.equal((await pick(writer, key2, secret(writer).sounds[i].id)).ok, true);
+  }
+  assert.equal((await phase(f.display, 'listening')).round.clipCount, 3);
 });

@@ -95,4 +95,3 @@
 .sound-room:not(.room-entry) .sound-choice[data-taken] { color:#b8aabf; background:#39323e; border-color:#8b7e9270; opacity:.72; }
 .sound-room:not(.room-entry) .sound-choice[data-own] { color:#fff7ea; background:#604729; border-color:var(--library-gold); opacity:1; }
 .sound-choice .sound-taken-label { font-size:.72em; color:#dad0e0; }
-.sound-mandatory { background:#63394a; border:1px solid #ffc27b; border-radius:.7rem; padding:.7rem; font-weight:900; color:#fff0c8; }

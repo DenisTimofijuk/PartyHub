@@ -8,13 +8,13 @@ type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type MemberSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Match = { players: LobbyPlayer[]; completed: number; group: number; sabotage: number;
   guessed: Set<string>; sabotageCounts: Map<string, number>; used: Set<string> };
-type Round = { key: number; number: number; guesser: LobbyPlayer; saboteur: LobbyPlayer;
+type Round = { key: number; number: number; guesser: LobbyPlayer; saboteur: LobbyPlayer; contributors: LobbyPlayer[];
   target: SoundScenario; decoy: SoundScenario; options: string[]; answers: SoundScenario[];
-  picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; mandatoryPending: boolean; result: SoundResult | null };
-export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; random?: () => number }
+  picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; result: SoundResult | null };
+export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
 export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPlayer[],
-  content: SoundContent, { choosingMs, guessingMs, random = Math.random }: SoundTestOptions = {}): LobbyGame {
+  content: SoundContent, { choosingMs, guessingMs, skippedMs = 3000, random = Math.random }: SoundTestOptions = {}): LobbyGame {
   let phase: SoundPhase = 'lobby';
   let settings: SoundSettings = { ...soundDefaults };
   let match: Match | null = null, round: Round | null = null;
@@ -41,7 +41,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
       })),
       match: match && { rounds: match.players.length, completed: match.completed, group: match.group, sabotage: match.sabotage },
       round: round && { key: round.key, number: round.number, guesser: round.guesser.nickname,
-        deadline: round.deadline, selectedCount: round.picks.size, mandatoryPending: round.mandatoryPending, clipCount: round.sequence.length, playing: audioOwner !== null, result: round.result },
+        deadline: round.deadline, selectedCount: round.picks.size, requiredCount: round.contributors.length, clipCount: round.sequence.length, playing: audioOwner !== null, result: round.result },
     };
   }
   function privateView(player: LobbyPlayer): SoundPrivate | null {
@@ -49,14 +49,14 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const r = round;
     if (r.guesser === player) return { key: r.key, role: 'guesser',
       ...(phase === 'guessing' ? { answers: r.answers.map(({ id, name }) => ({ id, name })) } : {}) };
+    if (!r.contributors.includes(player)) return null;
     const role = r.saboteur === player ? 'saboteur' : 'designer';
     return { key: r.key, role, target: r.target.name,
       ...(role === 'saboteur' ? { decoy: r.decoy.name } : {}),
       ...(phase === 'choosing' ? { sounds: r.options.map(id => ({ id, label: content.sounds[id].label })),
         // The choices are anonymous: never disclose who reserved a sound.
         taken: [...r.picks.values()],
-        canSelect: !r.picks.has(player.id) && (!r.mandatoryPending || role === 'saboteur'),
-        ...(role === 'saboteur' && r.mandatoryPending ? { mandatory: true } : {}) } : {}),
+        canSelect: !r.picks.has(player.id) } : {}),
       selected: r.picks.get(player.id) };
   }
   function publish() {
@@ -77,13 +77,9 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     if (!round || round.deadline === null) return;
     const remaining = round.deadline - Date.now();
     if (remaining > 0) { timer = setTimeout(expire, remaining); timer.unref(); return; }
-    if (phase === 'choosing') {
-      // Only a missing saboteur may extend a timed selection phase.
-      stopTimer(); round.deadline = null;
-      if (round.picks.has(round.saboteur.id)) beginListening();
-      else { round.mandatoryPending = true; publish(); }
-    }
+    if (phase === 'choosing') discardRound();
     else if (phase === 'guessing') finish('timeout', null);
+    else if (phase === 'skipped') beginRound();
   }
   function checkDeadline() {
     if (round?.deadline !== null && round?.deadline !== undefined && Date.now() >= round.deadline) expire();
@@ -104,22 +100,28 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     match.used.add(target.id);
     const decoy = content.scenarios.find(s => s.id === target.relatedScenarioId)!;
     const answers = shuffled([target, decoy, ...shuffled(content.scenarios.filter(s => s !== target && s !== decoy)).slice(0, 2)]);
-    round = { key: ++serial, number: match.completed + 1, guesser, saboteur, target, decoy,
+    round = { key: ++serial, number: match.completed + 1, guesser, saboteur, contributors: connected.filter(p => p !== guesser), target, decoy,
       options: shuffled([...new Set([...target.soundIds, ...decoy.soundIds])]), answers,
-      picks: new Map(), sequence: [], deadline: null, mandatoryPending: false, result: null };
+      picks: new Map(), sequence: [], deadline: null, result: null };
     phase = 'choosing'; arm(settings.choosing === 0 ? 0 : choosingMs ?? settings.choosing * 1000); publish();
   }
   function beginListening() {
-    if (!round || phase !== 'choosing' || !round.picks.has(round.saboteur.id)) return;
-    stopTimer(); round.deadline = null; round.mandatoryPending = false;
+    if (!round || phase !== 'choosing' || round.picks.size !== round.contributors.length) return;
+    stopTimer(); round.deadline = null;
     round.sequence = shuffled([...round.picks]);
     phase = 'listening'; publish();
   }
   function maybeListen() {
     if (!round || !match || phase !== 'choosing') return;
-    const connected = match.players.filter(p => p !== round!.guesser && online(p));
-    if (round.picks.has(round.saboteur.id) && (round.mandatoryPending || connected.every(p => round!.picks.has(p.id)))) beginListening();
+    if (round.picks.size === round.contributors.length) beginListening();
     else publish();
+  }
+  function discardRound() {
+    if (!match || !round || phase !== 'choosing') return;
+    // Discard all selections. Never publish result/roles/target/author details for skipped rounds.
+    round.picks.clear(); round.sequence = []; round.result = null;
+    match.completed++;
+    phase = 'skipped'; arm(skippedMs); publish();
   }
   function finish(outcome: SoundResult['outcome'], answer: SoundScenario | null) {
     if (!match || !round || phase !== 'guessing') return;
@@ -183,8 +185,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (typeof reply !== 'function') return;
         if (!valid(request, 'choosing')) return reply(stale());
         const member = player();
-        if (!member || !match!.players.includes(member) || member === round!.guesser || round!.picks.has(member.id)
-          || (round!.mandatoryPending && member !== round!.saboteur)
+        if (!member || !round!.contributors.includes(member) || round!.picks.has(member.id)
           || typeof request.sound !== 'string' || !round!.options.includes(request.sound)) return reply(error('Choose one available sound.'));
         // Socket actions are serialized on the server; the first accepted selection wins.
         if ([...round!.picks.values()].includes(request.sound)) return reply(error('That sound was already selected. Choose another.'));

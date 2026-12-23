@@ -6,7 +6,7 @@ export type SoundDuration = typeof SOUND_DURATIONS[number]; // 0 = no time limit
 export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration }
 export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30 };
 export type SoundRole = 'designer' | 'saboteur' | 'guesser';
-export type SoundPhase = 'lobby' | 'choosing' | 'listening' | 'guessing' | 'result' | 'waiting' | 'finished';
+export type SoundPhase = 'lobby' | 'choosing' | 'listening' | 'guessing' | 'result' | 'skipped' | 'waiting' | 'finished';
 export interface SoundResult {
   target: Bilingual;
   guess: Bilingual | null;
@@ -21,7 +21,7 @@ export interface SoundState {
   roster: { id: string; nickname: string; online: boolean }[];
   match: { rounds: number; completed: number; group: number; sabotage: number } | null;
   round: { key: number; number: number; guesser: string; deadline: number | null;
-    selectedCount: number; mandatoryPending: boolean; clipCount: number; playing: boolean; result: SoundResult | null } | null;
+    selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; result: SoundResult | null } | null;
   available: boolean;
 }
 export interface SoundPrivate {
@@ -33,7 +33,6 @@ export interface SoundPrivate {
   selected?: string;
   taken?: string[];
   canSelect?: boolean;
-  mandatory?: boolean;
   answers?: ScenarioChoice[];
 }
 export type SoundReply = { ok: true } | { ok: false; message: string };
