@@ -1,3 +1,5 @@
+import { attachSoundRoom, type SoundTestOptions } from '../games/sound-sabotage/server/sound-room.js';
+import { loadSoundContent } from '../games/sound-sabotage/server/sound-content.js';
 import { attachLanternRoom, type LanternTestOptions } from '../games/clue-lantern/server/lantern-room.js';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -14,7 +16,7 @@ import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
 const assetTypes: Record<string, string> = {
-  gif: 'image/gif',
+  gif: 'image/gif', mp3: 'audio/mpeg',
   js: 'text/javascript', css: 'text/css', webp: 'image/webp', svg: 'image/svg+xml', woff: 'font/woff',
 };
 
@@ -25,8 +27,10 @@ export function createApp(
   picturesDirectory?: string,
   sketchDurations?: SketchDurations,
   lanternOptions?: LanternTestOptions,
+  soundOptions?: SoundTestOptions,
 ) {
   const sketchTargets = loadSketchTargets();
+  const soundContent = loadSoundContent();
   const pictures = createPicturesAssets(rulebookFile, picturesDirectory);
   if (joinOrigin && !isPhoneOrigin(joinOrigin)) {
     throw new Error('PARTYHUB_JOIN_ORIGIN must be an HTTP(S) origin reachable by phones (no path or localhost).');
@@ -64,7 +68,8 @@ export function createApp(
     const asset = path?.match(/^\/assets\/[\w-]+\.(js|css|webp)$/)
       ?? path?.match(/^\/game-covers\/[a-z0-9-]+\.(webp)$/)
       ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff|webp)$/)
-      ?? path?.match(/^\/clue-lantern\/lantern-stars\.(webp|gif)$/);
+      ?? path?.match(/^\/clue-lantern\/lantern-stars\.(webp|gif)$/)
+      ?? path?.match(/^\/sound-sabotage\/sounds\/[a-zA-Z0-9_-]+\.(mp3)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
       const body = await readFile(new URL(page ? 'index.html' : path!.slice(1), clientDir));
@@ -85,6 +90,7 @@ export function createApp(
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
     'split-sketch': (watchers, roster) => attachSketchRounds(io, watchers, roster, sketchTargets, sketchDurations),
+    'sound-sabotage': (watchers, roster) => attachSoundRoom(io, watchers, roster, soundContent, soundOptions),
     'clue-lantern': (watchers, roster) => attachLanternRoom(io, watchers, roster, lanternOptions),
   }, hostAbsentMs);
   return { server, io };

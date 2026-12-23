@@ -10,6 +10,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Codenames: Pictures | Two teams guess pictures together. The shared screen shows the board; only spymasters see the private key. |
 | Split Sketch | 2–8 players take turns guessing. Everyone else draws a separate piece, and the shared screen reveals the combined picture. |
 | Clue Lantern | 3–8 players write secret clues. Duplicates are eliminated, and the guesser sees all unique clues at once. Play together or race another team. |
+| Sound Sabotage | 4–8 players choose secret sounds; one saboteur tries to mislead the guesser. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -87,6 +88,14 @@ The guesser gets one final attempt. The answer may be multiple words, in English
 
 The global clock never pauses. If fewer than two teammates are connected between rounds, their side waits without interrupting the other team. Reconnecting teammates keep their votes in the same round. The most correct guesses at the deadline wins; equal scores are a draw. **Play again** keeps team assignments. **Return to lobby** lets connected players change teams or switch modes.
 
+### Sound Sabotage
+
+Host a room with 4–8 connected players. Each round a rotating guesser waits while the other phones privately receive the same bilingual location. One secretly assigned saboteur also receives a plausible wrong location. Pick and confirm one labelled sound in 30 seconds; unsubmitted sounds are omitted. Phones never play any audio.
+
+On the host TV, press **Play sounds** to hear the anonymous selections in shuffled order, up to six seconds each. This user gesture unlocks browser audio. If interrupted, press **Stop playback** and play again from the beginning. After playback, the guesser gets 30 seconds to choose one of four bilingual locations. Correct answers score one group point; wrong or timed-out guesses score one sabotage point. An empty round scores neither. Results reveal the actual location, saboteur and authors of the sounds. The host advances each round; one round per initial player. The next round waits for at least four connected players. Return to the lobby to replay without rejoining.
+
+The [content map](src/games/sound-sabotage/server/content/scenarios.json) references the 50 supplied MP3s. There is no runtime internet dependency. The owner supplied the audio and confirmed free use; individual redistributability has not been independently verified. Review the [collection notes](src/games/sound-sabotage/server/content/README.md) before publishing.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):
@@ -96,7 +105,7 @@ docker login -u denistimofijuk
 npm run docker:publish
 ```
 
-`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for all four games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
+`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for all five games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
 
 After a successful push, install the matching image in TrueNAS Custom App: repository `denistimofijuk/partyhub`, tag `0.1.0` for the first release (use the actual published version thereafter), container port `3000/TCP`, and an available host port, e.g. `3000`. No privileged access or mounts are required for numbered cards. Use the optional read-only mounts above for local artwork and the rulebook. For private images configure pull credentials in TrueNAS. Open the host's LAN IP and mapped port in the browser; set `PARTYHUB_JOIN_ORIGIN` only if needed. Publication and real-device acceptance are separate steps.
 

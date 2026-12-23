@@ -1,3 +1,4 @@
+import type { SoundClientEvents, SoundServerEvents } from '../games/sound-sabotage/shared/sabotage.js';
 import type { LanternClientEvents, LanternServerEvents } from '../games/clue-lantern/shared/lantern.js';
 import type { SketchClientEvents, SketchServerEvents } from '../games/split-sketch/shared/sketch.js';
 import type { PicturesClientEvents, PicturesJoinOptions, PicturesServerEvents } from '../games/codenames-pictures/shared/codenames-pictures.js';
@@ -9,6 +10,7 @@ export const ROOM_GAMES = {
   'codenames-pictures': { path: '/codenames-pictures', api: '/api/codenames-rooms', name: 'Codenames: Pictures', hostPrefix: 'partyhub:codenames-pictures:room-host:' },
   'split-sketch': { path: '/split-sketch', api: '/api/split-sketch-rooms', name: 'Split Sketch', hostPrefix: 'partyhub:split-sketch:room-host:' },
   'clue-lantern': { path: '/clue-lantern', api: '/api/clue-lantern-rooms', name: 'Clue Lantern', hostPrefix: 'partyhub:clue-lantern:room-host:' },
+  'sound-sabotage': { path: '/sound-sabotage', api: '/api/sound-sabotage-rooms', name: 'Sound Sabotage', hostPrefix: 'partyhub:sound-sabotage:room-host:' },
 } as const;
 export type RoomGame = keyof typeof ROOM_GAMES;
 export const DEFAULT_ROOM_GAME: RoomGame = 'micro-racing'; // Legacy Socket.IO clients may omit the game.
@@ -43,13 +45,13 @@ type JoinReply =
   | { ok: true; nickname: string; token: string }
   | { ok: false; message: string; retryable?: true };
 
-export interface ServerEvents extends RacingServerEvents, PicturesServerEvents, SketchServerEvents, LanternServerEvents {
+export interface ServerEvents extends RacingServerEvents, PicturesServerEvents, SketchServerEvents, LanternServerEvents, SoundServerEvents {
   'room:role': (host: boolean) => void;
   'room:closed': () => void;
   'lobby:state': (snapshot: LobbySnapshot) => void;
 }
 
-export interface ClientEvents extends RacingClientEvents, PicturesClientEvents, SketchClientEvents, LanternClientEvents {
+export interface ClientEvents extends RacingClientEvents, PicturesClientEvents, SketchClientEvents, LanternClientEvents, SoundClientEvents {
   'room:end': (reply: (result: { ok: true } | { ok: false; message: string }) => void) => void;
   'lobby:watch': () => void;
   'player:join': (payload: JoinRequest, reply: (result: JoinReply) => void) => void;
