@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import type { SoundPrivate, SoundPhase, SoundResult, SoundState, SoundReply, RoundRequest } from '../shared/sabotage.js';
+import { SOUND_DURATIONS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest } from '../shared/sabotage.js';
 import type { SoundContent, SoundScenario } from './sound-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
@@ -10,12 +10,13 @@ type Match = { players: LobbyPlayer[]; completed: number; group: number; sabotag
   guessed: Set<string>; sabotageCounts: Map<string, number>; used: Set<string> };
 type Round = { key: number; number: number; guesser: LobbyPlayer; saboteur: LobbyPlayer;
   target: SoundScenario; decoy: SoundScenario; options: string[]; answers: SoundScenario[];
-  picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; result: SoundResult | null };
+  picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; mandatoryPending: boolean; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; random?: () => number }
 
 export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPlayer[],
-  content: SoundContent, { choosingMs = 30_000, guessingMs = 30_000, random = Math.random }: SoundTestOptions = {}): LobbyGame {
+  content: SoundContent, { choosingMs, guessingMs, random = Math.random }: SoundTestOptions = {}): LobbyGame {
   let phase: SoundPhase = 'lobby';
+  let settings: SoundSettings = { ...soundDefaults };
   let match: Match | null = null, round: Round | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let audioTimer: ReturnType<typeof setTimeout> | undefined;
@@ -34,13 +35,13 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   function stopAudio() { clearTimeout(audioTimer); audioTimer = undefined; audioOwner = null; }
   function snapshot(): SoundState {
     return {
-      phase, serverNow: Date.now(), available: content.available,
+      phase, serverNow: Date.now(), available: content.available, settings,
       roster: (match?.players ?? roster()).map(p => ({
-        id: p.id, nickname: p.nickname, online: online(p), submitted: round?.picks.has(p.id) ?? false,
+        id: p.id, nickname: p.nickname, online: online(p),
       })),
       match: match && { rounds: match.players.length, completed: match.completed, group: match.group, sabotage: match.sabotage },
       round: round && { key: round.key, number: round.number, guesser: round.guesser.nickname,
-        deadline: round.deadline, clipCount: round.sequence.length, playing: audioOwner !== null, result: round.result },
+        deadline: round.deadline, selectedCount: round.picks.size, mandatoryPending: round.mandatoryPending, clipCount: round.sequence.length, playing: audioOwner !== null, result: round.result },
     };
   }
   function privateView(player: LobbyPlayer): SoundPrivate | null {
@@ -51,7 +52,11 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const role = r.saboteur === player ? 'saboteur' : 'designer';
     return { key: r.key, role, target: r.target.name,
       ...(role === 'saboteur' ? { decoy: r.decoy.name } : {}),
-      ...(phase === 'choosing' ? { sounds: r.options.map(id => ({ id, label: content.sounds[id].label })) } : {}),
+      ...(phase === 'choosing' ? { sounds: r.options.map(id => ({ id, label: content.sounds[id].label })),
+        // The choices are anonymous: never disclose who reserved a sound.
+        taken: [...r.picks.values()],
+        canSelect: !r.picks.has(player.id) && (!r.mandatoryPending || role === 'saboteur'),
+        ...(role === 'saboteur' && r.mandatoryPending ? { mandatory: true } : {}) } : {}),
       selected: r.picks.get(player.id) };
   }
   function publish() {
@@ -62,6 +67,8 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   function arm(ms: number) {
     stopTimer();
     if (!round) return;
+    round.deadline = null;
+    if (ms === 0) return;
     round.deadline = Date.now() + ms;
     timer = setTimeout(expire, ms);
     timer.unref();
@@ -70,7 +77,12 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     if (!round || round.deadline === null) return;
     const remaining = round.deadline - Date.now();
     if (remaining > 0) { timer = setTimeout(expire, remaining); timer.unref(); return; }
-    if (phase === 'choosing') beginListening();
+    if (phase === 'choosing') {
+      // Only a missing saboteur may extend a timed selection phase.
+      stopTimer(); round.deadline = null;
+      if (round.picks.has(round.saboteur.id)) beginListening();
+      else { round.mandatoryPending = true; publish(); }
+    }
     else if (phase === 'guessing') finish('timeout', null);
   }
   function checkDeadline() {
@@ -94,27 +106,26 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const answers = shuffled([target, decoy, ...shuffled(content.scenarios.filter(s => s !== target && s !== decoy)).slice(0, 2)]);
     round = { key: ++serial, number: match.completed + 1, guesser, saboteur, target, decoy,
       options: shuffled([...new Set([...target.soundIds, ...decoy.soundIds])]), answers,
-      picks: new Map(), sequence: [], deadline: null, result: null };
-    phase = 'choosing'; arm(choosingMs); publish();
+      picks: new Map(), sequence: [], deadline: null, mandatoryPending: false, result: null };
+    phase = 'choosing'; arm(settings.choosing === 0 ? 0 : choosingMs ?? settings.choosing * 1000); publish();
   }
   function beginListening() {
-    if (!round || phase !== 'choosing') return;
-    stopTimer(); round.deadline = null;
+    if (!round || phase !== 'choosing' || !round.picks.has(round.saboteur.id)) return;
+    stopTimer(); round.deadline = null; round.mandatoryPending = false;
     round.sequence = shuffled([...round.picks]);
-    if (!round.sequence.length) { finish('empty', null); return; }
     phase = 'listening'; publish();
   }
   function maybeListen() {
     if (!round || !match || phase !== 'choosing') return;
     const connected = match.players.filter(p => p !== round!.guesser && online(p));
-    if (round.picks.size && connected.every(p => round!.picks.has(p.id))) beginListening();
+    if (round.picks.has(round.saboteur.id) && (round.mandatoryPending || connected.every(p => round!.picks.has(p.id)))) beginListening();
     else publish();
   }
   function finish(outcome: SoundResult['outcome'], answer: SoundScenario | null) {
-    if (!match || !round || (phase !== 'guessing' && phase !== 'choosing')) return;
+    if (!match || !round || phase !== 'guessing') return;
     stopTimer(); stopAudio(); round.deadline = null;
     if (outcome === 'correct') match.group++;
-    else if (outcome !== 'empty') match.sabotage++;
+    else match.sabotage++;
     match.completed++;
     const r = round;
     r.result = {
@@ -137,6 +148,15 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   function reset() { stopTimer(); stopAudio(); round = null; match = null; phase = 'lobby'; publish(); }
   return {
     attach(socket: MemberSocket, player) {
+      socket.on('sabotage:settings', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!socket.data.host) return reply(denied());
+        if (disposed || phase !== 'lobby') return reply(stale());
+        if (!request || !SOUND_DURATIONS.includes(request.choosing) || !SOUND_DURATIONS.includes(request.guessing))
+          return reply(error('Choose valid round time limits.'));
+        settings = { choosing: request.choosing, guessing: request.guessing };
+        publish(); reply(ok);
+      });
       socket.on('sabotage:start', reply => {
         if (typeof reply !== 'function') return;
         if (!socket.data.host) return reply(denied());
@@ -164,7 +184,10 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (!valid(request, 'choosing')) return reply(stale());
         const member = player();
         if (!member || !match!.players.includes(member) || member === round!.guesser || round!.picks.has(member.id)
+          || (round!.mandatoryPending && member !== round!.saboteur)
           || typeof request.sound !== 'string' || !round!.options.includes(request.sound)) return reply(error('Choose one available sound.'));
+        // Socket actions are serialized on the server; the first accepted selection wins.
+        if ([...round!.picks.values()].includes(request.sound)) return reply(error('That sound was already selected. Choose another.'));
         round!.picks.set(member.id, request.sound);
         maybeListen(); reply(ok);
       });
@@ -188,7 +211,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (typeof reply !== 'function') return;
         if (!socket.data.host) return reply(denied());
         if (!valid(request, 'listening') || audioOwner !== socket.id) return reply(stale());
-        stopAudio(); phase = 'guessing'; arm(guessingMs); publish(); reply(ok);
+        stopAudio(); phase = 'guessing'; arm(settings.guessing === 0 ? 0 : guessingMs ?? settings.guessing * 1000); publish(); reply(ok);
       });
       socket.on('sabotage:guess', (request, reply) => {
         if (typeof reply !== 'function') return;

@@ -89,3 +89,10 @@
 .sound-locked { color:#adf0cc; font-weight:800; }
 @media(max-width:800px) { .sound-layout { grid-template-columns:minmax(0,1fr); } .sound-intro { grid-template-columns:1fr; } .sound-intro .sound-emblem { justify-self:center; } .sound-side { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); } }
 @media(prefers-reduced-motion:reduce) { .sound-wave[data-playing] i,.sound-emblem[data-playing] { animation:none; } }
+.sound-settings { display:flex; flex:1 1 100%; gap:.75rem; flex-wrap:wrap; }
+.sound-settings label { flex:0 1 14rem; display:grid; gap:.3rem; font-size:.9rem; color:#e0cbe7; }
+.sound-settings select { min-height:44px; padding:.55rem .7rem; color:var(--library-ink); background:#291a40; border:1px solid #ac8aad99; border-radius:.6rem; font:inherit; }
+.sound-room:not(.room-entry) .sound-choice[data-taken] { color:#b8aabf; background:#39323e; border-color:#8b7e9270; opacity:.72; }
+.sound-room:not(.room-entry) .sound-choice[data-own] { color:#fff7ea; background:#604729; border-color:var(--library-gold); opacity:1; }
+.sound-choice .sound-taken-label { font-size:.72em; color:#dad0e0; }
+.sound-mandatory { background:#63394a; border:1px solid #ffc27b; border-radius:.7rem; padding:.7rem; font-weight:900; color:#fff0c8; }

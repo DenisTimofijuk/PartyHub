@@ -2,7 +2,7 @@ import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.j
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import type { Bilingual, SoundPrivate, SoundReply, SoundState } from '../shared/sabotage.js';
+import { SOUND_DURATIONS, type SoundDuration, type Bilingual, type SoundPrivate, type SoundReply, type SoundState } from '../shared/sabotage.js';
 import { createSoundPlayback } from './playback.js';
 
 const game = 'sound-sabotage';
@@ -10,7 +10,7 @@ const path = '/sound-sabotage';
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const bilingual = (value: Bilingual) => `<span lang="en">${escape(value.en)}</span><small lang="lt">${escape(value.lt)}</small>`;
 const icon = '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true"><path d="M13 38h15l25-20v60L28 58H13z" fill="#ffce27" stroke="#f8d287" stroke-width="2"/><path d="M62 36a20 20 0 0 1 0 24m9-37a36 36 0 0 1 0 50m9-61a50 50 0 0 1 0 72" stroke="#72e1d7" stroke-width="4" stroke-linecap="round"/></svg>';
-const rules = '<ol class="sound-rules"><li><b>Know the place.</b> Everyone except the guesser sees a secret location. One player is secretly trying to mislead them.</li><li><b>Pick one sound.</b> Choose a labelled recording on your phone. You have 30 seconds; you cannot hear it yet.</li><li><b>Listen together.</b> The TV plays the selected sounds anonymously. The guesser chooses one answer in 30 seconds.</li><li><b>Reveal the sabotage.</b> Correct means one point for the group. A wrong or timed-out guess gives the saboteur a point. Roles rotate each round.</li></ol>';
+const rules = '<ol class="sound-rules"><li><b>Know the place.</b> Everyone except the guesser sees a secret location. One player is secretly trying to mislead them.</li><li><b>Pick one sound.</b> Choose one available sound on your phone. Taken sounds cannot be picked again. The host sets the time; the saboteur must choose before playback.</li><li><b>Listen together.</b> The TV plays the selected sounds anonymously. The guesser chooses one answer within the configured time.</li><li><b>Reveal the sabotage.</b> Correct means one point for the group. A wrong or timed-out guess gives the saboteur a point. Roles rotate each round.</li></ol>';
 function element<T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) { return parent.querySelector<T>(selector)!; }
 function theme(app: HTMLElement) {
   document.body.classList.add('sound-room', 'sound-loading');
@@ -23,20 +23,22 @@ function theme(app: HTMLElement) {
   });
 }
 function clock(node: HTMLElement) {
-  let deadline: number | null = null, anchor = 0, serverNow = 0;
+  let deadline: number | null = null, anchor = 0, serverNow = 0, untimed = false;
   let timer: number | undefined;
   function update() {
-    node.hidden = deadline === null;
-    if (deadline !== null) node.textContent = `${Math.max(0, Math.ceil((deadline - serverNow - (performance.now() - anchor)) / 1000))}s`;
+    node.hidden = deadline === null && !untimed;
+    if (deadline === null) { node.textContent = untimed ? 'No limit' : ''; return; }
+    const seconds = Math.max(0, Math.ceil((deadline - serverNow - (performance.now() - anchor)) / 1000));
+    node.textContent = seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : `${seconds}s`;
   }
-  return (value?: number | null, now = 0) => {
-    deadline = value ?? null; anchor = performance.now(); serverNow = now; update();
+  return (value?: number | null, now = 0, noLimit = false) => {
+    deadline = value ?? null; untimed = noLimit; anchor = performance.now(); serverNow = now; update();
     window.clearInterval(timer); timer = deadline === null ? undefined : window.setInterval(update, 200);
   };
 }
 function resultMarkup(state: SoundState) {
   const r = state.round!.result!;
-  const title = r.outcome === 'correct' ? 'The group got it!' : r.outcome === 'empty' ? 'No sounds selected' : 'Sabotage successful!';
+  const title = r.outcome === 'correct' ? 'The group got it!' : 'Sabotage successful!';
   return `<div class="sound-reveal"><p class="sound-kicker">${title}</p><h2 class="sound-bilingual">${bilingual(r.target)}</h2>
     <p>${r.guess ? `Guessed: <strong>${escape(r.guess.en)} / ${escape(r.guess.lt)}</strong>` : 'No answer submitted'} · Saboteur: <strong>${escape(r.saboteur)}</strong></p></div>
     <ul class="sound-revealed-clips">${r.clips.map((clip, i) => `<li ${clip.sabotage ? 'data-saboteur' : ''}><span class="sound-number">${i + 1}</span><strong class="sound-bilingual">${bilingual(clip.label)}</strong><small>${escape(clip.author)}${clip.sabotage ? ' · Saboteur' : ''}</small></li>`).join('')}</ul>`;
@@ -46,7 +48,12 @@ function scores(state: SoundState) {
   return `<div class="sound-scores"><div><span>Group / Komanda</span><strong>${m.group}</strong></div><div><span>Sabotage / Sabotažas</span><strong>${m.sabotage}</strong></div></div>`;
 }
 function rosterMarkup(state: SoundState) {
-  return state.roster.map(p => `<li><strong>${escape(p.nickname)}</strong><span class="sound-status" data-offline="${!p.online}">${!p.online ? '○ Offline' : state.phase === 'choosing' && p.submitted ? '✓ Ready' : '● Online'}</span></li>`).join('');
+  return state.roster.map(p => `<li><strong>${escape(p.nickname)}</strong><span class="sound-status" data-offline="${!p.online}">${!p.online ? '○ Offline' : '● Online'}</span></li>`).join('');
+}
+const durationLabel = (value: SoundDuration) => value === 0 ? 'No limit' : value < 120 ? `${value}s` : `${value / 60}m`;
+function unlimited(state: SoundState) {
+  return state.phase === 'choosing' && !state.round?.mandatoryPending && state.settings.choosing === 0
+    || state.phase === 'guessing' && state.settings.guessing === 0;
 }
 function mountDisplay(app: HTMLElement, id: string) {
   document.title = 'Sound Sabotage · PartyHub';
@@ -80,13 +87,13 @@ function mountDisplay(app: HTMLElement, id: string) {
     const rosterHtml = rosterMarkup(state);
     if (element(app, '#sound-roster').innerHTML !== rosterHtml) element(app, '#sound-roster').innerHTML = rosterHtml;
     const nextScene = JSON.stringify([phase, round?.key, round?.guesser, round?.result, round?.clipCount, round?.playing,
-      phase === 'choosing' ? roster.filter(p => p.submitted).length : 0, match, clip, host]);
+      round?.selectedCount, round?.mandatoryPending, match, clip, host]);
     if (nextScene !== sceneKey) {
       sceneKey = nextScene;
       const score = match ? scores(state) : '';
       if (phase === 'lobby') scene.innerHTML = `<div class="sound-intro"><div class="sound-emblem">${icon}</div><div><p class="sound-kicker">Listen carefully</p><h2>Can you trust what you hear?</h2>${rules}</div></div>`;
       else if (phase === 'waiting') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Waiting for players</h2><p>Four connected players are needed for the next round.</p></div>`;
-      else if (phase === 'choosing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Choose your sound</h2><p>${escape(round!.guesser)} is the guesser. Everyone else: choose a sound secretly on your phone.</p><div class="sound-progress"><strong>${roster.filter(p => p.submitted).length} / ${roster.length - 1}</strong><span>sounds locked in</span></div></div>`;
+      else if (phase === 'choosing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>${round!.mandatoryPending ? 'Waiting for mandatory selection' : 'Choose your sound'}</h2><p>${round!.mandatoryPending ? 'Time is up. One required sound has not been submitted yet.' : `${escape(round!.guesser)} is the guesser. Everyone else: choose a sound secretly on your phone.`}</p><div class="sound-progress"><strong>${round!.selectedCount} / ${roster.length - 1}</strong><span>sounds locked in</span></div></div>`;
       else if (phase === 'listening') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem" ${round!.playing ? 'data-playing' : ''}>${icon}</div>
         <h2>${round!.playing ? 'Listen closely…' : 'Ready to listen?'}</h2><p>${round!.clipCount} anonymous sounds · No hints on the screen</p><div class="sound-wave" ${round!.playing ? 'data-playing' : ''} aria-hidden="true">${Array.from({ length: 19 }, (_, i) => `<i style="--bar:${i % 5};--height:${25 + (i * 13 % 65)}%"></i>`).join('')}</div>
         <p>${clip ? `Sound ${clip} of ${round!.clipCount}` : round!.playing ? 'Playing on host TV' : 'The host will play the sequence.'}</p></div>`;
@@ -95,11 +102,12 @@ function mountDisplay(app: HTMLElement, id: string) {
       else if (phase === 'finished') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Game over</p><h2>${match!.group > match!.sabotage ? 'The group wins!' : match!.group < match!.sabotage ? 'Sabotage wins!' : 'It’s a tie!'}</h2><p>${match!.completed} rounds played</p></div>${score}`;
     }
     const blocked = busy || !socket.connected;
-    const nextControls = JSON.stringify([phase, host, blocked, round?.playing, state.available, roster.length, match?.completed, match?.rounds]);
+    const nextControls = JSON.stringify([phase, host, blocked, round?.playing, state.available, roster.length, match?.completed, match?.rounds, state.settings]);
     if (nextControls !== controlsKey) {
       controlsKey = nextControls;
       const action = (name: string, label: string, disabled = false, secondary = false) => `<button type="button" class="sound-${secondary ? 'secondary' : 'primary'}" data-sound-action="${name}" ${blocked || disabled ? 'disabled' : ''}>${label}</button>`;
-      controls.innerHTML = !host ? '' : phase === 'lobby' ? action('start', 'Start game', !state.available || roster.length < 4 || roster.length > 8)
+      const setting = (key: 'choosing' | 'guessing', label: string) => `<label>${label}<select data-sound-duration="${key}" ${blocked ? 'disabled' : ''}>${SOUND_DURATIONS.map(v => `<option value="${v}" ${state!.settings[key] === v ? 'selected' : ''}>${durationLabel(v)}</option>`).join('')}</select></label>`;
+      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}</div>` + action('start', 'Start game', !state.available || roster.length < 4 || roster.length > 8)
         + `<small>${state.available ? '4–8 connected players required.' : 'The sound collection is incomplete.'}</small>`
         : phase === 'listening' ? action(round!.playing ? 'stop' : 'play', round!.playing ? 'Stop playback' : 'Play sounds')
         : phase === 'result' ? action('next', match!.completed === match!.rounds ? 'Final results' : 'Next round')
@@ -148,6 +156,16 @@ function mountDisplay(app: HTMLElement, id: string) {
       if (socket.id === connection) { busy = false; render(); }
     }
   }
+  controls.addEventListener('change', event => {
+    const select = (event.target as Element).closest<HTMLSelectElement>('select[data-sound-duration]');
+    if (!select || state?.phase !== 'lobby' || select.disabled) return;
+    const field = select.dataset.soundDuration;
+    const value = Number(select.value) as SoundDuration;
+    if ((field === 'choosing' || field === 'guessing') && SOUND_DURATIONS.includes(value)) {
+      const settings = { ...state.settings, [field]: value };
+      void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
+    }
+  });
   controls.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-sound-action]');
     if (!button || !state || button.disabled) return;
@@ -164,7 +182,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   });
   socket.on('connect', () => { busy = false; message.textContent = ''; socket.emit('lobby:watch'); });
   socket.on('room:role', value => { host = value; render(); });
-  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow); render(); });
+  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
   socket.on('disconnect', () => { stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
   socket.on('connect_error', () => { message.textContent = 'Waiting for the room…'; });
   window.addEventListener('pagehide', stopLocal);
@@ -184,27 +202,39 @@ function mountPhone(app: HTMLElement, id: string) {
   const message = element(app, '#sound-phone-message'), setTime = clock(element(app, '#sound-phone-clock')), cues = createTurnHaptics();
   let state: SoundState | undefined, privateState: SoundPrivate | null = null;
   let joined = false, busy = false, selected = '', selectionKey = '', rendered = '';
-  const choices = (values: { id: string; label: Bilingual }[]) => `<div class="sound-options">${values.map(choice =>
-    `<button type="button" class="sound-choice" data-choice="${escape(choice.id)}" aria-pressed="${selected === choice.id}" ${busy || !socket.connected ? 'disabled' : ''}><span class="sound-choice-icon" aria-hidden="true">♪</span><strong class="sound-bilingual">${bilingual(choice.label)}</strong></button>`).join('')}</div>
-    <button type="button" class="sound-primary" data-confirm ${!selected || busy || !socket.connected ? 'disabled' : ''}>Confirm ${state?.phase === 'guessing' ? 'answer' : 'sound'}</button>`;
+  const choices = (values: { id: string; label: Bilingual }[], role?: SoundPrivate) => {
+    const taken = new Set(role?.taken ?? []);
+    const canChoose = !role || role.canSelect === true;
+    return `<div class="sound-options">${values.map(choice => {
+      const reserved = taken.has(choice.id);
+      const mine = role?.selected === choice.id;
+      return `<button type="button" class="sound-choice" data-choice="${escape(choice.id)}" ${reserved ? 'data-taken' : ''} ${mine ? 'data-own' : ''} aria-pressed="${selected === choice.id || mine}" ${reserved || !canChoose || busy || !socket.connected ? 'disabled' : ''}><span class="sound-choice-icon" aria-hidden="true">${reserved ? '✓' : '♪'}</span><strong class="sound-bilingual">${bilingual(choice.label)}${reserved ? `<small class="sound-taken-label">${mine ? 'Your selection / Tavo pasirinkimas' : 'Taken / Užimta'}</small>` : ''}</strong></button>`;
+    }).join('')}</div>
+    ${canChoose ? `<button type="button" class="sound-primary" data-confirm ${!selected || busy || !socket.connected ? 'disabled' : ''}>Confirm ${state?.phase === 'guessing' ? 'answer' : 'sound'}</button>` : ''}`;
+  };
   function render() {
     if (!state || !joined) return;
     const { phase, round, match } = state;
     const role = privateState?.key === round?.key ? privateState : null;
     const next = `${round?.key}:${phase}`;
-    if (next !== selectionKey) { selected = ''; selectionKey = next; }
-    const active = socket.connected && (phase === 'choosing' && Boolean(role?.sounds && !role.selected)
+    if (next !== selectionKey) { selected = ''; message.textContent = ''; selectionKey = next; }
+    // A competing confirmation can reserve our locally highlighted card before we submit.
+    if (phase === 'choosing' && selected && role?.taken?.includes(selected) && role.selected !== selected) {
+      selected = ''; message.textContent = 'That sound was taken. Choose another.';
+    }
+    const mandatory = socket.connected && phase === 'choosing' && Boolean(round?.mandatoryPending && role?.mandatory && role.canSelect);
+    const active = socket.connected && (phase === 'choosing' && Boolean(role?.canSelect && (!round?.mandatoryPending || role.mandatory))
       || phase === 'guessing' && Boolean(role?.answers));
     // A public phase snapshot arrives before its matching private assignment.
     // Wait for that assignment so the actionable transition is not consumed by a stale snapshot.
     const awaitingPrivate = phase === 'choosing' && !role
       || phase === 'guessing' && (!role || role.role === 'guesser' && !role.answers);
     if (!awaitingPrivate) cues.update(next, active);
-    panel.toggleAttribute('data-edge-glow', active);
+    panel.toggleAttribute('data-edge-glow', active && !round?.mandatoryPending);
     element(app, '#sound-phone-round').textContent = round && match ? `Round ${round.number}/${match.rounds}` : '';
-    const key = JSON.stringify([phase, round?.key, round?.result, match, role, selected, busy, socket.connected]);
+    const key = JSON.stringify([phase, round?.key, round?.result, round?.mandatoryPending, state.settings, match, role, selected, busy, socket.connected]);
     if (rendered === key) return; rendered = key;
-    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p></div>`;
+    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p><p>Selection: ${durationLabel(state.settings.choosing)} · Guessing: ${durationLabel(state.settings.guessing)}</p></div>`;
     else if (phase === 'waiting') scene.innerHTML = '<h2>Waiting for players</h2><p>At least four connected players are needed.</p>';
     else if (phase === 'finished' && match) scene.innerHTML = '<h2>Game over</h2>' + scores(state) + '<p>Wait for the host to return to the lobby.</p>';
     else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + '<p>Wait for the next round.</p>';
@@ -215,9 +245,13 @@ function mountPhone(app: HTMLElement, id: string) {
     else {
       const assignment = `<p class="sound-kicker" ${role.role === 'saboteur' ? 'data-secret' : ''}>${role.role === 'saboteur' ? '⚠ Secret saboteur / Sabotuotojas' : 'Sound designer / Garso kūrėjas'}</p>
         <p class="sound-helper">Secret place / Slapta vieta</p><h2 class="sound-bilingual">${bilingual(role.target!)}</h2>${role.decoy ? `<p class="sound-decoy">Mislead toward / Suklaidink: <strong>${escape(role.decoy.en)} / ${escape(role.decoy.lt)}</strong></p>` : ''}`;
-      scene.innerHTML = assignment + (phase === 'choosing' && role.sounds && !role.selected
-        ? '<p class="sound-helper">Pick one sound. / Pasirink garsą.</p>' + choices(role.sounds)
-        : '<p class="sound-locked">✓ ' + (role.selected ? 'Sound locked in' : 'Selection closed') + '</p><p>Listen to the shared screen. Keep your role secret.</p>');
+      if (phase === 'choosing' && role.sounds) {
+        const canSelect = Boolean(role.canSelect && (!round?.mandatoryPending || role.mandatory));
+        const text = mandatory ? '<p class="sound-mandatory" role="alert">Time is up. Your sound is required!<br><small>Laikas baigėsi. Turi pasirinkti garsą!</small></p>'
+          : canSelect ? '<p class="sound-helper">Pick one sound. / Pasirink garsą.</p>'
+          : role.selected ? '<p class="sound-locked">✓ Sound locked in</p>' : '<p class="sound-helper">Selection closed. Waiting for the required sound.</p>';
+        scene.innerHTML = assignment + text + choices(role.sounds, { ...role, canSelect });
+      } else scene.innerHTML = assignment + '<p class="sound-locked">✓ ' + (role.selected ? 'Sound locked in' : 'Selection closed') + '</p><p>Listen to the shared screen. Keep your role secret.</p>';
     }
   }
   function clear() { joined = false; privateState = null; state = undefined; selected = ''; rendered = ''; busy = false; cues.reset(); panel.removeAttribute('data-edge-glow'); setTime(); scene.replaceChildren(); }
@@ -225,12 +259,12 @@ function mountPhone(app: HTMLElement, id: string) {
     joined = true; element(app, '#sound-nickname').textContent = name; render();
   }, clear, clear);
   socket.on('connect', () => socket.emit('lobby:watch'));
-  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow); render(); });
+  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
   socket.on('sabotage:private', value => { privateState = value; render(); });
   scene.addEventListener('click', async event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || !joined || !socket.connected || busy) return;
-    if (button.dataset.choice) { selected = button.dataset.choice; render(); element<HTMLButtonElement>(scene, `[data-choice="${CSS.escape(selected)}"]`).focus({ preventScroll: true }); return; }
+    if (button.dataset.choice) { selected = button.dataset.choice; message.textContent = ''; render(); element<HTMLButtonElement>(scene, `[data-choice="${CSS.escape(selected)}"]`).focus({ preventScroll: true }); return; }
     if (!button.hasAttribute('data-confirm') || !state?.round || !selected) return;
     const key = state.round.key, connection = socket.id;
     busy = true; message.textContent = ''; render();
