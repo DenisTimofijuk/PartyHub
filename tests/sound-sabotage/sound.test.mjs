@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fixture, until, signal } from '../support/rooms.mjs';
-import { loadSoundContent } from '../../dist/server/games/sound-sabotage/server/sound-content.js';
+import { distinctSounds, hardAnswerSets, loadSoundContent } from '../../dist/server/games/sound-sabotage/server/sound-content.js';
 
 const game = 'sound-sabotage', api = '/api/sound-sabotage-rooms';
 const content = loadSoundContent();
@@ -67,15 +67,23 @@ test('all mapped local files are served as MP3; scenario map remains private', a
       assert.ok(alternative && alternative !== target);
       assert.ok(alternative.soundIds.every(id => !target.soundIds.includes(id)), 'easy alternatives use distinct sound environments');
     }
-    assert.equal(target.hardAlternatives.length, 7);
-    assert.equal(new Set([target.id, ...target.hardAlternatives.map(a => a.id)]).size, 8);
+    assert.equal(target.hardAlternatives.length, 5);
+    assert.equal(new Set([target.id, ...target.hardAlternatives.map(a => a.id)]).size, 6);
     for (const alternative of target.hardAlternatives) {
       assert.notEqual(alternative.name.en, target.name.en);
       assert.notEqual(alternative.name.lt, target.name.lt);
       assert.ok(alternative.soundIds.some(id => target.soundIds.includes(id)), 'each alternative shares a plausible core sound');
     }
-    const pool = new Set([...target.soundIds, ...target.hardAlternatives.flatMap(a => a.soundIds)]);
-    assert.ok(pool.size >= 9, 'enough choices for the largest hard-mode round');
+    const sets = hardAnswerSets(target);
+    assert.ok(sets.length >= 2, 'every target has multiple balanced answer sets');
+    assert.equal(new Set(sets.flat().map(a => a.id)).size, target.hardAlternatives.length, 'all alternatives can appear');
+    for (const alternatives of sets) {
+      const choices = [target, ...alternatives];
+      assert.equal(choices.length, 4);
+      assert.ok(choices.every(choice => distinctSounds(choice, choices).length >= 2), 'each answer has two distinguishing cues');
+      const pool = new Set(choices.flatMap(choice => choice.soundIds));
+      assert.ok(pool.size >= 9 && pool.size <= 15, 'compact board with enough unique picks');
+    }
   }
   assert.equal(new Set(Object.values(content.sounds).map(s => s.file)).size, 50);
   for (const [id, s] of Object.entries(content.sounds)) {
@@ -548,6 +556,7 @@ test('same target can present many different plausible answer sets', async t => 
     await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
     const guesser = f.players.find(p => secret(p).role === 'guesser');
     const writer = f.players.find(p => p !== guesser), target = targetOf(writer);
+    const board = secret(writer).sounds.map(s => s.id);
     assert.equal((await pick(writer, key)).ok, true);
     await phase(f.display, 'listening'); await play(f, key, guesser);
     if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
@@ -555,6 +564,9 @@ test('same target can present many different plausible answer sets', async t => 
     assert.equal(new Set(answers).size, 4);
     assert.ok(answers.includes(target.id));
     assert.ok(answers.every(id => id === target.id || target.hardAlternatives.some(a => a.id === id)));
+    const actualChoices = answers.map(id => id === target.id ? target : target.hardAlternatives.find(a => a.id === id));
+    assert.ok(actualChoices.every(a => distinctSounds(a, actualChoices).length >= 2));
+    assert.deepEqual(new Set(board), new Set(actualChoices.flatMap(a => a.soundIds)), 'no unrelated filler sounds');
     const variants = seen.get(target.id) ?? new Set();
     variants.add(answers.sort().join(',')); seen.set(target.id, variants);
     assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
@@ -763,5 +775,34 @@ test('easy and hard use their own answer pools; round review exposes exactly the
     assert.deepEqual(new Set(award.names), new Set([...accidental].filter(([,n]) => n === max).map(([name]) => name)));
     assert.equal((await ack(f.host, 'sabotage:lobby')).ok, true);
     assert.equal((await phase(f.display, 'lobby')).final, null);
+  }
+});
+
+test('hard-mode bots use distinguishing cues instead of shared background sounds when available', async t => {
+  const f = await room(t, 2, { random: () => .999 });
+  assert.equal((await ack(f.host, 'sabotage:settings', { choosing: 0, guessing: 0, difficulty: 'hard', turns: 1 })).ok, true);
+  assert.equal((await ack(f.host, 'sabotage:start')).ok, true);
+  const choosing = await phase(f.display, 'choosing'), key = choosing.round.key;
+  await Promise.all(f.players.map(p => secret(p)?.key === key ? null : until(p.socket, 'sabotage:private', v => v?.key === key)));
+  const guesser = f.players.find(p => secret(p).role === 'guesser');
+  const writer = f.players.find(p => p !== guesser), target = targetOf(writer);
+  // Reserve a shared cue; both answer-specific sets should remain available.
+  const possible = hardAnswerSets(target).find(set => {
+    const ids = new Set([target, ...set].flatMap(a => a.soundIds));
+    return ids.size === secret(writer).sounds.length && secret(writer).sounds.every(s => ids.has(s.id));
+  });
+  assert.ok(possible);
+  const choices = [target, ...possible];
+  const shared = target.soundIds.find(id => possible.some(a => a.soundIds.includes(id)));
+  assert.ok(shared);
+  assert.equal((await pick(writer, key, shared)).ok, true);
+  await phase(f.display, 'listening'); await play(f, key, guesser);
+  if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
+  assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: target.id })).ok, true);
+  const result = (await phase(f.display, 'result')).round.result;
+  const actual = result.answerOptions.map(a => a.correct ? target : target.hardAlternatives.find(option => option.id === a.id));
+  const decoy = actual.find(a => a.id === result.answerOptions.find(a => a.decoy).id);
+  for (const clip of result.clips.filter(c => c.author.startsWith('Bot '))) {
+    assert.ok(distinctSounds(clip.sabotage ? decoy : target, actual).includes(clip.soundId), clip.author + ' chose a distinct cue');
   }
 });

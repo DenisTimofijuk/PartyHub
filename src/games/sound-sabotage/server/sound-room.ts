@@ -2,7 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
 import { SOUND_DURATIONS, SOUND_TURNS, SOUND_EXCERPT_SECONDS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest, type ScenarioChoice, type SoundAward } from '../shared/sabotage.js';
-import type { SoundContent, SoundScenario } from './sound-content.js';
+import { distinctSounds, hardAnswerSets, type SoundContent, type SoundScenario } from './sound-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type MemberSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
@@ -13,7 +13,7 @@ type Bot = { id: string; nickname: string; bot: true };
 type Contributor = LobbyPlayer | Bot;
 const isBot = (p: Contributor): p is Bot => 'bot' in p;
 type Round = { key: number; number: number; guesser: LobbyPlayer; saboteurs: Set<Contributor>; contributors: Contributor[];
-  target: SoundScenario; decoy: SoundScenario['hardAlternatives'][number]; options: string[]; answers: ScenarioChoice[];
+  target: SoundScenario; decoy: SoundScenario['hardAlternatives'][number]; options: string[]; answers: SoundScenario['hardAlternatives'];
   startedAt: number; selectionMs: Map<string, number>; replays: number; picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; nextVotes: Set<string>; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
@@ -161,18 +161,14 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const hard = settings.difficulty === 'hard';
     const difficultyPool = hard ? target.hardAlternatives :
       content.scenarios.filter(s => target.easyAlternatives.includes(s.id));
-    const alternatives = shuffled(difficultyPool).slice(0, 3);
+    const alternatives = hard
+      ? shuffled(shuffled(hardAnswerSets(target))[0])
+      : shuffled(difficultyPool).slice(0, 3);
     const decoy = alternatives[0];
     const answers = shuffled([target, ...alternatives]);
     // Easy alternatives have their full six-sound catalogs. Sample three
     // sounds from each to keep the phone board compact (at most 15 choices).
     const pool = new Set([...target.soundIds, ...alternatives.flatMap(s => hard ? s.soundIds : shuffled(s.soundIds).slice(0, 3))]);
-    // Top up very similar sets with other contextual sounds if needed for
-    // a large hard-mode group. Do not expose which were added or why.
-    for (const id of shuffled(difficultyPool.flatMap(s => s.soundIds))) {
-      if (pool.size >= Math.max(9, candidates.length)) break;
-      pool.add(id);
-    }
     round = { key: ++serial, number: match.completed + 1, guesser, saboteurs, contributors: candidates, target, decoy,
       options: shuffled([...pool]), answers,
       startedAt: performance.now(), selectionMs: new Map(), replays: 0, picks: new Map(), sequence: [], deadline: null, guessRemainingMs: null, nextVotes: new Set(), result: null };
@@ -193,9 +189,14 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     for (const bot of shuffled(r.contributors.filter(isBot))) {
       if (r.picks.has(bot.id)) continue;
       const available = r.options.filter(id => ![...r.picks.values()].includes(id));
-      const preferred = available.filter(id => (r.saboteurs.has(bot) ? r.decoy.soundIds : r.target.soundIds).includes(id));
-      const misleading = r.saboteurs.has(bot) ? preferred.filter(id => !r.target.soundIds.includes(id)) : [];
-      const pool = misleading.length ? misleading : preferred.length ? preferred : available;
+      const sabotage = r.saboteurs.has(bot);
+      const intended = sabotage ? r.decoy : r.target;
+      const preferred = available.filter(id => intended.soundIds.includes(id));
+      const misleading = sabotage ? preferred.filter(id => !r.target.soundIds.includes(id)) : preferred;
+      // Prefer cues that distinguish the intended answer from the other
+      // displayed answers. Keep shared sounds as a fallback, not the first pick.
+      const specific = misleading.filter(id => distinctSounds(intended, r.answers).includes(id));
+      const pool = specific.length ? specific : misleading.length ? misleading : preferred.length ? preferred : available;
       r.picks.set(bot.id, pool[Math.floor(random() * pool.length)]);
     }
     beginListening();

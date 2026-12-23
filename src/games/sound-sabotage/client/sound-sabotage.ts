@@ -50,7 +50,7 @@ function resultMarkup(state: SoundState) {
 }
 function answerReviewMarkup(r: NonNullable<NonNullable<SoundState['round']>['result']>) {
   return `<ul class="sound-review-grid answers">${r.answerOptions.map(a => `<li ${a.correct ? 'data-target' : ''} ${a.chosen ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(a.name)}</strong>
-      <small>${[a.correct ? 'Target' : '', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ') || 'Alternative'}</small></li>`).join('')}</ul>`;
+      <small>${[a.correct ? 'Correct answer' : 'Wrong answer', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ')}</small></li>`).join('')}</ul>`;
 }
 function discussionMarkup(state: SoundState) {
   const r = state.round!.result!;
@@ -306,6 +306,7 @@ function mountDisplay(app: HTMLElement, id: string) {
 function mountPhone(app: HTMLElement, id: string) {
   document.title = 'Sound Sabotage · PartyHub';
   app.classList.add('sound-app', 'sound-phone');
+  document.body.classList.add('sound-phone-room');
   app.innerHTML = `<nav class="room-nav"><a class="back" href="${path}/join">← Switch room</a></nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p><h1>Sound Sabotage</h1>${joinForm('Aistė')}
     <p id="player-status" class="status" role="status"></p>
