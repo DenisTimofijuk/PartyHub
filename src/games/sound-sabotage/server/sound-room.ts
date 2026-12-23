@@ -1,19 +1,20 @@
 import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { SOUND_DURATIONS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest, type ScenarioChoice } from '../shared/sabotage.js';
+import { SOUND_DURATIONS, SOUND_TURNS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest, type ScenarioChoice, type SoundAward } from '../shared/sabotage.js';
 import type { SoundContent, SoundScenario } from './sound-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type MemberSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
-type Match = { players: LobbyPlayer[]; completed: number; group: number; sabotage: number;
-  guessed: Set<string>; used: Set<string> };
+type Stats = { fastestMs: number; replays: number; correct: number; misled: number };
+type Match = { key: number; rounds: number; players: LobbyPlayer[]; completed: number; group: number; sabotage: number;
+  turns: Map<string, number>; used: Set<string>; lastTarget?: string; stats: Map<string, Stats> };
 type Bot = { id: string; nickname: string; bot: true };
 type Contributor = LobbyPlayer | Bot;
 const isBot = (p: Contributor): p is Bot => 'bot' in p;
 type Round = { key: number; number: number; guesser: LobbyPlayer; saboteurs: Set<Contributor>; contributors: Contributor[];
   target: SoundScenario; decoy: SoundScenario['alternatives'][number]; options: string[]; answers: ScenarioChoice[];
-  picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; nextVotes: Set<string>; result: SoundResult | null };
+  startedAt: number; selectionMs: Map<string, number>; replays: number; picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; nextVotes: Set<string>; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
 export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPlayer[],
@@ -37,15 +38,31 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   }
   function stopTimer() { clearTimeout(timer); timer = undefined; }
   function stopAudio() { clearTimeout(audioTimer); audioTimer = undefined; audioOwner = null; }
+  function awards(): SoundAward[] {
+    if (!match) return [];
+    const result: SoundAward[] = [];
+    const add = (kind: SoundAward['kind'], read: (s: Stats) => number, lower = false) => {
+      const entries = match!.players.map(p => ({ name: p.nickname, value: read(match!.stats.get(p.id)!) }))
+        .filter(p => Number.isFinite(p.value) && (lower || p.value > 0));
+      if (!entries.length) return;
+      const best = (lower ? Math.min : Math.max)(...entries.map(p => p.value));
+      result.push({ kind, names: entries.filter(p => p.value === best).map(p => p.name), value: best });
+    };
+    add('speed', s => Math.round(s.fastestMs / 100) / 10, true);
+    add('replays', s => s.replays);
+    add('listener', s => s.correct);
+    add('sabotage', s => s.misled);
+    return result;
+  }
   function snapshot(): SoundState {
     const eligible = phase === 'result' ? match!.players.filter(online) : [];
     return {
-      phase, serverNow: Date.now(), available: content.available, audioReady: audioDisplay !== null, settings,
+      phase, final: phase === 'finished' && match ? { key: match.key, awards: awards() } : null, serverNow: Date.now(), available: content.available, audioReady: audioDisplay !== null, settings,
       roster: [
         ...(match?.players ?? roster()).map(p => ({ id: p.id, nickname: p.nickname, online: online(p), bot: false })),
         ...(round?.contributors.filter(isBot) ?? []).map(p => ({ id: p.id, nickname: p.nickname, online: true, bot: true })),
       ],
-      match: match && { rounds: match.players.length, completed: match.completed, group: match.group, sabotage: match.sabotage },
+      match: match && { rounds: match.rounds, completed: match.completed, group: match.group, sabotage: match.sabotage },
       round: round && { key: round.key, number: round.number, guesser: round.guesser.nickname,
         deadline: round.deadline, selectedCount: round.picks.size, requiredCount: round.contributors.length, clipCount: round.sequence.length, playing: audioOwner !== null, playbackId: audioOwner !== null ? playbackId : null, nextReady: eligible.filter(p => round!.nextVotes.has(p.id)).length, nextRequired: eligible.length, result: round.result },
     };
@@ -109,10 +126,10 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   function beginRound() {
     stopTimer(); stopAudio(); round = null;
     if (!match) return;
-    if (match.completed >= match.players.length) { phase = 'finished'; publish(); return; }
+    if (match.completed >= match.rounds) { phase = 'finished'; publish(); return; }
     const connected = match.players.filter(online);
     if (connected.length < 2) { phase = 'waiting'; publish(); return; }
-    const guesser = connected.find(p => !match!.guessed.has(p.id)) ?? connected[match.completed % connected.length];
+    const guesser = connected.reduce((a, b) => match!.turns.get(a.id)! <= match!.turns.get(b.id)! ? a : b);
     // Bots fill empty seats only at a round boundary. They are round-local
     // contributors, not lobby identities, and never take a human guessing turn.
     const bots: Bot[] = Array.from({ length: Math.max(0, 4 - connected.length) + (settings.difficulty === 'hard' ? 1 : 0) }, (_, i) =>
@@ -127,8 +144,12 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
       saboteurs.add(ordinary.splice(Math.floor(random() * ordinary.length), 1)[0]);
     }
     if (extra) saboteurs.add(extra);
-    match.guessed.add(guesser.id);
-    const target = shuffled(content.scenarios.filter(s => !match!.used.has(s.id)))[0];
+    match.turns.set(guesser.id, match.turns.get(guesser.id)! + 1);
+    if (match.used.size >= content.scenarios.length) match.used.clear();
+    const unused = content.scenarios.filter(s => !match!.used.has(s.id));
+    const fresh = unused.filter(s => s.id !== match!.lastTarget);
+    const target = shuffled(fresh.length ? fresh : unused)[0];
+    match.lastTarget = target.id;
     match.used.add(target.id);
     const alternatives = shuffled(target.alternatives).slice(0, 3);
     const decoy = alternatives[0];
@@ -142,7 +163,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     }
     round = { key: ++serial, number: match.completed + 1, guesser, saboteurs, contributors: candidates, target, decoy,
       options: shuffled([...pool]), answers,
-      picks: new Map(), sequence: [], deadline: null, guessRemainingMs: null, nextVotes: new Set(), result: null };
+      startedAt: performance.now(), selectionMs: new Map(), replays: 0, picks: new Map(), sequence: [], deadline: null, guessRemainingMs: null, nextVotes: new Set(), result: null };
     phase = 'choosing'; arm(settings.choosing === 0 ? 0 : choosingMs ?? settings.choosing * 1000); publish();
   }
   function beginListening() {
@@ -181,6 +202,18 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     else match.sabotage++;
     match.completed++;
     const r = round;
+    // Only completed rounds count. Never reveal running statistics or a
+    // discarded round's private activity. Bots do not qualify for awards.
+    for (const [id, ms] of r.selectionMs) {
+      const stats = match.stats.get(id)!;
+      stats.fastestMs = Math.min(stats.fastestMs, ms);
+    }
+    const listener = match.stats.get(r.guesser.id)!;
+    listener.replays += r.replays;
+    if (outcome === 'correct') listener.correct++;
+    else for (const saboteur of r.saboteurs) {
+      if (!isBot(saboteur)) match.stats.get(saboteur.id)!.misled++;
+    }
     r.result = {
       target: r.target.name, guess: answer?.name ?? null, saboteurs: [...r.saboteurs].map(p => p.nickname), outcome,
       clips: r.sequence.map(([playerId, sound]) => ({
@@ -211,9 +244,9 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (typeof reply !== 'function') return;
         if (!socket.data.host) return reply(denied());
         if (disposed || phase !== 'lobby') return reply(stale());
-        if (!request || !SOUND_DURATIONS.includes(request.choosing) || !SOUND_DURATIONS.includes(request.guessing) || !['standard', 'hard'].includes(request.difficulty))
-          return reply(error('Choose valid time limits and difficulty.'));
-        settings = { choosing: request.choosing, guessing: request.guessing, difficulty: request.difficulty };
+        if (!request || !SOUND_DURATIONS.includes(request.choosing) || !SOUND_DURATIONS.includes(request.guessing) || !['standard', 'hard'].includes(request.difficulty) || !SOUND_TURNS.includes(request.turns))
+          return reply(error('Choose valid time limits, difficulty and turns.'));
+        settings = { choosing: request.choosing, guessing: request.guessing, difficulty: request.difficulty, turns: request.turns };
         publish(); reply(ok);
       });
       socket.on('sabotage:start', reply => {
@@ -223,7 +256,9 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         const members = roster();
         if (!content.available) return reply(error('The sound collection is incomplete.'));
         if (members.length < 2 || members.length > 8) return reply(error('Sound Sabotage needs 2–8 connected human players.'));
-        match = { players: shuffled(members), completed: 0, group: 0, sabotage: 0, guessed: new Set(), used: new Set() };
+        match = { key: ++serial, rounds: members.length * settings.turns, players: shuffled(members), completed: 0, group: 0, sabotage: 0,
+          turns: new Map(members.map(p => [p.id, 0])), used: new Set(),
+          stats: new Map(members.map(p => [p.id, { fastestMs: Infinity, replays: 0, correct: 0, misled: 0 }])) };
         beginRound(); reply(ok);
       });
       socket.on('sabotage:lobby', reply => {
@@ -250,6 +285,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         // Socket actions are serialized on the server; the first accepted selection wins.
         if ([...round!.picks.values()].includes(request.sound)) return reply(error('That sound was already selected. Choose another.'));
         round!.picks.set(member.id, request.sound);
+        round!.selectionMs.set(member.id, performance.now() - round!.startedAt);
         maybeListen(); reply(ok);
       });
       socket.on('sabotage:audio-ready', (ready, reply) => {
@@ -292,7 +328,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         releasePlayback();
         if (phase === 'listening') {
           phase = 'guessing'; arm(settings.guessing === 0 ? 0 : guessingMs ?? settings.guessing * 1000);
-        }
+        } else round!.replays++;
         publish(); reply(ok);
       });
       socket.on('sabotage:playback-failed', (request, reply) => {

@@ -4,8 +4,10 @@ export type ScenarioChoice = { id: string; name: Bilingual };
 export const SOUND_DURATIONS = [0, 30, 60, 90, 120, 300, 600] as const;
 export type SoundDuration = typeof SOUND_DURATIONS[number]; // 0 = no time limit
 export type SoundDifficulty = 'standard' | 'hard';
-export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration; difficulty: SoundDifficulty }
-export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30, difficulty: 'standard' };
+export const SOUND_TURNS = [1, 2, 3, 4, 5] as const;
+export type SoundTurns = typeof SOUND_TURNS[number];
+export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration; difficulty: SoundDifficulty; turns: SoundTurns }
+export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30, difficulty: 'standard', turns: 1 };
 export type SoundRole = 'designer' | 'saboteur' | 'guesser';
 export type SoundPhase = 'lobby' | 'choosing' | 'listening' | 'guessing' | 'result' | 'skipped' | 'waiting' | 'finished';
 export interface SoundResult {
@@ -15,7 +17,9 @@ export interface SoundResult {
   outcome: 'correct' | 'wrong' | 'timeout';
   clips: { author: string; label: Bilingual; sabotage: boolean }[];
 }
+export type SoundAward = { kind: 'speed' | 'replays' | 'listener' | 'sabotage'; names: string[]; value: number };
 export interface SoundState {
+  final: { key: number; awards: SoundAward[] } | null;
   phase: SoundPhase;
   serverNow: number;
   settings: SoundSettings;

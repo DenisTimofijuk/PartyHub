@@ -95,3 +95,28 @@
 .sound-room:not(.room-entry) .sound-choice[data-taken] { color:#b8aabf; background:#39323e; border-color:#8b7e9270; opacity:.72; }
 .sound-room:not(.room-entry) .sound-choice[data-own] { color:#fff7ea; background:#604729; border-color:var(--library-gold); opacity:1; }
 .sound-choice .sound-taken-label { font-size:.72em; color:#dad0e0; }
+
+/* Match awards are public only once the game has finished. */
+.sound-finale { position:relative; isolation:isolate; display:grid; gap:.75rem; text-align:center; }
+.sound-finale > :not(canvas):not(.sound-smoke) { position:relative; z-index:1; }
+.sound-finale h2 { font-size:clamp(2rem,4vw,4rem); line-height:1.04; font-weight:1000; margin:0; color:var(--library-gold); text-shadow:0 .2rem .8rem #1b0a2b; }
+.sound-finale > p { margin:0; }
+.sound-final-prize { display:flex; align-items:center; justify-content:center; gap:1rem; height:clamp(5rem,15vh,10rem); }
+.sound-final-prize img,.sound-mask { width:auto; height:100%; max-width:45%; filter:drop-shadow(0 0 1.5rem #ffb84c66); }
+.sound-mask { height:85%; }
+.sound-finale[data-winner=sabotage] h2 { color:#ffb48c; }
+.sound-finale:is([data-winner=group],[data-winner=tie]) .sound-scores > div:first-child,
+.sound-finale:is([data-winner=sabotage],[data-winner=tie]) .sound-scores > div:last-child { border-color:#ffce27; box-shadow:0 0 1.1rem #ffce2744; }
+.sound-fireworks,.sound-smoke { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+.sound-smoke { overflow:hidden; }
+.sound-smoke i { position:absolute; bottom:10%; left:calc(7% + var(--p)*12%); width:clamp(2rem,8vw,7rem); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,#9466a6aa,transparent 70%); opacity:0; }
+.sound-celebrate .sound-smoke i { animation:sound-smoke-rise 3.8s calc(var(--p)*.18s) ease-out both; }
+@keyframes sound-smoke-rise { 0% { opacity:0; transform:translateY(0) scale(.5); } 25% { opacity:.9; } 100% { opacity:0; transform:translateY(-28vh) scale(2.6); } }
+.sound-celebrate .sound-final-prize { animation:celebration-trophy-arrive .9s ease-out both; }
+.sound-awards h3 { margin:.6rem 0; color:#f8d287; font-size:clamp(1.05rem,2vw,1.55rem); }
+.sound-awards > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.sound-awards article { display:grid; gap:.2rem; background:linear-gradient(145deg,#41254e,#251533); border:1px solid #bc927b66; border-radius:.8rem; padding:.7rem; overflow-wrap:anywhere; }
+.sound-awards article strong { font-size:clamp(1rem,1.8vw,1.45rem); }
+.sound-awards article small,.sound-no-awards { color:#d5c1e0; }
+.sound-phone .sound-awards > div { grid-template-columns:1fr; }
+@media(prefers-reduced-motion:reduce) { .sound-celebrate .sound-final-prize,.sound-celebrate .sound-smoke i { animation:none; } .sound-fireworks { display:none; } }

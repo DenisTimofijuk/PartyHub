@@ -2,9 +2,12 @@ import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.j
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { SOUND_DURATIONS, type SoundDuration, type SoundDifficulty, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
+import { SOUND_DURATIONS, SOUND_TURNS, type SoundTurns, type SoundDuration, type SoundDifficulty, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
 import { createDeadlineWarning } from './deadline-warning.js';
 import { createSoundPlayback } from './playback.js';
+import { countUp, startFireworks } from '../../../client/celebration/effects.js';
+import trophy from '../../../client/celebration/trophy.svg?url';
+import '../../../client/celebration/accents.css';
 
 const game = 'sound-sabotage';
 const path = '/sound-sabotage';
@@ -49,6 +52,27 @@ function scores(state: SoundState) {
   const m = state.match!;
   return `<div class="sound-scores"><div><span>Group / Komanda</span><strong>${m.group}</strong></div><div><span>Sabotage / Sabotažas</span><strong>${m.sabotage}</strong></div></div>`;
 }
+const awardTitles = {
+  speed: ['Quick on the draw', 'Fastest sound confirmation'],
+  replays: ['One more time!', 'Completed replays'],
+  listener: ['Golden ears', 'Correct guesses'],
+  sabotage: ['Master of mischief', 'Successful sabotage rounds'],
+} as const;
+function awardsMarkup(state: SoundState) {
+  const awards = state.final?.awards ?? [];
+  if (!awards.length) return '<p class="sound-no-awards">No awards this time. Give it another go!</p>';
+  return `<section class="sound-awards"><h3>Hall of fame</h3><div>${awards.map(award => `<article><p class="sound-kicker">${awardTitles[award.kind][0]}</p><strong>${award.names.map(escape).join(' · ')}</strong><small>${awardTitles[award.kind][1]}: ${award.value}${award.kind === 'speed' ? 's' : ''}</small></article>`).join('')}</div></section>`;
+}
+function finalMarkup(state: SoundState) {
+  const m = state.match!, group = m.group > m.sabotage, tie = m.group === m.sabotage;
+  const winner = tie ? 'tie' : group ? 'group' : 'sabotage';
+  const mask = '<svg class="sound-mask" viewBox="0 0 120 86" aria-hidden="true"><path d="M7 30Q17 12 60 31Q103 12 113 30L101 61Q80 82 60 52Q40 82 19 61Z" fill="#633950" stroke="#f8ae77" stroke-width="3"/><path d="M20 35Q38 28 51 42Q37 58 22 48ZM100 35Q82 28 69 42Q83 58 98 48Z" fill="#251333"/><path d="M18 18L4 6M102 18L116 6" stroke="#ffce27" stroke-width="3" stroke-linecap="round"/></svg>';
+  return `<section class="sound-finale" data-winner="${winner}"><canvas class="sound-fireworks" aria-hidden="true" hidden></canvas>
+    ${!group ? '<div class="sound-smoke" aria-hidden="true">' + Array.from({length: 8}, (_, i) => `<i style="--p:${i}"></i>`).join('') + '</div>' : ''}
+    <div class="sound-final-prize" aria-hidden="true">${group || tie ? `<img class="celebration-trophy" src="${trophy}" alt="">` : ''}${!group ? mask : ''}</div>
+    <p class="sound-kicker">Game over</p><h2>${tie ? 'It’s a tie!' : group ? 'The group wins!' : 'Sabotage wins!'}</h2>
+    <p>${m.completed} rounds · ${m.completed - m.group - m.sabotage} skipped</p>${scores(state)}${awardsMarkup(state)}</section>`;
+}
 function rosterMarkup(state: SoundState) {
   return state.roster.map(p => `<li><strong>${escape(p.nickname)}</strong><span class="sound-status" data-offline="${!p.online}">${p.bot ? '🤖 Bot' : !p.online ? '○ Offline' : '● Online'}</span></li>`).join('');
 }
@@ -77,6 +101,26 @@ function mountDisplay(app: HTMLElement, id: string) {
   const scene = element(app, '#sound-scene'), controls = element(app, '#sound-controls'), message = element(app, '#sound-message');
   const setTime = clock(element(app, '#sound-clock'));
   let state: SoundState | undefined, host = false, busy = false, sceneKey = '', controlsKey = '';
+  let celebrated: number | undefined, stopCelebration: (() => void) | undefined;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function clearCelebration() { stopCelebration?.(); stopCelebration = undefined; }
+  function celebrateFinal() {
+    if (!state?.final || celebrated === state.final.key) return;
+    celebrated = state.final.key;
+    if (motion.matches) return;
+    const finale = element(scene, '.sound-finale');
+    const winner = finale.dataset.winner!;
+    finale.classList.add('sound-celebrate');
+    const m = state.match!;
+    const counters = [...finale.querySelectorAll<HTMLElement>('.sound-scores strong')];
+    const stopCounts = counters.map((node, i) => countUp(node, i === 0 ? m.group : m.sabotage, 100, 800));
+    // Sabotage gets a mischievous smoke reveal and copper sparks instead of party confetti.
+    const stopEffects = startFireworks(element<HTMLCanvasElement>(finale, 'canvas'),
+      winner === 'group' ? ['#79e5d6', '#ffd86a'] : winner === 'sabotage' ? ['#ff784f', '#ca90ed'] : ['#79e5d6', '#ff784f'], 500, winner !== 'sabotage');
+    const timer = window.setTimeout(clearCelebration, 5500);
+    stopCelebration = () => { window.clearTimeout(timer); stopCounts.forEach(stop => stop()); stopEffects(); finale.classList.remove('sound-celebrate'); };
+  }
+  motion.addEventListener('change', clearCelebration);
   let playback: ReturnType<typeof createSoundPlayback> | null = null, activePlaybackId: number | null = null, clip = 0;
   let audioContext: AudioContext | null = null, audioRegistering = false, registeredAudio = false;
   function reportAudioReady() {
@@ -111,10 +155,10 @@ function mountDisplay(app: HTMLElement, id: string) {
     element(app, '#sound-count').textContent = `${humans}/8${bots ? ' + ' + bots + (bots === 1 ? ' bot' : ' bots') : ''}`;
     const rosterHtml = rosterMarkup(state);
     if (element(app, '#sound-roster').innerHTML !== rosterHtml) element(app, '#sound-roster').innerHTML = rosterHtml;
-    const nextScene = JSON.stringify([phase, round?.key, round?.guesser, round?.result, round?.clipCount, round?.playing,
+    const nextScene = phase === 'finished' ? 'finished:' + state.final?.key : JSON.stringify([phase, round?.key, round?.guesser, round?.result, round?.clipCount, round?.playing,
       round?.selectedCount, round?.requiredCount, round?.nextReady, round?.nextRequired, match, clip, host, state.audioReady]);
     if (nextScene !== sceneKey) {
-      sceneKey = nextScene;
+      clearCelebration(); sceneKey = nextScene;
       const score = match ? scores(state) : '';
       if (phase === 'lobby') scene.innerHTML = `<div class="sound-intro"><div class="sound-emblem">${icon}</div><div><p class="sound-kicker">Listen carefully</p><h2>Can you trust what you hear?</h2>${rules}</div></div>`;
       else if (phase === 'waiting') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Waiting for players</h2><p>Two connected players are needed for the next round.</p></div>`;
@@ -125,7 +169,7 @@ function mountDisplay(app: HTMLElement, id: string) {
         <p>${clip ? `Sound ${clip} of ${round!.clipCount}` : round!.playing ? 'Playing on the TV' : !state.audioReady ? 'TV audio needs a tap on the host screen.' : escape(round!.guesser) + ' controls playback from their phone.'}</p></div>`;
       else if (phase === 'guessing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Where are we?</p><h2>${escape(round!.guesser)}, what did you hear?</h2><p>Choose your final answer on your phone.</p>${!state.audioReady && host ? '<p>Tap the screen once to restore TV audio.</p>' : ''}</div>`;
       else if (phase === 'result') scene.innerHTML = score + resultMarkup(state) + `<p class="sound-ready-info">Ready to continue: <strong>${round!.nextReady} / ${round!.nextRequired}</strong> · Vote on your phones</p>`;
-      else if (phase === 'finished') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Game over</p><h2>${match!.group > match!.sabotage ? 'The group wins!' : match!.group < match!.sabotage ? 'Sabotage wins!' : 'It’s a tie!'}</h2><p>${match!.completed} rounds · ${match!.completed - match!.group - match!.sabotage} skipped</p></div>${score}`;
+      else if (phase === 'finished') { scene.innerHTML = finalMarkup(state); celebrateFinal(); }
     }
     const blocked = busy || !socket.connected;
     const nextControls = JSON.stringify([phase, host, blocked, round?.playing, state.available, humans, match?.completed, match?.rounds, state.settings]);
@@ -133,8 +177,8 @@ function mountDisplay(app: HTMLElement, id: string) {
       controlsKey = nextControls;
       const action = (name: string, label: string, disabled = false, secondary = false) => `<button type="button" class="sound-${secondary ? 'secondary' : 'primary'}" data-sound-action="${name}" ${blocked || disabled ? 'disabled' : ''}>${label}</button>`;
       const setting = (key: 'choosing' | 'guessing', label: string) => `<label>${label}<select data-sound-duration="${key}" ${blocked ? 'disabled' : ''}>${SOUND_DURATIONS.map(v => `<option value="${v}" ${state!.settings[key] === v ? 'selected' : ''}>${durationLabel(v)}</option>`).join('')}</select></label>`;
-      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}<label>Difficulty<select data-sound-duration="difficulty" ${blocked ? 'disabled' : ''}><option value="standard" ${state.settings.difficulty === 'standard' ? 'selected' : ''}>Standard</option><option value="hard" ${state.settings.difficulty === 'hard' ? 'selected' : ''}>Hard (+1 saboteur bot)</option></select></label></div>` + action('start', 'Start game', !state.available || humans < 2 || humans > 8)
-        + `<small>${!state.available ? 'The sound collection is incomplete.' : humans < 2 ? 'At least two connected players required.' : `${Math.max(0, 4 - humans) + (state.settings.difficulty === 'hard' ? 1 : 0)} bots · ${(humans >= 6 ? 2 : 1) + (state.settings.difficulty === 'hard' ? 1 : 0)} saboteurs · Only people guess.`}</small>`
+      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}<label>Difficulty<select data-sound-duration="difficulty" ${blocked ? 'disabled' : ''}><option value="standard" ${state.settings.difficulty === 'standard' ? 'selected' : ''}>Standard</option><option value="hard" ${state.settings.difficulty === 'hard' ? 'selected' : ''}>Hard (+1 saboteur bot)</option></select></label><label>Guessing turns per player<select data-sound-duration="turns" ${blocked ? 'disabled' : ''}>${SOUND_TURNS.map(v => `<option value="${v}" ${state!.settings.turns === v ? 'selected' : ''}>${v} ${v === 1 ? 'turn' : 'turns'}</option>`).join('')}</select></label></div>` + action('start', 'Start game', !state.available || humans < 2 || humans > 8)
+        + `<small>${!state.available ? 'The sound collection is incomplete.' : humans < 2 ? 'At least two connected players required.' : `${Math.max(0, 4 - humans) + (state.settings.difficulty === 'hard' ? 1 : 0)} bots · ${(humans >= 6 ? 2 : 1) + (state.settings.difficulty === 'hard' ? 1 : 0)} saboteurs · ${humans * state.settings.turns} total rounds · Only people guess.`}</small>`
         : phase === 'result' ? action('lobby', 'Return to lobby', false, true)
         : phase === 'finished' ? action('lobby', 'Return to lobby')
         : action('lobby', 'Return to lobby', false, true);
@@ -183,6 +227,11 @@ function mountDisplay(app: HTMLElement, id: string) {
       void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
       return;
     }
+    if (field === 'turns' && SOUND_TURNS.includes(Number(select.value) as SoundTurns)) {
+      const settings = { ...state.settings, turns: Number(select.value) as SoundTurns };
+      void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
+      return;
+    }
     const value = Number(select.value) as SoundDuration;
     if ((field === 'choosing' || field === 'guessing') && SOUND_DURATIONS.includes(value)) {
       const settings = { ...state.settings, [field]: value };
@@ -205,7 +254,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
   socket.on('disconnect', () => { registeredAudio = false; audioRegistering = false; stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
   socket.on('connect_error', () => { message.textContent = 'Waiting for the room…'; });
-  window.addEventListener('pagehide', () => { stopLocal(); if (registeredAudio && socket.connected) socket.emit('sabotage:audio-ready', false, () => {}); registeredAudio = false; void audioContext?.close().catch(() => {}); });
+  window.addEventListener('pagehide', () => { clearCelebration(); stopLocal(); if (registeredAudio && socket.connected) socket.emit('sabotage:audio-ready', false, () => {}); registeredAudio = false; void audioContext?.close().catch(() => {}); });
 }
 
 function mountPhone(app: HTMLElement, id: string) {
@@ -260,10 +309,10 @@ function mountPhone(app: HTMLElement, id: string) {
     element(app, '#sound-phone-round').textContent = round && match ? `Round ${round.number}/${match.rounds}` : '';
     const key = JSON.stringify([phase, round?.key, round?.result, state.settings, match, role, selected, busy, socket.connected, round?.playing, state.audioReady, round?.nextReady, round?.nextRequired]);
     if (rendered === key) return; rendered = key;
-    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p><p>Selection: ${durationLabel(state.settings.choosing)} · Guessing: ${durationLabel(state.settings.guessing)} · ${state.settings.difficulty === 'hard' ? 'Hard (+1 saboteur bot)' : 'Standard'}</p></div>`;
+    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p><p>Selection: ${durationLabel(state.settings.choosing)} · Guessing: ${durationLabel(state.settings.guessing)} · ${state.settings.difficulty === 'hard' ? 'Hard (+1 saboteur bot)' : 'Standard'}</p><p>${state.settings.turns} guessing ${state.settings.turns === 1 ? 'turn' : 'turns'} per player</p></div>`;
     else if (phase === 'waiting') scene.innerHTML = '<h2>Waiting for players</h2><p>At least two connected players are needed.</p>';
     else if (phase === 'skipped') scene.innerHTML = '<h2>Round skipped</h2><p>Not all sounds were confirmed. No points awarded. A new round starts shortly.</p>';
-    else if (phase === 'finished' && match) scene.innerHTML = '<h2>Game over</h2>' + scores(state) + `<p>${match.completed - match.group - match.sabotage} rounds skipped. Wait for the host to return to the lobby.</p>`;
+    else if (phase === 'finished' && match) scene.innerHTML = '<h2>Game over</h2>' + scores(state) + awardsMarkup(state) + `<p>${match.completed - match.group - match.sabotage} rounds skipped. Wait for the host to return to the lobby.</p>`;
     else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<p class="sound-ready-info">Ready: <strong>${round.nextReady} / ${round.nextRequired}</strong></p><button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? '✓ Ready · Cancel' : match!.completed === match!.rounds ? 'Final results' : 'Next round'}</button>`;
     else if (!role) scene.innerHTML = '<h2>Waiting for the next round</h2><p>If you reconnected after this round began, you can play in the next one.</p>';
     else if (role.role === 'guesser') {
