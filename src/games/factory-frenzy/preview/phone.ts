@@ -55,7 +55,7 @@ preview.innerHTML = header('Phone', '<a class="button" href="./tv.html">TV previ
     <p id="plan-hint" aria-live="polite"></p>
     <div class="hand-caption"><strong>9 dealt · 20-card deck</strong><span>First 5 execute</span></div>
     <div class="hand-grid" aria-label="Dealt cards; first five execute">${cardButtons}</div>
-    <p class="hand-note">The four unnumbered cards will not be played.</p>
+    <p class="hand-note">Grey cards will not be played.</p>
   </section>
   <div class="edit-actions" id="edit-actions">
     <button type="button" id="undo">Undo</button>
