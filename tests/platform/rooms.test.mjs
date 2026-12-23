@@ -13,7 +13,7 @@ test('serves the built pages and assets from the Socket.IO origin', async t => {
   assert.ok(asset);
   assert.equal((await fetch(url + asset)).headers.get('content-type'), 'text/javascript');
   for (const [path, type] of [
-    ...['micro-racing', 'codenames-pictures', 'split-sketch'].map(id => [`/game-covers/${id}.webp`, 'image/webp']),
+    ...['micro-racing', 'codenames-pictures', 'split-sketch', 'clue-lantern'].map(id => [`/game-covers/${id}.webp`, 'image/webp']),
     ['/game-library/nunito.woff', 'font/woff'],
     ['/game-library/kalam.woff', 'font/woff'],
     ...['room', 'table', 'leaves', 'vine'].map(id => [`/game-library/${id}.webp`, 'image/webp']),

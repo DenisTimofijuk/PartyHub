@@ -1,3 +1,5 @@
+import { lanternViews } from '../games/clue-lantern/client/clue-lantern.js';
+import '../games/clue-lantern/client/style.css';
 import { readDirectoryPath, readRoomPath, type RoomGame } from '../shared/lobby.js';
 import { mountRoomDirectory, type DirectoryView } from './rooms.js';
 import { racingViews } from '../games/micro-racing/client/micro-racing.js';
@@ -23,6 +25,7 @@ const views: Record<RoomGame, {
   'micro-racing': racingViews,
   'codenames-pictures': picturesViews,
   'split-sketch': sketchViews,
+  'clue-lantern': lanternViews,
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;

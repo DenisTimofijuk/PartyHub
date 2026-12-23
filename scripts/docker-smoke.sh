@@ -31,6 +31,7 @@ for (const [prefix, api] of [
   ["/micro-racing", "/api/racing-rooms"],
   ["/codenames-pictures", "/api/codenames-rooms"],
   ["/split-sketch", "/api/split-sketch-rooms"],
+  ["/clue-lantern", "/api/clue-lantern-rooms"],
 ]) {
   const creation = await request(api, { method: "POST" });
   assert.equal(creation.status, 201, api);
@@ -47,4 +48,4 @@ assert.equal(handshake.status, 200);
 const packet = await handshake.text();
 assert.equal(packet[0], "0");
 assert.ok(JSON.parse(packet.slice(1)).sid);
-console.log("Micro Racing, Codenames: Pictures, Split Sketch, and Socket.IO smoke checks passed.");'
+console.log("Micro Racing, Codenames: Pictures, Split Sketch, Clue Lantern, and Socket.IO smoke checks passed.");'

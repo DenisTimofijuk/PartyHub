@@ -1,3 +1,4 @@
+import { attachLanternRoom, type LanternTestOptions } from '../games/clue-lantern/server/lantern-room.js';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createPicturesAssets } from '../games/codenames-pictures/server/pictures-assets.js';
@@ -13,6 +14,7 @@ import { isPhoneOrigin } from '../shared/join-origin.js';
 
 const clientDir = new URL('../../client/', import.meta.url);
 const assetTypes: Record<string, string> = {
+  gif: 'image/gif',
   js: 'text/javascript', css: 'text/css', webp: 'image/webp', svg: 'image/svg+xml', woff: 'font/woff',
 };
 
@@ -22,6 +24,7 @@ export function createApp(
   rulebookFile?: URL,
   picturesDirectory?: string,
   sketchDurations?: SketchDurations,
+  lanternOptions?: LanternTestOptions,
 ) {
   const sketchTargets = loadSketchTargets();
   const pictures = createPicturesAssets(rulebookFile, picturesDirectory);
@@ -58,9 +61,10 @@ export function createApp(
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
     }
     const page = path === '/' || Boolean(readDirectoryPath(path) || (path && readRoomPath(path)));
-    const asset = path?.match(/^\/assets\/[\w-]+\.(js|css)$/)
+    const asset = path?.match(/^\/assets\/[\w-]+\.(js|css|webp)$/)
       ?? path?.match(/^\/game-covers\/[a-z0-9-]+\.(webp)$/)
-      ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff|webp)$/);
+      ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff|webp)$/)
+      ?? path?.match(/^\/clue-lantern\/lantern-stars\.(webp|gif)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
       const body = await readFile(new URL(page ? 'index.html' : path!.slice(1), clientDir));
@@ -81,6 +85,7 @@ export function createApp(
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
     'split-sketch': (watchers, roster) => attachSketchRounds(io, watchers, roster, sketchTargets, sketchDurations),
+    'clue-lantern': (watchers, roster) => attachLanternRoom(io, watchers, roster, lanternOptions),
   }, hostAbsentMs);
   return { server, io };
 }
