@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { SOUND_DURATIONS, SOUND_TURNS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest, type ScenarioChoice, type SoundAward } from '../shared/sabotage.js';
+import { SOUND_DURATIONS, SOUND_TURNS, SOUND_EXCERPT_SECONDS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest, type ScenarioChoice, type SoundAward } from '../shared/sabotage.js';
 import type { SoundContent, SoundScenario } from './sound-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
@@ -233,7 +233,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
       clips: r.sequence.map(([playerId, sound]) => {
         const author = r.contributors.find(p => p.id === playerId)!;
         const sabotage = r.saboteurs.has(author), onTarget = r.target.soundIds.includes(sound);
-        return { author: author.nickname, label: content.sounds[sound].label, sabotage, onTarget,
+        return { soundId: sound, author: author.nickname, label: content.sounds[sound].label, sabotage, onTarget,
           accidental: !isBot(author) && !sabotage && !onTarget };
       }),
       answerOptions: r.answers.map(({ id, name }) => ({ id, name, correct: id === r.target.id,
@@ -329,7 +329,10 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         pauseGuessing();
         audioOwner = audioDisplay;
         const id = ++playbackId;
-        audioTimer = setTimeout(() => { releasePlayback(); publish(); }, 90_000);
+        // All eight long clips must be able to finish, including loading,
+        // decoding, short gaps, and audio activation overhead.
+        const leaseMs = (round!.sequence.length * SOUND_EXCERPT_SECONDS + 30) * 1000;
+        audioTimer = setTimeout(() => { releasePlayback(); publish(); }, leaseMs);
         audioTimer.unref();
         const clips = round!.sequence.map(([, sound]) => '/sound-sabotage/sounds/' + content.sounds[sound].file);
         publish();

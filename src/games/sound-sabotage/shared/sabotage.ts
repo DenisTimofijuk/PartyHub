@@ -1,6 +1,7 @@
 export type Bilingual = { en: string; lt: string };
 export type SoundChoice = { id: string; label: Bilingual };
 export type ScenarioChoice = { id: string; name: Bilingual };
+export const SOUND_EXCERPT_SECONDS = 12;
 export const SOUND_DURATIONS = [0, 30, 60, 90, 120, 300, 600] as const;
 export type SoundDuration = typeof SOUND_DURATIONS[number]; // 0 = no time limit
 export type SoundDifficulty = 'standard' | 'hard';
@@ -15,7 +16,7 @@ export interface SoundResult {
   guess: Bilingual | null;
   saboteurs: string[];
   outcome: 'correct' | 'wrong' | 'timeout';
-  clips: { author: string; label: Bilingual; sabotage: boolean; onTarget: boolean; accidental: boolean }[];
+  clips: { soundId: string; author: string; label: Bilingual; sabotage: boolean; onTarget: boolean; accidental: boolean }[];
   answerOptions: (ScenarioChoice & { correct: boolean; chosen: boolean; decoy: boolean })[];
   soundOptions: (SoundChoice & { onTarget: boolean; used: boolean })[];
 }

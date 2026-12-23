@@ -2,7 +2,7 @@ import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.j
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { SOUND_DURATIONS, SOUND_TURNS, type SoundTurns, type SoundDuration, type SoundDifficulty, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
+import { SOUND_EXCERPT_SECONDS, SOUND_DURATIONS, SOUND_TURNS, type SoundTurns, type SoundDuration, type SoundDifficulty, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
 import { createDeadlineWarning } from './deadline-warning.js';
 import { createSoundPlayback } from './playback.js';
 import { countUp, startFireworks } from '../../../client/celebration/effects.js';
@@ -48,16 +48,39 @@ function resultMarkup(state: SoundState) {
     <p>${r.guess ? `Guessed: <strong>${escape(r.guess.en)} / ${escape(r.guess.lt)}</strong>` : 'No answer submitted'} · ${r.saboteurs.length === 1 ? 'Saboteur' : 'Saboteurs'}: <strong>${r.saboteurs.map(escape).join(', ')}</strong></p></div>
     <ul class="sound-revealed-clips">${r.clips.map((clip, i) => `<li ${clip.sabotage ? 'data-saboteur' : clip.accidental ? 'data-accidental' : ''}><span class="sound-number">${i + 1}</span><strong class="sound-bilingual">${bilingual(clip.label)}</strong><small>${escape(clip.author)}${clip.sabotage ? ' · Saboteur' : clip.accidental ? ' · Off-target designer' : ''}</small></li>`).join('')}</ul>`;
 }
+function answerReviewMarkup(r: NonNullable<NonNullable<SoundState['round']>['result']>) {
+  return `<ul class="sound-review-grid answers">${r.answerOptions.map(a => `<li ${a.correct ? 'data-target' : ''} ${a.chosen ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(a.name)}</strong>
+      <small>${[a.correct ? 'Target' : '', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ') || 'Alternative'}</small></li>`).join('')}</ul>`;
+}
 function discussionMarkup(state: SoundState) {
   const r = state.round!.result!;
   return `<section class="sound-discussion"><h3>Round review / Raundo aptarimas</h3>
     <h4>All guessing options / Visi spėjimo variantai</h4>
-    <ul class="sound-review-grid answers">${r.answerOptions.map(a => `<li ${a.correct ? 'data-target' : ''} ${a.chosen ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(a.name)}</strong>
-      <small>${[a.correct ? 'Target' : '', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ') || 'Alternative'}</small></li>`).join('')}</ul>
+    ${answerReviewMarkup(r)}
     <h4>Full soundboard / Visi garsų variantai (${r.soundOptions.length})</h4>
     <p class="sound-helper">Core sounds belong to the target’s collection. Other sounds can still be plausible; the list is a reference, not a judgment.</p>
     <ul class="sound-review-grid">${r.soundOptions.map(s => `<li ${s.onTarget ? 'data-target' : ''} ${s.used ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(s.label)}</strong>
       <small>${s.onTarget ? 'Core sound' : 'Other sound'}${s.used ? ' · Selected' : ''}</small></li>`).join('')}</ul></section>`;
+}
+// The TV combines the original options and the played clips into one board.
+// Playback number and author are attached to the exact selected sound ID.
+function tvResultMarkup(state: SoundState) {
+  const round = state.round!, r = round.result!;
+  const title = r.outcome === 'correct' ? 'The group got it!' : 'Sabotage successful!';
+  return `<div class="sound-tv-review"><section class="sound-review-summary">
+    ${scores(state)}<div class="sound-reveal"><p class="sound-kicker">${title}</p><h2 class="sound-bilingual">${bilingual(r.target)}</h2>
+    <p>${r.guess ? 'Guessed: ' + escape(r.guess.en) + ' / ' + escape(r.guess.lt) : 'No answer submitted'}</p>
+    <p>${r.saboteurs.length === 1 ? 'Saboteur' : 'Saboteurs'}: <strong>${r.saboteurs.map(escape).join(', ')}</strong></p></div>
+    <h3>Guessing options</h3>${answerReviewMarkup(r)}
+    <p class="sound-ready-info">Ready to continue: <strong>${round.nextReady} / ${round.nextRequired}</strong> · Vote on your phones</p>
+  </section><section class="sound-board-review"><h3>Full soundboard <small>${r.soundOptions.length} choices · ${r.clips.length} played</small></h3>
+    <p class="sound-helper">Gold outlines mark selected sounds; # shows playback order. Core sounds belong to the target’s collection; others may still fit.</p>
+    <ul class="sound-review-grid sound-tv-board">${r.soundOptions.map(s => {
+      const index = r.clips.findIndex(clip => clip.soundId === s.id), played = r.clips[index];
+      return `<li ${s.onTarget ? 'data-target' : ''} ${played ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(s.label)}</strong>
+        <small>${s.onTarget ? 'Core sound' : 'Other sound'}${played ? ' · #' + (index + 1) : ''}</small>
+        ${played ? `<span class="sound-played-author" ${played.sabotage ? 'data-saboteur' : played.accidental ? 'data-accidental' : ''}>${escape(played.author)}${played.sabotage ? ' · Saboteur' : played.accidental ? ' · Off-target designer' : ''}</span>` : ''}</li>`;
+    }).join('')}</ul></section></div>`;
 }
 function scores(state: SoundState) {
   const m = state.match!;
@@ -83,9 +106,9 @@ function finalMarkup(state: SoundState) {
   const mask = '<svg class="sound-mask" viewBox="0 0 120 86" aria-hidden="true"><path d="M7 30Q17 12 60 31Q103 12 113 30L101 61Q80 82 60 52Q40 82 19 61Z" fill="#633950" stroke="#f8ae77" stroke-width="3"/><path d="M20 35Q38 28 51 42Q37 58 22 48ZM100 35Q82 28 69 42Q83 58 98 48Z" fill="#251333"/><path d="M18 18L4 6M102 18L116 6" stroke="#ffce27" stroke-width="3" stroke-linecap="round"/></svg>';
   return `<section class="sound-finale" data-winner="${winner}"><canvas class="sound-fireworks" aria-hidden="true" hidden></canvas>
     ${!group ? '<div class="sound-smoke" aria-hidden="true">' + Array.from({length: 8}, (_, i) => `<i style="--p:${i}"></i>`).join('') + '</div>' : ''}
-    <div class="sound-final-prize" aria-hidden="true">${group || tie ? `<img class="celebration-trophy" src="${trophy}" alt="">` : ''}${!group ? mask : ''}</div>
+    <section class="sound-final-summary"><div class="sound-final-prize" aria-hidden="true">${group || tie ? `<img class="celebration-trophy" src="${trophy}" alt="">` : ''}${!group ? mask : ''}</div>
     <p class="sound-kicker">Game over</p><h2>${tie ? 'It’s a tie!' : group ? 'The group wins!' : 'Sabotage wins!'}</h2>
-    <p>${m.completed} rounds · ${m.completed - m.group - m.sabotage} skipped</p>${scores(state)}${awardsMarkup(state)}</section>`;
+    <p>${m.completed} rounds · ${m.completed - m.group - m.sabotage} skipped</p>${scores(state)}</section><div class="sound-final-awards">${awardsMarkup(state)}</div></section>`;
 }
 function rosterMarkup(state: SoundState) {
   return state.roster.map(p => `<li><strong>${escape(p.nickname)}</strong><span class="sound-status" data-offline="${!p.online}">${p.bot ? '🤖 Bot' : !p.online ? '○ Offline' : '● Online'}</span></li>`).join('');
@@ -98,12 +121,13 @@ function unlimited(state: SoundState) {
 function mountDisplay(app: HTMLElement, id: string) {
   document.title = 'Sound Sabotage · PartyHub';
   app.classList.add('sound-app', 'sound-tv');
-  app.innerHTML = `<header class="sound-heading"><div><a class="sound-brand" href="/">Party<span>Hub</span></a><p class="sound-kicker">Room ${id.toUpperCase()}</p><h1>Sound Sabotage</h1></div>
+  document.body.classList.add('sound-tv-room');
+  app.innerHTML = `<header class="sound-heading"><div class="sound-heading-brand"><a class="sound-brand" href="/">Party<span>Hub</span></a><p class="sound-kicker sound-room-code">Room ${id.toUpperCase()}</p><h1>Sound Sabotage</h1></div>
+      <div class="sound-stage-meta"><p class="sound-kicker" id="sound-round"></p><strong class="sound-difficulty" id="sound-difficulty" hidden></strong><strong id="sound-clock" class="sound-clock" aria-label="Time remaining" hidden></strong></div>
       <nav><a href="${path}">Rooms</a><button type="button" class="sound-secondary" data-end-room hidden>End room</button></nav></header>
     <p class="sound-notice" id="sound-message" role="status"></p>
     <div class="sound-layout">
       <section class="sound-panel sound-stage">
-        <div class="sound-stage-meta"><p class="sound-kicker" id="sound-round"></p><strong id="sound-clock" class="sound-clock" aria-label="Time remaining" hidden></strong></div>
         <div id="sound-scene"></div><div id="sound-controls" class="sound-actions"></div>
       </section>
       <aside class="sound-side"><section class="sound-panel sound-qr" id="sound-join"><h2>Join with your phone</h2><img id="qr" hidden width="320" height="320" alt="Scan to join Sound Sabotage"><p id="qr-status">Preparing join link…</p><a id="join-link" hidden></a></section>
@@ -161,9 +185,17 @@ function mountDisplay(app: HTMLElement, id: string) {
   function render() {
     if (!state) return;
     const { phase, round, match, roster } = state;
+    app.dataset.phase = phase;
+    const difficulty = element(app, '#sound-difficulty');
+    difficulty.hidden = false;
+    difficulty.dataset.level = state.settings.difficulty;
+    difficulty.textContent = state.settings.difficulty === 'hard' ? 'Hard' : 'Easy';
+    // Keep host controls in the compact header during play, without losing their handlers.
+    const actionParent = phase === 'lobby' ? element(app, '.sound-stage') : element(app, '.sound-heading nav');
+    if (controls.parentElement !== actionParent) actionParent.append(controls);
     if (playback && (round?.playbackId !== activePlaybackId || !round?.playing)) stopLocal();
     element(app, '#sound-join').hidden = phase !== 'lobby';
-    element(app, '#sound-round').textContent = round && match ? `Round ${round.number} / ${match.rounds}` : phase === 'finished' ? 'Final results' : 'Sound studio';
+    element(app, '#sound-round').textContent = round && match ? `Round ${round.number} / ${match.rounds}` : phase === 'finished' ? 'Final results' : phase === 'waiting' && match ? `Next round ${match.completed + 1} / ${match.rounds}` : 'Sound studio';
     const humans = roster.filter(p => !p.bot && p.online).length;
     const bots = roster.filter(p => p.bot).length;
     element(app, '#sound-count').textContent = `${humans}/8${bots ? ' + ' + bots + (bots === 1 ? ' bot' : ' bots') : ''}`;
@@ -182,7 +214,7 @@ function mountDisplay(app: HTMLElement, id: string) {
         <h2>${round!.playing ? 'Listen closely…' : 'Ready to listen?'}</h2><p>${round!.clipCount} anonymous sounds · No hints on the screen</p><div class="sound-wave" ${round!.playing ? 'data-playing' : ''} aria-hidden="true">${Array.from({ length: 19 }, (_, i) => `<i style="--bar:${i % 5};--height:${25 + (i * 13 % 65)}%"></i>`).join('')}</div>
         <p>${clip ? `Sound ${clip} of ${round!.clipCount}` : round!.playing ? 'Playing on the TV' : !state.audioReady ? 'TV audio needs a tap on the host screen.' : escape(round!.guesser) + ' controls playback from their phone.'}</p></div>`;
       else if (phase === 'guessing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Where are we?</p><h2>${escape(round!.guesser)}, what did you hear?</h2><p>Choose your final answer on your phone.</p>${!state.audioReady && host ? '<p>Tap the screen once to restore TV audio.</p>' : ''}</div>`;
-      else if (phase === 'result') scene.innerHTML = score + resultMarkup(state) + `<p class="sound-ready-info">Ready to continue: <strong>${round!.nextReady} / ${round!.nextRequired}</strong> · Vote on your phones</p>` + discussionMarkup(state);
+      else if (phase === 'result') scene.innerHTML = tvResultMarkup(state);
       else if (phase === 'finished') { scene.innerHTML = finalMarkup(state); celebrateFinal(); }
     }
     const blocked = busy || !socket.connected;
@@ -216,7 +248,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     const lease = { key, playbackId };
     try {
       if (audioContext?.state !== 'running') throw new Error('TV audio is not enabled.');
-      local = createSoundPlayback(audioContext); playback = local; activePlaybackId = playbackId;
+      local = createSoundPlayback(SOUND_EXCERPT_SECONDS, audioContext); playback = local; activePlaybackId = playbackId;
       await local.play(clips, index => { clip = index; render(); });
       if (socket.id !== connection || playback !== local) return;
       await socket.timeout(4000).emitWithAck('sabotage:played', lease);

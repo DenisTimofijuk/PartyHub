@@ -135,3 +135,113 @@
 .sound-review-grid li > small { color:#e4c69f; font-size:.74rem; }
 .sound-chaos-summary { color:#e4c69f; font-size:.9rem; margin:.65rem 0 0; overflow-wrap:anywhere; }
 .sound-phone .sound-review-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+
+/* TV status stays visible in every phase. After the lobby, use a compact
+   toolbar instead of a large heading and separate control row. */
+.sound-stage-meta { gap:.7rem; flex-wrap:wrap; justify-content:center; }
+.sound-difficulty { display:inline-flex; align-items:center; justify-content:center; padding:.3rem .85rem; border:1px solid #78cdbd99; border-radius:999px; background:#224649; color:#b0f2dc; font-size:clamp(.9rem,1.3vw,1.15rem); font-weight:950; }
+.sound-difficulty[data-level=hard] { background:#623246; color:#ffd2ad; border-color:#efa08d99; }
+.sound-tv:not([data-phase=lobby]) .sound-heading-brand > :not(h1) { display:none; }
+.sound-tv:not([data-phase=lobby]) .sound-heading h1 { font-size:clamp(1.1rem,1.8vw,1.65rem); margin:0; }
+.sound-heading nav .sound-actions { margin:0; }
+.sound-heading nav .sound-actions:empty,.sound-tv .sound-notice:empty { display:none; }
+.sound-tv-review { display:grid; gap:1rem; text-align:left; }
+.sound-review-summary,.sound-board-review { min-width:0; }
+.sound-tv-review h3 { font-size:clamp(1.1rem,1.5vw,1.5rem); margin:.5rem 0; color:#f8d287; line-height:1.2; }
+.sound-board-review h3 { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .6rem; }
+.sound-board-review h3 small { font-size:.62em; color:#d5c1e0; font-weight:700; }
+.sound-board-review .sound-helper { font-size:clamp(.78rem,1vw,.95rem); margin:.25rem 0 .65rem; line-height:1.25; color:#d5c1e0; }
+.sound-tv-review .sound-reveal { margin:.6rem 0; }
+.sound-tv-review .sound-reveal h2 { font-size:clamp(1.4rem,3.8vh,2.7rem); margin:.2rem 0; line-height:1.12; }
+.sound-tv-review .sound-reveal p { margin:.25rem 0; font-size:clamp(.88rem,1.1vw,1.05rem); line-height:1.25; overflow-wrap:anywhere; }
+.sound-tv-review .sound-ready-info { font-size:clamp(.9rem,1.15vw,1.1rem); margin:.65rem 0 0; }
+.sound-tv-review .sound-scores > div { padding:.35rem; }
+.sound-tv-review .sound-scores strong { font-size:clamp(1.6rem,3.3vh,2.9rem); }
+.sound-tv-review .answers { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.sound-tv-review .sound-review-grid li { font-size:clamp(.86rem,1.1vw,1.15rem); gap:.17rem; padding:.45rem .6rem; line-height:1.15; }
+.sound-tv-review .sound-review-grid .sound-bilingual { gap:.12rem; }
+.sound-tv-review .sound-review-grid li > small { font-size:.75em; line-height:1.1; }
+.sound-tv-board { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.sound-played-author { display:block; font-size:.8em; line-height:1.2; font-weight:850; color:#fff7ea; overflow-wrap:anywhere; }
+.sound-played-author[data-saboteur] { color:#ffb6a1; }
+.sound-played-author[data-accidental] { color:#ffda8b; }
+.sound-final-summary { display:grid; gap:.45rem; align-content:center; }
+.sound-final-summary p { margin:0; }
+.sound-final-awards { min-width:0; align-self:center; }
+
+@media (min-width:900px) {
+  .sound-tv { width:min(97%,114rem); padding:clamp(.6rem,1.7vh,1.3rem) 0; }
+  .sound-tv .sound-heading { gap:.65rem; margin-bottom:.65rem; }
+  .sound-tv .sound-heading nav { gap:.55rem; justify-content:flex-end; }
+  .sound-tv .sound-heading nav button { padding-inline:.85rem; }
+  .sound-tv .sound-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"stage" "roster"; gap:.6rem; }
+  .sound-tv[data-phase=lobby] .sound-layout { grid-template-columns:minmax(0,1fr) minmax(12rem,18rem); grid-template-areas:"stage join" "roster roster"; }
+  .sound-tv .sound-side { display:contents; }
+  .sound-tv .sound-stage { grid-area:stage; padding:clamp(.75rem,1.6vh,1.35rem) clamp(.8rem,1.7vw,1.6rem); min-height:min(65vh,44rem); }
+  .sound-tv:is([data-phase=lobby],[data-phase=result],[data-phase=finished]) .sound-stage { min-height:0; }
+  .sound-tv .sound-qr { grid-area:join; padding:1rem; text-align:center; }
+  .sound-tv .sound-qr img { width:min(100%,26vh); }
+  .sound-tv .sound-players { grid-area:roster; padding:.55rem .85rem; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.6rem; }
+  .sound-tv .sound-players h2 { margin:0; font-size:1rem; }
+  .sound-tv .sound-players h2 span { display:block; }
+  .sound-tv .sound-players ul { grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); gap:.4rem; }
+  .sound-tv .sound-players li { display:grid; justify-content:start; align-content:center; padding:.3rem .5rem; gap:.1rem; line-height:1.2; font-size:clamp(.81rem,1.05vw,1rem); border:1px solid var(--sound-line); border-radius:.5rem; }
+  .sound-tv .sound-status { font-size:.75em; }
+  .sound-tv-review { grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:clamp(.7rem,1.4vw,1.5rem); }
+  .sound-tv-board { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .sound-tv .sound-finale { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:clamp(.8rem,2vw,2rem); align-items:center; }
+  .sound-tv .sound-final-prize { height:clamp(5rem,15vh,10rem); }
+  .sound-tv .sound-awards article { padding:.5rem .65rem; }
+  .sound-tv .sound-awards article strong { font-size:clamp(.95rem,1.3vw,1.25rem); }
+}
+@media (min-width:1500px) { .sound-tv-board { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:900px) and (max-height:780px) {
+  .sound-tv[data-phase=lobby] .sound-heading h1 { font-size:clamp(1.5rem,3vw,2.6rem); }
+  .sound-tv .sound-intro h2 { font-size:clamp(1.35rem,2.7vw,2.1rem); margin:.25rem 0; }
+  .sound-tv .sound-intro .sound-emblem { width:clamp(5rem,9vw,8rem); padding:.75rem; }
+  .sound-tv .sound-rules { margin:.4rem 0; gap:.4rem; font-size:.88rem; line-height:1.3; }
+  .sound-tv .sound-settings { gap:.5rem; }
+  .sound-tv .sound-settings label { flex:1 1 9rem; min-width:0; font-size:.8rem; }
+  .sound-tv .sound-stage { min-height:0; }
+  .sound-tv .sound-scene-center { padding:.5rem 0; }
+  .sound-tv .sound-scene-center .sound-emblem { width:clamp(4rem,14vh,7rem); padding:.7rem; }
+  .sound-tv .sound-finale h2 { font-size:clamp(1.7rem,4vh,2.8rem); }
+  .sound-tv .sound-awards h3 { margin:.25rem 0; }
+  .sound-tv .sound-chaos-summary { margin:.4rem 0 0; }
+  .sound-tv .sound-scene-center h2 { font-size:clamp(1.35rem,4vh,2.1rem); margin:.15rem 0; }
+  .sound-tv .sound-scores strong { font-size:clamp(1.4rem,4vh,2.5rem); }
+  .sound-tv .sound-wave { height:2.5rem; margin:.45rem 0; }
+}
+
+/* The display already has its own PartyHub navigation; don't show the
+   duplicate platform header above it. Other pages retain their headers. */
+.sound-tv-room > .site-header { display:none; }
+@media (min-width:1120px) and (max-height:650px) {
+  .sound-tv .sound-heading-brand { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .65rem; }
+  .sound-tv[data-phase=lobby] .sound-heading h1 { font-size:1.75rem; flex-basis:100%; }
+  .sound-tv .sound-layout { gap:.45rem; }
+  .sound-tv .sound-players li { font-size:.78rem; padding:.22rem .35rem; }
+  .sound-tv-board { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .sound-tv-review .sound-review-grid li { padding:.3rem .4rem; gap:.12rem; font-size:.84rem; }
+  .sound-tv-review .sound-reveal { margin:.4rem 0; }
+  .sound-tv-review .sound-reveal p { margin:.15rem 0; }
+  .sound-tv-review h3 { margin:.35rem 0; }
+  .sound-tv-review .sound-ready-info { margin:.4rem 0 0; }
+}
+@media (min-width:1500px) and (min-height:850px) {
+  .sound-tv-review .sound-review-grid li { font-size:clamp(1.05rem,1.15vw,1.35rem); padding:.65rem .75rem; line-height:1.2; }
+  .sound-tv-review .sound-reveal p { font-size:clamp(1rem,1.1vw,1.25rem); }
+  .sound-board-review .sound-helper { font-size:1.05rem; }
+  .sound-tv .sound-players li { font-size:clamp(1rem,1.1vw,1.2rem); }
+}
+@media (min-width:1120px) and (max-height:780px) {
+  .sound-tv .sound-final-awards .sound-awards > div { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; }
+  .sound-tv .sound-final-awards .sound-awards article { align-content:start; padding:.4rem .5rem; gap:.15rem; }
+  .sound-tv .sound-final-awards .sound-awards article strong { font-size:.84rem; line-height:1.15; }
+  .sound-tv .sound-final-awards .sound-awards article small { font-size:.74rem; line-height:1.2; }
+  .sound-tv .sound-final-awards .sound-awards article .sound-kicker { font-size:.72rem; line-height:1.15; }
+}
+@media (min-width:1120px) and (min-height:651px) and (max-height:780px) {
+  .sound-tv .sound-final-awards .sound-awards article strong { font-size:.95rem; }
+  .sound-tv .sound-final-awards .sound-awards article small { font-size:.8rem; }
+}

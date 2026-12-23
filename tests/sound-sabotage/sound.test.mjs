@@ -741,6 +741,8 @@ test('easy and hard use their own answer pools; round review exposes exactly the
       assert.deepEqual(result.answerOptions.find(a => a.decoy).name, intendedDecoy);
       assert.deepEqual(result.soundOptions.map(({id,label}) => ({id,label})), soundboard);
       assert.equal(result.soundOptions.filter(s => s.used).length, result.clips.length);
+      assert.deepEqual(new Set(result.clips.map(c => c.soundId)), new Set(result.soundOptions.filter(s => s.used).map(s => s.id)));
+      assert.ok(result.clips.every(c => c.label.en === content.sounds[c.soundId].label.en));
       assert.ok(result.soundOptions.every(s => s.onTarget === target.soundIds.includes(s.id)));
       assert.ok(result.clips.every(c => c.onTarget === target.soundIds.some(id => content.sounds[id].label.en === c.label.en)));
       assert.deepEqual(result.clips.filter(c => c.accidental).map(c => c.author), [confusing.nickname]);
