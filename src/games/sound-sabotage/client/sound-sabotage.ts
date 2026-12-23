@@ -2,7 +2,7 @@ import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.j
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { SOUND_DURATIONS, type SoundDuration, type Bilingual, type SoundPrivate, type SoundReply, type SoundState } from '../shared/sabotage.js';
+import { SOUND_DURATIONS, type SoundDuration, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
 import { createDeadlineWarning } from './deadline-warning.js';
 import { createSoundPlayback } from './playback.js';
 
@@ -11,7 +11,7 @@ const path = '/sound-sabotage';
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const bilingual = (value: Bilingual) => `<span lang="en">${escape(value.en)}</span><small lang="lt">${escape(value.lt)}</small>`;
 const icon = '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true"><path d="M13 38h15l25-20v60L28 58H13z" fill="#ffce27" stroke="#f8d287" stroke-width="2"/><path d="M62 36a20 20 0 0 1 0 24m9-37a36 36 0 0 1 0 50m9-61a50 50 0 0 1 0 72" stroke="#72e1d7" stroke-width="4" stroke-linecap="round"/></svg>';
-const rules = '<ol class="sound-rules"><li><b>Know the place.</b> Everyone except the guesser sees a secret location. One player is secretly trying to mislead them.</li><li><b>Pick one sound.</b> Choose one available sound on your phone. Taken sounds cannot be picked again. Everyone must confirm before time runs out, or the round is skipped.</li><li><b>Listen together.</b> The TV plays the selected sounds anonymously. The guesser chooses one answer within the configured time.</li><li><b>Reveal the sabotage.</b> Correct means one point for the group. A wrong or timed-out guess gives the saboteur a point. Roles rotate each round.</li></ol>';
+const rules = '<ol class="sound-rules"><li><b>Know the place.</b> Everyone except the guesser sees a secret location. One player is secretly trying to mislead them.</li><li><b>Pick one sound.</b> Choose one available sound on your phone. Taken sounds cannot be picked again. Everyone must confirm before time runs out, or the round is skipped.</li><li><b>Listen together.</b> The guesser controls the TV playback from their phone. Replay if needed, then choose one answer within the configured guessing time.</li><li><b>Reveal the sabotage.</b> Correct means one point for the group. A wrong or timed-out guess gives the saboteur a point. Roles rotate each round.</li></ol>';
 function element<T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) { return parent.querySelector<T>(selector)!; }
 function theme(app: HTMLElement) {
   document.body.classList.add('sound-room', 'sound-loading');
@@ -77,19 +77,40 @@ function mountDisplay(app: HTMLElement, id: string) {
   const scene = element(app, '#sound-scene'), controls = element(app, '#sound-controls'), message = element(app, '#sound-message');
   const setTime = clock(element(app, '#sound-clock'));
   let state: SoundState | undefined, host = false, busy = false, sceneKey = '', controlsKey = '';
-  let playback: ReturnType<typeof createSoundPlayback> | null = null, playbackKey = 0, clip = 0;
-  function stopLocal() { playback?.stop(); playback = null; clip = 0; }
+  let playback: ReturnType<typeof createSoundPlayback> | null = null, activePlaybackId: number | null = null, clip = 0;
+  let audioContext: AudioContext | null = null, audioRegistering = false, registeredAudio = false;
+  function reportAudioReady() {
+    if (!host || !socket.connected || audioContext?.state !== 'running' || audioRegistering || registeredAudio) return;
+    audioRegistering = true;
+    const connection = socket.id;
+    void socket.timeout(4000).emitWithAck('sabotage:audio-ready', true).then(reply => {
+      if (socket.id === connection && reply.ok) { registeredAudio = true; if (message.textContent?.startsWith('TV audio interrupted')) message.textContent = ''; }
+      else if (socket.id === connection) message.textContent = reply.message;
+    }).catch(() => {}).finally(() => { audioRegistering = false; });
+  }
+  function unlockAudio() {
+    if (!host) return;
+    try {
+      if (!audioContext || audioContext.state === 'closed') audioContext = new AudioContext();
+      void audioContext.resume().then(reportAudioReady).catch(() => {});
+    } catch { message.textContent = 'This browser cannot enable TV audio.'; }
+  }
+  // Start game is normally the one local gesture needed. After a reload, a
+  // tap anywhere on the host screen restores browser audio permission.
+  app.addEventListener('click', unlockAudio);
+  app.addEventListener('keydown', unlockAudio);
+  function stopLocal() { playback?.stop(); playback = null; activePlaybackId = null; clip = 0; }
   function render() {
     if (!state) return;
     const { phase, round, match, roster } = state;
-    if (playback && (phase !== 'listening' || playbackKey !== round?.key || (!round.playing && !busy))) stopLocal();
+    if (playback && (round?.playbackId !== activePlaybackId || !round?.playing)) stopLocal();
     element(app, '#sound-join').hidden = phase !== 'lobby';
     element(app, '#sound-round').textContent = round && match ? `Round ${round.number} / ${match.rounds}` : phase === 'finished' ? 'Final results' : 'Sound studio';
     element(app, '#sound-count').textContent = `${roster.filter(p => p.online).length}/8`;
     const rosterHtml = rosterMarkup(state);
     if (element(app, '#sound-roster').innerHTML !== rosterHtml) element(app, '#sound-roster').innerHTML = rosterHtml;
     const nextScene = JSON.stringify([phase, round?.key, round?.guesser, round?.result, round?.clipCount, round?.playing,
-      round?.selectedCount, round?.requiredCount, match, clip, host]);
+      round?.selectedCount, round?.requiredCount, match, clip, host, state.audioReady]);
     if (nextScene !== sceneKey) {
       sceneKey = nextScene;
       const score = match ? scores(state) : '';
@@ -97,10 +118,10 @@ function mountDisplay(app: HTMLElement, id: string) {
       else if (phase === 'waiting') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Waiting for players</h2><p>Four connected players are needed for the next round.</p></div>`;
       else if (phase === 'choosing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Choose your sound</h2><p>${escape(round!.guesser)} is the guesser. Everyone assigned a sound must confirm before time runs out.</p><div class="sound-progress"><strong>${round!.selectedCount} / ${round!.requiredCount}</strong><span>sounds locked in</span></div></div>`;
       else if (phase === 'skipped') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Round skipped</h2><p>Not all sounds were confirmed in time. No points awarded. A fresh round starts shortly.</p></div>`;
-      else if (phase === 'listening') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem" ${round!.playing ? 'data-playing' : ''}>${icon}</div>
+      else if (phase === 'listening' || phase === 'guessing' && round!.playing) scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem" ${round!.playing ? 'data-playing' : ''}>${icon}</div>
         <h2>${round!.playing ? 'Listen closely…' : 'Ready to listen?'}</h2><p>${round!.clipCount} anonymous sounds · No hints on the screen</p><div class="sound-wave" ${round!.playing ? 'data-playing' : ''} aria-hidden="true">${Array.from({ length: 19 }, (_, i) => `<i style="--bar:${i % 5};--height:${25 + (i * 13 % 65)}%"></i>`).join('')}</div>
-        <p>${clip ? `Sound ${clip} of ${round!.clipCount}` : round!.playing ? 'Playing on host TV' : 'The host will play the sequence.'}</p></div>`;
-      else if (phase === 'guessing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Where are we?</p><h2>${escape(round!.guesser)}, what did you hear?</h2><p>Choose your final answer on your phone.</p></div>`;
+        <p>${clip ? `Sound ${clip} of ${round!.clipCount}` : round!.playing ? 'Playing on the TV' : !state.audioReady ? 'TV audio needs a tap on the host screen.' : escape(round!.guesser) + ' controls playback from their phone.'}</p></div>`;
+      else if (phase === 'guessing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Where are we?</p><h2>${escape(round!.guesser)}, what did you hear?</h2><p>Choose your final answer on your phone.</p>${!state.audioReady && host ? '<p>Tap the screen once to restore TV audio.</p>' : ''}</div>`;
       else if (phase === 'result') scene.innerHTML = score + resultMarkup(state);
       else if (phase === 'finished') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">Game over</p><h2>${match!.group > match!.sabotage ? 'The group wins!' : match!.group < match!.sabotage ? 'Sabotage wins!' : 'It’s a tie!'}</h2><p>${match!.completed} rounds · ${match!.completed - match!.group - match!.sabotage} skipped</p></div>${score}`;
     }
@@ -112,7 +133,6 @@ function mountDisplay(app: HTMLElement, id: string) {
       const setting = (key: 'choosing' | 'guessing', label: string) => `<label>${label}<select data-sound-duration="${key}" ${blocked ? 'disabled' : ''}>${SOUND_DURATIONS.map(v => `<option value="${v}" ${state!.settings[key] === v ? 'selected' : ''}>${durationLabel(v)}</option>`).join('')}</select></label>`;
       controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}</div>` + action('start', 'Start game', !state.available || roster.length < 4 || roster.length > 8)
         + `<small>${state.available ? '4–8 connected players required.' : 'The sound collection is incomplete.'}</small>`
-        : phase === 'listening' ? action(round!.playing ? 'stop' : 'play', round!.playing ? 'Stop playback' : 'Play sounds')
         : phase === 'result' ? action('next', match!.completed === match!.rounds ? 'Final results' : 'Next round')
         : phase === 'finished' ? action('lobby', 'Return to lobby')
         : action('lobby', 'Return to lobby', false, true);
@@ -128,37 +148,30 @@ function mountDisplay(app: HTMLElement, id: string) {
     } catch { if (socket.id === connection) message.textContent = 'Could not complete the action. Try again.'; }
     finally { if (socket.id === connection) { busy = false; render(); } }
   }
-  async function play(key: number) {
-    if (busy || playback || !socket.connected || !host) return;
-    busy = true; message.textContent = ''; playbackKey = key; render();
+  async function play({ key, playbackId, clips }: SoundPlayback) {
+    if (!host || !socket.connected || state?.round?.key !== key || state.round.playbackId !== playbackId) return;
+    stopLocal();
     const connection = socket.id;
     let local: ReturnType<typeof createSoundPlayback> | null = null;
-    let reserved = false;
+    const lease = { key, playbackId };
     try {
-      // Called directly from the click handler to satisfy browser activation.
-      local = createSoundPlayback(); playback = local;
-      await local.ready;
+      if (audioContext?.state !== 'running') throw new Error('TV audio is not enabled.');
+      local = createSoundPlayback(audioContext); playback = local; activePlaybackId = playbackId;
+      await local.play(clips, index => { clip = index; render(); });
       if (socket.id !== connection || playback !== local) return;
-      const reply = await socket.timeout(4000).emitWithAck('sabotage:play', { key });
-      if (!reply.ok) throw new Error(reply.message);
-      reserved = true; busy = false; render();
-      if (socket.id !== connection || playback !== local) return;
-      await local.play(reply.clips, index => { clip = index; render(); });
-      if (socket.id !== connection || playback !== local) return;
-      const done = await socket.timeout(4000).emitWithAck('sabotage:played', { key });
-      if (!done.ok) throw new Error(done.message);
+      await socket.timeout(4000).emitWithAck('sabotage:played', lease);
     } catch {
-      if (socket.id === connection && playback === local) {
-        message.textContent = 'Could not play the full sequence. Check TV audio and try again.';
-        if (reserved && state?.phase === 'listening' && state.round?.key === key) {
-          try { await socket.timeout(4000).emitWithAck('sabotage:stop', { key }); } catch { /* Server releases playback on disconnect or expiry. */ }
-        }
+      if (socket.id === connection && (local === null || playback === local)) {
+        registeredAudio = false;
+        message.textContent = 'TV audio interrupted. Tap the screen to enable it, then retry from the phone.';
+        try { await socket.timeout(4000).emitWithAck('sabotage:playback-failed', lease); } catch { /* Lease expires or disconnect releases it. */ }
       }
     } finally {
       if (playback === local) stopLocal(); else local?.stop();
-      if (socket.id === connection) { busy = false; render(); }
+      render();
     }
   }
+  socket.on('sabotage:playback', value => { void play(value); });
   controls.addEventListener('change', event => {
     const select = (event.target as Element).closest<HTMLSelectElement>('select[data-sound-duration]');
     if (!select || state?.phase !== 'lobby' || select.disabled) return;
@@ -174,21 +187,19 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!button || !state || button.disabled) return;
     const key = state.round?.key;
     switch (button.dataset.soundAction) {
-      case 'start': void send(() => socket.timeout(4000).emitWithAck('sabotage:start')); break;
+      case 'start': unlockAudio(); void send(() => socket.timeout(4000).emitWithAck('sabotage:start')); break;
       case 'next': if (key !== undefined) void send(() => socket.timeout(4000).emitWithAck('sabotage:next', { key })); break;
       case 'lobby': if (state.phase === 'finished' || window.confirm('Stop this game and return everyone to the lobby?')) {
         stopLocal(); void send(() => socket.timeout(4000).emitWithAck('sabotage:lobby'));
       } break;
-      case 'play': if (key !== undefined) void play(key); break;
-      case 'stop': if (key !== undefined) { stopLocal(); void send(() => socket.timeout(4000).emitWithAck('sabotage:stop', { key })); } break;
     }
   });
   socket.on('connect', () => { busy = false; message.textContent = ''; socket.emit('lobby:watch'); });
-  socket.on('room:role', value => { host = value; render(); });
+  socket.on('room:role', value => { host = value; reportAudioReady(); render(); });
   socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
-  socket.on('disconnect', () => { stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
+  socket.on('disconnect', () => { registeredAudio = false; audioRegistering = false; stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
   socket.on('connect_error', () => { message.textContent = 'Waiting for the room…'; });
-  window.addEventListener('pagehide', stopLocal);
+  window.addEventListener('pagehide', () => { stopLocal(); if (registeredAudio && socket.connected) socket.emit('sabotage:audio-ready', false, () => {}); registeredAudio = false; void audioContext?.close().catch(() => {}); });
 }
 
 function mountPhone(app: HTMLElement, id: string) {
@@ -231,15 +242,15 @@ function mountPhone(app: HTMLElement, id: string) {
       selected = ''; message.textContent = 'That sound was taken. Choose another.';
     }
     const active = socket.connected && (phase === 'choosing' && Boolean(role?.canSelect)
-      || phase === 'guessing' && Boolean(role?.answers));
+      || (phase === 'listening' || phase === 'guessing') && role?.role === 'guesser');
     // A public phase snapshot arrives before its matching private assignment.
     // Wait for that assignment so the actionable transition is not consumed by a stale snapshot.
-    const awaitingPrivate = phase === 'choosing' && !role
+    const awaitingPrivate = (phase === 'choosing' || phase === 'listening') && !role
       || phase === 'guessing' && (!role || role.role === 'guesser' && !role.answers);
     if (!awaitingPrivate) cues.update(next, active);
     panel.toggleAttribute('data-edge-glow', active);
     element(app, '#sound-phone-round').textContent = round && match ? `Round ${round.number}/${match.rounds}` : '';
-    const key = JSON.stringify([phase, round?.key, round?.result, state.settings, match, role, selected, busy, socket.connected]);
+    const key = JSON.stringify([phase, round?.key, round?.result, state.settings, match, role, selected, busy, socket.connected, round?.playing, state.audioReady]);
     if (rendered === key) return; rendered = key;
     if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p><p>Selection: ${durationLabel(state.settings.choosing)} · Guessing: ${durationLabel(state.settings.guessing)}</p></div>`;
     else if (phase === 'waiting') scene.innerHTML = '<h2>Waiting for players</h2><p>At least four connected players are needed.</p>';
@@ -247,9 +258,13 @@ function mountPhone(app: HTMLElement, id: string) {
     else if (phase === 'finished' && match) scene.innerHTML = '<h2>Game over</h2>' + scores(state) + `<p>${match.completed - match.group - match.sabotage} rounds skipped. Wait for the host to return to the lobby.</p>`;
     else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + '<p>Wait for the next round.</p>';
     else if (!role) scene.innerHTML = '<h2>Waiting for the next round</h2><p>If you reconnected after this round began, you can play in the next one.</p>';
-    else if (role.role === 'guesser') scene.innerHTML = phase === 'guessing' && role.answers
-      ? '<p class="sound-kicker">You are the guesser</p><h2>Where are we?</h2>' + choices(role.answers.map(s => ({ id: s.id, label: s.name })))
-      : `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">You are the guesser</p><h2>${phase === 'listening' ? 'Listen to the TV' : 'No peeking!'}</h2><p>${phase === 'listening' ? 'Wait until every sound has played.' : 'The others are choosing their sounds. Try to spot the saboteur.'}</p></div>`;
+    else if (role.role === 'guesser') {
+      const playbackControls = (phase === 'listening' || phase === 'guessing') && round
+        ? `<button type="button" class="sound-${phase === 'guessing' ? 'secondary' : 'primary'}" data-playback="${round.playing ? 'stop' : 'play'}" ${busy || !socket.connected || !state.audioReady ? 'disabled' : ''}>${round.playing ? 'Stop playback' : phase === 'listening' ? '▶ Play sounds' : '↻ Replay sounds'}</button><p class="sound-helper">${!state.audioReady ? 'TV audio not ready. Ask the host to tap the screen once.' : round.playing ? (phase === 'guessing' && state.settings.guessing !== 0 ? 'Playing on the TV… Timer paused.' : 'Playing on the TV…') : phase === 'guessing' ? 'Replay as needed. The guessing timer pauses during playback.' : 'Audio plays only on the TV.'}</p>` : '';
+      scene.innerHTML = phase === 'guessing' && role.answers
+        ? '<p class="sound-kicker">You are the guesser</p><h2>Where are we?</h2>' + playbackControls + choices(role.answers.map(s => ({ id: s.id, label: s.name })))
+        : `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">You are the guesser</p><h2>${phase === 'listening' ? 'Listen to the TV' : 'No peeking!'}</h2><p>${phase === 'listening' ? 'Play the sequence to start guessing.' : 'The others are choosing their sounds. Try to spot the saboteur.'}</p></div>` + playbackControls;
+    }
     else {
       const assignment = `<p class="sound-kicker" ${role.role === 'saboteur' ? 'data-secret' : ''}>${role.role === 'saboteur' ? '⚠ Secret saboteur / Sabotuotojas' : 'Sound designer / Garso kūrėjas'}</p>
         <p class="sound-helper">Secret place / Slapta vieta</p><h2 class="sound-bilingual">${bilingual(role.target!)}</h2>${role.decoy ? `<p class="sound-decoy">Mislead toward / Suklaidink: <strong>${escape(role.decoy.en)} / ${escape(role.decoy.lt)}</strong></p>` : ''}`;
@@ -272,6 +287,16 @@ function mountPhone(app: HTMLElement, id: string) {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || !joined || !socket.connected || busy) return;
     if (button.dataset.choice) { selected = button.dataset.choice; message.textContent = ''; render(); element<HTMLButtonElement>(scene, `[data-choice="${CSS.escape(selected)}"]`).focus({ preventScroll: true }); return; }
+    if (button.dataset.playback && state?.round) {
+      const key = state.round.key, connection = socket.id;
+      busy = true; message.textContent = ''; render();
+      try {
+        const reply = await socket.timeout(4000).emitWithAck(button.dataset.playback === 'play' ? 'sabotage:play' : 'sabotage:stop', { key });
+        if (socket.id === connection && !reply.ok) message.textContent = reply.message;
+      } catch { if (socket.id === connection) message.textContent = 'Could not control playback. Try again.'; }
+      finally { if (socket.id === connection) { busy = false; render(); } }
+      return;
+    }
     if (!button.hasAttribute('data-confirm') || !state?.round || !selected) return;
     const key = state.round.key, connection = socket.id;
     busy = true; message.textContent = ''; render();

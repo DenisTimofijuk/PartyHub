@@ -21,8 +21,9 @@ export interface SoundState {
   roster: { id: string; nickname: string; online: boolean }[];
   match: { rounds: number; completed: number; group: number; sabotage: number } | null;
   round: { key: number; number: number; guesser: string; deadline: number | null;
-    selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; result: SoundResult | null } | null;
+    selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; result: SoundResult | null } | null;
   available: boolean;
+  audioReady: boolean;
 }
 export interface SoundPrivate {
   key: number;
@@ -36,7 +37,7 @@ export interface SoundPrivate {
   answers?: ScenarioChoice[];
 }
 export type SoundReply = { ok: true } | { ok: false; message: string };
-export type SoundPlaybackReply = { ok: true; clips: string[] } | { ok: false; message: string };
+export type SoundPlayback = { key: number; playbackId: number; clips: string[] };
 export type RoundRequest = { key: number };
 export interface SoundClientEvents {
   'sabotage:settings': (settings: SoundSettings, reply: (value: SoundReply) => void) => void;
@@ -44,12 +45,15 @@ export interface SoundClientEvents {
   'sabotage:lobby': (reply: (value: SoundReply) => void) => void;
   'sabotage:next': (request: RoundRequest, reply: (value: SoundReply) => void) => void;
   'sabotage:select': (request: RoundRequest & { sound: string }, reply: (value: SoundReply) => void) => void;
-  'sabotage:play': (request: RoundRequest, reply: (value: SoundPlaybackReply) => void) => void;
+  'sabotage:audio-ready': (ready: boolean, reply: (value: SoundReply) => void) => void;
+  'sabotage:play': (request: RoundRequest, reply: (value: SoundReply) => void) => void;
   'sabotage:stop': (request: RoundRequest, reply: (value: SoundReply) => void) => void;
-  'sabotage:played': (request: RoundRequest, reply: (value: SoundReply) => void) => void;
+  'sabotage:played': (request: RoundRequest & { playbackId: number }, reply: (value: SoundReply) => void) => void;
+  'sabotage:playback-failed': (request: RoundRequest & { playbackId: number }, reply: (value: SoundReply) => void) => void;
   'sabotage:guess': (request: RoundRequest & { answer: string }, reply: (value: SoundReply) => void) => void;
 }
 export interface SoundServerEvents {
+  'sabotage:playback': (value: SoundPlayback) => void;
   'sabotage:state': (value: SoundState) => void;
   'sabotage:private': (value: SoundPrivate | null) => void;
 }

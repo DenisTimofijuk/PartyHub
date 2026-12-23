@@ -1,7 +1,7 @@
-// The TV alone unlocks Web Audio on an explicit Play sounds gesture.
+// The TV unlocks Web Audio on its initial local gesture; the listener controls each sequence remotely.
 // Reuse the supplied recordings without editing the files; a short excerpt keeps rounds moving.
-export function createSoundPlayback() {
-  const context = new AudioContext();
+export function createSoundPlayback(sharedContext?: AudioContext) {
+  const context = sharedContext ?? new AudioContext();
   const controller = new AbortController();
   const signal = controller.signal;
   let unlockTimer: ReturnType<typeof setTimeout> | undefined;
@@ -16,7 +16,7 @@ export function createSoundPlayback() {
     if (stopped) return;
     stopped = true;
     controller.abort();
-    void context.close().catch(() => {});
+    if (!sharedContext) void context.close().catch(() => {});
   }
   async function play(clips: string[], progress: (index: number) => void) {
     await ready;
