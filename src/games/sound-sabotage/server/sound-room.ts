@@ -8,8 +8,11 @@ type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type MemberSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Match = { players: LobbyPlayer[]; completed: number; group: number; sabotage: number;
   guessed: Set<string>; used: Set<string> };
-type Round = { key: number; number: number; guesser: LobbyPlayer; saboteur: LobbyPlayer; contributors: LobbyPlayer[];
-  target: SoundScenario; decoy: ScenarioChoice; options: string[]; answers: ScenarioChoice[];
+type Bot = { id: string; nickname: string; bot: true };
+type Contributor = LobbyPlayer | Bot;
+const isBot = (p: Contributor): p is Bot => 'bot' in p;
+type Round = { key: number; number: number; guesser: LobbyPlayer; saboteur: Contributor; contributors: Contributor[];
+  target: SoundScenario; decoy: SoundScenario['alternatives'][number]; options: string[]; answers: ScenarioChoice[];
   picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
@@ -37,9 +40,10 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   function snapshot(): SoundState {
     return {
       phase, serverNow: Date.now(), available: content.available, audioReady: audioDisplay !== null, settings,
-      roster: (match?.players ?? roster()).map(p => ({
-        id: p.id, nickname: p.nickname, online: online(p),
-      })),
+      roster: [
+        ...(match?.players ?? roster()).map(p => ({ id: p.id, nickname: p.nickname, online: online(p), bot: false })),
+        ...(round?.contributors.filter(isBot) ?? []).map(p => ({ id: p.id, nickname: p.nickname, online: true, bot: true })),
+      ],
       match: match && { rounds: match.players.length, completed: match.completed, group: match.group, sabotage: match.sabotage },
       round: round && { key: round.key, number: round.number, guesser: round.guesser.nickname,
         deadline: round.deadline, selectedCount: round.picks.size, requiredCount: round.contributors.length, clipCount: round.sequence.length, playing: audioOwner !== null, playbackId: audioOwner !== null ? playbackId : null, result: round.result },
@@ -102,16 +106,20 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     if (!match) return;
     if (match.completed >= match.players.length) { phase = 'finished'; publish(); return; }
     const connected = match.players.filter(online);
-    if (connected.length < 4) { phase = 'waiting'; publish(); return; }
+    if (connected.length < 2) { phase = 'waiting'; publish(); return; }
     const guesser = connected.find(p => !match!.guessed.has(p.id)) ?? connected[match.completed % connected.length];
-    const candidates = connected.filter(p => p !== guesser);
+    // Bots fill empty seats only at a round boundary. They are round-local
+    // contributors, not lobby identities, and never take a human guessing turn.
+    const bots: Bot[] = Array.from({ length: Math.max(0, 4 - connected.length) }, (_, i) =>
+      ({ id: 'bot-' + (i + 1), nickname: 'Bot ' + (i + 1), bot: true }));
+    const candidates: Contributor[] = [...connected.filter(p => p !== guesser), ...bots];
     const saboteur = candidates[Math.floor(random() * candidates.length)];
     match.guessed.add(guesser.id);
     const target = shuffled(content.scenarios.filter(s => !match!.used.has(s.id)))[0];
     match.used.add(target.id);
     const decoy = shuffled(target.alternatives)[0];
     const answers = shuffled([target, ...target.alternatives]);
-    round = { key: ++serial, number: match.completed + 1, guesser, saboteur, contributors: connected.filter(p => p !== guesser), target, decoy,
+    round = { key: ++serial, number: match.completed + 1, guesser, saboteur, contributors: candidates, target, decoy,
       options: shuffled([...new Set([...target.soundIds, ...target.alternatives.flatMap(s => s.soundIds)])]), answers,
       picks: new Map(), sequence: [], deadline: null, guessRemainingMs: null, result: null };
     phase = 'choosing'; arm(settings.choosing === 0 ? 0 : choosingMs ?? settings.choosing * 1000); publish();
@@ -124,8 +132,19 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
   }
   function maybeListen() {
     if (!round || !match || phase !== 'choosing') return;
-    if (round.picks.size === round.contributors.length) beginListening();
-    else publish();
+    const r = round;
+    // Let humans choose first; bots must never steal a card or hide an
+    // unfinished human assignment. No scheduled bot task is needed.
+    if (!r.contributors.filter(p => !isBot(p)).every(p => r.picks.has(p.id))) { publish(); return; }
+    for (const bot of shuffled(r.contributors.filter(isBot))) {
+      if (r.picks.has(bot.id)) continue;
+      const available = r.options.filter(id => ![...r.picks.values()].includes(id));
+      const preferred = available.filter(id => (bot === r.saboteur ? r.decoy.soundIds : r.target.soundIds).includes(id));
+      const misleading = bot === r.saboteur ? preferred.filter(id => !r.target.soundIds.includes(id)) : [];
+      const pool = misleading.length ? misleading : preferred.length ? preferred : available;
+      r.picks.set(bot.id, pool[Math.floor(random() * pool.length)]);
+    }
+    beginListening();
   }
   function discardRound() {
     if (!match || !round || phase !== 'choosing') return;
@@ -144,7 +163,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     r.result = {
       target: r.target.name, guess: answer?.name ?? null, saboteur: r.saboteur.nickname, outcome,
       clips: r.sequence.map(([playerId, sound]) => ({
-        author: match!.players.find(p => p.id === playerId)!.nickname,
+        author: r.contributors.find(p => p.id === playerId)!.nickname,
         label: content.sounds[sound].label, sabotage: playerId === r.saboteur.id,
       })),
     };
@@ -176,7 +195,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (disposed || phase !== 'lobby') return reply(stale());
         const members = roster();
         if (!content.available) return reply(error('The sound collection is incomplete.'));
-        if (members.length < 4 || members.length > 8) return reply(error('Sound Sabotage needs 4–8 connected players.'));
+        if (members.length < 2 || members.length > 8) return reply(error('Sound Sabotage needs 2–8 connected human players.'));
         match = { players: shuffled(members), completed: 0, group: 0, sabotage: 0, guessed: new Set(), used: new Set() };
         beginRound(); reply(ok);
       });
@@ -269,7 +288,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     },
     joined(socket, member) {
       checkDeadline();
-      if (phase === 'waiting' && match!.players.filter(online).length >= 4) beginRound();
+      if (phase === 'waiting' && match!.players.filter(online).length >= 2) beginRound();
       else publish();
       socket.emit('sabotage:state', snapshot());
       socket.emit('sabotage:private', privateView(member));

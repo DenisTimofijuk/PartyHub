@@ -17,7 +17,7 @@ const details: Record<RoomGame, { description: string; players: string; style: s
   },
   'sound-sabotage': {
     description: 'Listen carefully. One player is secretly misleading your team!',
-    players: '4–8 players', style: 'Hidden role', genre: 'Sound guessing',
+    players: '2–8 players', style: 'Hidden role', genre: 'Sound guessing',
   },
   'clue-lantern': {
     description: 'Give unique clues and guess the word before the lantern goes dark!',

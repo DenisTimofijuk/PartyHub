@@ -18,7 +18,7 @@ export interface SoundState {
   phase: SoundPhase;
   serverNow: number;
   settings: SoundSettings;
-  roster: { id: string; nickname: string; online: boolean }[];
+  roster: { id: string; nickname: string; online: boolean; bot: boolean }[];
   match: { rounds: number; completed: number; group: number; sabotage: number } | null;
   round: { key: number; number: number; guesser: string; deadline: number | null;
     selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; result: SoundResult | null } | null;
