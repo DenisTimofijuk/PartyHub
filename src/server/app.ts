@@ -69,7 +69,8 @@ export function createApp(
       ?? path?.match(/^\/game-covers\/[a-z0-9-]+\.(webp)$/)
       ?? path?.match(/^\/game-library\/[a-z0-9-]+\.(svg|woff|webp)$/)
       ?? path?.match(/^\/clue-lantern\/lantern-stars\.(webp|gif)$/)
-      ?? path?.match(/^\/sound-sabotage\/sounds\/[a-zA-Z0-9_-]+\.(mp3)$/);
+      ?? path?.match(/^\/sound-sabotage\/sounds\/[a-zA-Z0-9_-]+\.(mp3)$/)
+      ?? path?.match(/^\/sound-sabotage\/music\/thinking-and-tinkering\.(mp3)$/);
     if (!page && !asset) return send(404, 'text/plain', 'Not found');
     try {
       const body = await readFile(new URL(page ? 'index.html' : path!.slice(1), clientDir));

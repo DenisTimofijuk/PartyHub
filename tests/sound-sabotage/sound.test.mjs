@@ -75,6 +75,10 @@ function assertBoard(board, target) {
 test('all mapped local files are served as MP3; scenario map remains private', async t => {
   const f = await room(t, 0);
   assert.equal(content.available, true);
+  const music = await fetch(f.url + '/sound-sabotage/music/thinking-and-tinkering.mp3', { method: 'HEAD' });
+  assert.equal(music.status, 200);
+  assert.equal(music.headers.get('content-type'), 'audio/mpeg');
+  assert.equal((await fetch(f.url + '/sound-sabotage/music/not-a-track.mp3', { method: 'HEAD' })).status, 404);
   assert.equal(content.scenarios.length, 10);
   assert.equal(Object.keys(content.sounds).length, 50);
   for (const target of content.scenarios) {
