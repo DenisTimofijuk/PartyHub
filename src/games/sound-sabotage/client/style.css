@@ -62,36 +62,38 @@
 .sound-bilingual small { color:#d5c1e0; font-size:.7em; line-height:1.2; font-weight:650; }
 .sound-reveal { text-align:center; margin:1rem 0; }
 .sound-reveal h2 { color:var(--library-gold); font-size:clamp(1.6rem,3vw,3rem); }
-.sound-revealed-clips { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.55rem; list-style:none; margin:0; padding:0; }
-.sound-revealed-clips li { background:#221335; border:1px solid var(--sound-line); border-radius:.7rem; display:grid; grid-template-columns:2rem minmax(0,1fr); align-content:center; gap:.2rem .55rem; padding:.65rem; }
-.sound-revealed-clips li > small { grid-column:2; color:#d5c1e0; overflow-wrap:anywhere; }
-.sound-revealed-clips [data-saboteur] { border-color:#ee9e85; background:#542840; }
-.sound-number { font-weight:950; color:var(--library-gold); }
-.sound-phone { width:min(100% - 1.25rem,29rem); padding:1rem 0; }
+/* Only post-join phones use the compact console; the join form keeps its entry theme. */
+.sound-phone-room:not(.room-entry) > .site-header { display:none; }
+.sound-room:not(.room-entry) .sound-phone { width:min(calc(100% - .75rem),36rem); padding:.45rem 0; }
+.sound-room:not(.room-entry) .sound-phone > h1 { margin:.15rem 0 .3rem; }
+.sound-room:not(.room-entry) .sound-phone > .status { margin:.2rem 0; font-size:.8rem; }
+.sound-phone .room-nav .back { min-height:44px; display:inline-flex; align-items:center; margin:0; }
 .sound-phone h1 { font-size:clamp(1.6rem,7vw,2.5rem); font-weight:1000; }
 .sound-phone .back { margin:0 0 .4rem; }
-.sound-phone-meta { display:flex; align-items:center; gap:.5rem; justify-content:space-between; margin:.7rem .2rem; font-size:.9rem; }
+.sound-phone-meta { display:flex; align-items:center; gap:.5rem; justify-content:space-between; margin:.4rem .1rem; font-size:.9rem; }
 .sound-phone-meta > strong:first-child { overflow-wrap:anywhere; min-width:0; }
 .sound-phone-meta p { margin:0; color:#d5c1e0; }
 .sound-phone .sound-clock { font-size:1.4rem; }
-.sound-phone .sound-panel { position:relative; padding:1rem; }
+.sound-phone .sound-panel { position:relative; padding:.45rem; border-radius:.85rem; }
 .sound-phone .sound-emblem { width:6.5rem; }
-.sound-phone h2 { font-size:1.6rem; margin:.3rem 0 .65rem; }
-.sound-phone .sound-helper { font-size:.86rem; color:#d5c1e0; margin:.6rem 0 .3rem; }
+.sound-phone h2 { font-size:1.5rem; margin:.2rem 0 .4rem; }
+.sound-phone .sound-helper { font-size:.86rem; color:#d5c1e0; margin:.35rem 0 .2rem; }
 .sound-phone [data-secret] { color:#ffb59d; }
-.sound-decoy { font-size:.9rem; padding:.65rem; border:1px solid #f39f8577; border-radius:.7rem; background:#51283e; }
-.sound-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:.5rem 0 .85rem; }
-.sound-room:not(.room-entry) .sound-choice { background:#291a40; border:1px solid #ac8aad66; color:var(--library-ink); display:flex; gap:.35rem; padding:.6rem; align-items:center; text-align:left; font-size:.88rem; min-height:4rem; margin:0; }
+.sound-decoy { font-size:.9rem; margin:.35rem 0; padding:.45rem; border:1px solid #f39f8577; border-radius:.7rem; background:#51283e; }
+.sound-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem; margin:.35rem 0 .45rem; }
+.sound-room:not(.room-entry) .sound-choice { background:#291a40; border:1px solid #ac8aad66; color:var(--library-ink); display:flex; gap:.25rem; padding:.4rem; align-items:center; text-align:left; font-size:.88rem; min-height:3rem; margin:0; }
 .sound-choice strong { min-width:0; }
 .sound-choice .sound-bilingual small { font-size:.78em; }
-.sound-choice-icon { color:#e9ba68; flex-shrink:0; font-size:1.2rem; }
+.sound-choice-icon { display:none; }
 .sound-room:not(.room-entry) .sound-choice[aria-pressed=true] { background:#604729; border-color:var(--library-gold); outline:2px solid var(--library-gold); outline-offset:-2px; }
 .sound-locked { color:#adf0cc; font-weight:800; }
 @media(max-width:800px) { .sound-layout { grid-template-columns:minmax(0,1fr); } .sound-intro { grid-template-columns:1fr; } .sound-intro .sound-emblem { justify-self:center; } .sound-side { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); } }
 @media(prefers-reduced-motion:reduce) { .sound-wave[data-playing] i,.sound-emblem[data-playing] { animation:none; } }
 .sound-settings { display:flex; flex:1 1 100%; gap:.75rem; flex-wrap:wrap; }
 .sound-settings label { flex:0 1 14rem; display:grid; gap:.3rem; font-size:.9rem; color:#e0cbe7; }
-.sound-settings select { min-height:44px; padding:.55rem .7rem; color:var(--library-ink); background:#291a40; border:1px solid #ac8aad99; border-radius:.6rem; font:inherit; }
+.sound-settings select,.sound-settings .sound-extra-bot { min-height:44px; padding:.55rem .7rem; color:var(--library-ink); background:#291a40; border:1px solid #ac8aad99; border-radius:.6rem; font:inherit; }
+.sound-settings .sound-extra-bot { width:100%; margin:0; text-align:left; }
+.sound-settings .sound-extra-bot[aria-pressed=true] { border-color:var(--library-gold); background:#604729; color:#fff7ea; }
 .sound-room:not(.room-entry) .sound-choice[data-taken] { color:#b8aabf; background:#39323e; border-color:#8b7e9270; opacity:.72; }
 .sound-room:not(.room-entry) .sound-choice[data-own] { color:#fff7ea; background:#604729; border-color:var(--library-gold); opacity:1; }
 .sound-choice .sound-taken-label { font-size:.72em; color:#dad0e0; }
@@ -122,11 +124,8 @@
 @media(prefers-reduced-motion:reduce) { .sound-celebrate .sound-final-prize,.sound-celebrate .sound-smoke i { animation:none; } .sound-fireworks { display:none; } }
 
 /* Only revealed rounds have a reference board. The actual selection screen stays anonymous. */
-.sound-revealed-clips [data-accidental] { border-color:#e9ba68; background:#45342e; }
 .sound-discussion { margin-top:.85rem; padding-top:.7rem; border-top:1px solid var(--sound-line); }
 .sound-discussion h3 { margin:.25rem 0 .65rem; color:var(--library-gold); font-size:clamp(1.05rem,2vw,1.4rem); }
-.sound-discussion h4 { margin:.6rem 0 .35rem; font-size:1rem; }
-.sound-discussion .sound-helper { margin:.3rem 0 .55rem; color:#d5c1e0; font-size:.88rem; }
 .sound-review-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.75rem),1fr)); gap:.4rem; }
 .sound-review-grid.answers { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
 .sound-review-grid li { display:grid; align-content:start; gap:.3rem; padding:.5rem .65rem; border:1px solid var(--sound-line); background:#221335; border-radius:.6rem; font-size:.86rem; overflow-wrap:anywhere; }
@@ -139,8 +138,8 @@
 /* TV status stays visible in every phase. After the lobby, use a compact
    toolbar instead of a large heading and separate control row. */
 .sound-stage-meta { gap:.7rem; flex-wrap:wrap; justify-content:center; }
-.sound-difficulty { display:inline-flex; align-items:center; justify-content:center; padding:.3rem .85rem; border:1px solid #78cdbd99; border-radius:999px; background:#224649; color:#b0f2dc; font-size:clamp(.9rem,1.3vw,1.15rem); font-weight:950; }
-.sound-difficulty[data-level=hard] { background:#623246; color:#ffd2ad; border-color:#efa08d99; }
+.sound-saboteur-count { display:inline-flex; align-items:center; justify-content:center; padding:.3rem .85rem; border:1px solid #78cdbd99; border-radius:999px; background:#224649; color:#b0f2dc; font-size:clamp(.9rem,1.3vw,1.15rem); font-weight:950; }
+.sound-saboteur-count[data-extra-bot] { background:#623246; color:#ffd2ad; border-color:#efa08d99; }
 .sound-tv:not([data-phase=lobby]) .sound-heading-brand > :not(h1) { display:none; }
 .sound-tv:not([data-phase=lobby]) .sound-heading h1 { font-size:clamp(1.1rem,1.8vw,1.65rem); margin:0; }
 .sound-heading nav .sound-actions { margin:0; }
@@ -220,6 +219,8 @@
   .sound-tv .sound-heading-brand { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .65rem; }
   .sound-tv[data-phase=lobby] .sound-heading h1 { font-size:1.75rem; flex-basis:100%; }
   .sound-tv .sound-layout { gap:.45rem; }
+  .sound-tv[data-phase=lobby] .sound-actions { margin-top:.5rem; gap:.45rem; }
+  .sound-tv[data-phase=lobby] .sound-rules { gap:.25rem; }
   .sound-tv .sound-players li { font-size:.78rem; padding:.22rem .35rem; }
   .sound-tv-board { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .sound-tv-review .sound-review-grid li { padding:.3rem .4rem; gap:.12rem; font-size:.84rem; }

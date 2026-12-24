@@ -4,11 +4,15 @@ export type ScenarioChoice = { id: string; name: Bilingual };
 export const SOUND_EXCERPT_SECONDS = 12;
 export const SOUND_DURATIONS = [0, 30, 60, 90, 120, 300, 600] as const;
 export type SoundDuration = typeof SOUND_DURATIONS[number]; // 0 = no time limit
-export type SoundDifficulty = 'standard' | 'hard';
 export const SOUND_TURNS = [1, 2, 3, 4, 5] as const;
 export type SoundTurns = typeof SOUND_TURNS[number];
-export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration; difficulty: SoundDifficulty; turns: SoundTurns }
-export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30, difficulty: 'standard', turns: 1 };
+export interface SoundSettings { choosing: SoundDuration; guessing: SoundDuration; extraSaboteurBot: boolean; turns: SoundTurns }
+export const soundDefaults: SoundSettings = { choosing: 30, guessing: 30, extraSaboteurBot: false, turns: 1 };
+// Counts are based on connected humans at the start of each round.
+export function soundRoundCounts(humans: number, extraSaboteurBot: boolean) {
+  const extra = Number(extraSaboteurBot);
+  return { bots: Math.max(0, 4 - humans) + extra, saboteurs: (humans >= 6 ? 2 : 1) + extra };
+}
 export type SoundRole = 'designer' | 'saboteur' | 'guesser';
 export type SoundPhase = 'lobby' | 'choosing' | 'listening' | 'guessing' | 'result' | 'skipped' | 'waiting' | 'finished';
 export interface SoundResult {
@@ -29,7 +33,7 @@ export interface SoundState {
   roster: { id: string; nickname: string; online: boolean; bot: boolean }[];
   match: { rounds: number; completed: number; group: number; sabotage: number } | null;
   round: { key: number; number: number; guesser: string; deadline: number | null;
-    selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; nextReady: number; nextRequired: number; result: SoundResult | null } | null;
+    saboteurCount: number; selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; nextReady: number; nextRequired: number; result: SoundResult | null } | null;
   available: boolean;
   audioReady: boolean;
 }

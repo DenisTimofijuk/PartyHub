@@ -2,7 +2,7 @@ import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.j
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { SOUND_EXCERPT_SECONDS, SOUND_DURATIONS, SOUND_TURNS, type SoundTurns, type SoundDuration, type SoundDifficulty, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
+import { SOUND_EXCERPT_SECONDS, SOUND_DURATIONS, SOUND_TURNS, type SoundTurns, type SoundDuration, soundRoundCounts, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
 import { createDeadlineWarning } from './deadline-warning.js';
 import { createSoundPlayback } from './playback.js';
 import { countUp, startFireworks } from '../../../client/celebration/effects.js';
@@ -14,7 +14,7 @@ const path = '/sound-sabotage';
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const bilingual = (value: Bilingual) => `<span lang="en">${escape(value.en)}</span><small lang="lt">${escape(value.lt)}</small>`;
 const icon = '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true"><path d="M13 38h15l25-20v60L28 58H13z" fill="#ffce27" stroke="#f8d287" stroke-width="2"/><path d="M62 36a20 20 0 0 1 0 24m9-37a36 36 0 0 1 0 50m9-61a50 50 0 0 1 0 72" stroke="#72e1d7" stroke-width="4" stroke-linecap="round"/></svg>';
-const rules = '<ol class="sound-rules"><li><b>Know the place.</b> Everyone except the guesser sees a secret location. Secret saboteurs try to mislead them.</li><li><b>Pick one sound.</b> Choose one available sound on your phone. Taken sounds cannot be picked again. Everyone must confirm before time runs out, or the round is skipped.</li><li><b>Listen together.</b> The guesser controls the TV playback from their phone. Replay if needed, then choose one answer within the configured guessing time.</li><li><b>Reveal the sabotage.</b> Correct means one point for the group. A wrong or timed-out guess gives sabotage a point. Guessers rotate; saboteurs are random. Vote on your phone to continue.</li></ol>';
+const rules = '<ol class="sound-rules"><li><b>Know the place.</b> Only the guesser is kept in the dark. Designers help identify the place; secret saboteurs try to mislead. One random saboteur with 2–5 humans, two with 6–8. Bots fill to four participants; the optional extra bot is always a saboteur. Only humans guess.</li><li><b>Pick one sound.</b> Choose one available sound on your phone. Taken sounds cannot be picked again. Everyone must confirm before time runs out, or the round is skipped.</li><li><b>Listen together.</b> The guesser controls the TV playback from their phone. Replay if needed, then choose one answer within the configured guessing time.</li><li><b>Reveal the sabotage.</b> Correct means one point for the group. A wrong or timed-out guess gives sabotage a point. Guessers rotate; saboteurs are random. Vote on your phone to continue.</li></ol>';
 function element<T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) { return parent.querySelector<T>(selector)!; }
 function theme(app: HTMLElement) {
   document.body.classList.add('sound-room', 'sound-loading');
@@ -45,22 +45,15 @@ function resultMarkup(state: SoundState) {
   const r = state.round!.result!;
   const title = r.outcome === 'correct' ? 'The group got it!' : 'Sabotage successful!';
   return `<div class="sound-reveal"><p class="sound-kicker">${title}</p><h2 class="sound-bilingual">${bilingual(r.target)}</h2>
-    <p>${r.guess ? `Guessed: <strong>${escape(r.guess.en)} / ${escape(r.guess.lt)}</strong>` : 'No answer submitted'} · ${r.saboteurs.length === 1 ? 'Saboteur' : 'Saboteurs'}: <strong>${r.saboteurs.map(escape).join(', ')}</strong></p></div>
-    <ul class="sound-revealed-clips">${r.clips.map((clip, i) => `<li ${clip.sabotage ? 'data-saboteur' : clip.accidental ? 'data-accidental' : ''}><span class="sound-number">${i + 1}</span><strong class="sound-bilingual">${bilingual(clip.label)}</strong><small>${escape(clip.author)}${clip.sabotage ? ' · Saboteur' : clip.accidental ? ' · Off-target designer' : ''}</small></li>`).join('')}</ul>`;
+    <p>${r.guess ? `Guessed: <strong>${escape(r.guess.en)} / ${escape(r.guess.lt)}</strong>` : 'No answer submitted'} · ${r.saboteurs.length === 1 ? 'Saboteur' : 'Saboteurs'}: <strong>${r.saboteurs.map(escape).join(', ')}</strong></p></div>`;
 }
 function answerReviewMarkup(r: NonNullable<NonNullable<SoundState['round']>['result']>) {
   return `<ul class="sound-review-grid answers">${r.answerOptions.map(a => `<li ${a.correct ? 'data-target' : ''} ${a.chosen ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(a.name)}</strong>
-      <small>${[a.correct ? 'Target' : '', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ') || 'Alternative'}</small></li>`).join('')}</ul>`;
+      <small>${[a.correct ? 'Correct answer' : 'Wrong answer', a.chosen ? 'Guessed' : '', a.decoy ? 'Saboteurs’ aim' : ''].filter(Boolean).join(' · ')}</small></li>`).join('')}</ul>`;
 }
-function discussionMarkup(state: SoundState) {
-  const r = state.round!.result!;
-  return `<section class="sound-discussion"><h3>Round review / Raundo aptarimas</h3>
-    <h4>All guessing options / Visi spėjimo variantai</h4>
-    ${answerReviewMarkup(r)}
-    <h4>Full soundboard / Visi garsų variantai (${r.soundOptions.length})</h4>
-    <p class="sound-helper">Core sounds belong to the target’s collection. Other sounds can still be plausible; the list is a reference, not a judgment.</p>
-    <ul class="sound-review-grid">${r.soundOptions.map(s => `<li ${s.onTarget ? 'data-target' : ''} ${s.used ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(s.label)}</strong>
-      <small>${s.onTarget ? 'Core sound' : 'Other sound'}${s.used ? ' · Selected' : ''}</small></li>`).join('')}</ul></section>`;
+function phoneAnswerReviewMarkup(state: SoundState) {
+  return `<section class="sound-discussion"><h3>Guessing options / Spėjimo variantai</h3>
+    ${answerReviewMarkup(state.round!.result!)}</section>`;
 }
 // The TV combines the original options and the played clips into one board.
 // Playback number and author are attached to the exact selected sound ID.
@@ -123,7 +116,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   app.classList.add('sound-app', 'sound-tv');
   document.body.classList.add('sound-tv-room');
   app.innerHTML = `<header class="sound-heading"><div class="sound-heading-brand"><a class="sound-brand" href="/">Party<span>Hub</span></a><p class="sound-kicker sound-room-code">Room ${id.toUpperCase()}</p><h1>Sound Sabotage</h1></div>
-      <div class="sound-stage-meta"><p class="sound-kicker" id="sound-round"></p><strong class="sound-difficulty" id="sound-difficulty" hidden></strong><strong id="sound-clock" class="sound-clock" aria-label="Time remaining" hidden></strong></div>
+      <div class="sound-stage-meta"><p class="sound-kicker" id="sound-round"></p><strong class="sound-saboteur-count" id="sound-saboteur-count" hidden></strong><strong id="sound-clock" class="sound-clock" aria-label="Time remaining" hidden></strong></div>
       <nav><a href="${path}">Rooms</a><button type="button" class="sound-secondary" data-end-room hidden>End room</button></nav></header>
     <p class="sound-notice" id="sound-message" role="status"></p>
     <div class="sound-layout">
@@ -186,10 +179,6 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!state) return;
     const { phase, round, match, roster } = state;
     app.dataset.phase = phase;
-    const difficulty = element(app, '#sound-difficulty');
-    difficulty.hidden = false;
-    difficulty.dataset.level = state.settings.difficulty;
-    difficulty.textContent = state.settings.difficulty === 'hard' ? 'Hard' : 'Easy';
     // Keep host controls in the compact header during play, without losing their handlers.
     const actionParent = phase === 'lobby' ? element(app, '.sound-stage') : element(app, '.sound-heading nav');
     if (controls.parentElement !== actionParent) actionParent.append(controls);
@@ -198,6 +187,13 @@ function mountDisplay(app: HTMLElement, id: string) {
     element(app, '#sound-round').textContent = round && match ? `Round ${round.number} / ${match.rounds}` : phase === 'finished' ? 'Final results' : phase === 'waiting' && match ? `Next round ${match.completed + 1} / ${match.rounds}` : 'Sound studio';
     const humans = roster.filter(p => !p.bot && p.online).length;
     const bots = roster.filter(p => p.bot).length;
+    const counts = soundRoundCounts(humans, state.settings.extraSaboteurBot);
+    const count = round?.saboteurCount ?? (humans >= 2 && phase === 'lobby' ? counts.saboteurs : null);
+    const status = element(app, '#sound-saboteur-count');
+    status.hidden = false;
+    status.toggleAttribute('data-extra-bot', state.settings.extraSaboteurBot);
+    status.textContent = count === null ? (state.settings.extraSaboteurBot ? 'Extra saboteur bot on' : 'Extra saboteur bot off')
+      : `${count} ${count === 1 ? 'saboteur' : 'saboteurs'}${state.settings.extraSaboteurBot ? ' · extra bot on' : ''}`;
     element(app, '#sound-count').textContent = `${humans}/8${bots ? ' + ' + bots + (bots === 1 ? ' bot' : ' bots') : ''}`;
     const rosterHtml = rosterMarkup(state);
     if (element(app, '#sound-roster').innerHTML !== rosterHtml) element(app, '#sound-roster').innerHTML = rosterHtml;
@@ -223,8 +219,8 @@ function mountDisplay(app: HTMLElement, id: string) {
       controlsKey = nextControls;
       const action = (name: string, label: string, disabled = false, secondary = false) => `<button type="button" class="sound-${secondary ? 'secondary' : 'primary'}" data-sound-action="${name}" ${blocked || disabled ? 'disabled' : ''}>${label}</button>`;
       const setting = (key: 'choosing' | 'guessing', label: string) => `<label>${label}<select data-sound-duration="${key}" ${blocked ? 'disabled' : ''}>${SOUND_DURATIONS.map(v => `<option value="${v}" ${state!.settings[key] === v ? 'selected' : ''}>${durationLabel(v)}</option>`).join('')}</select></label>`;
-      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}<label>Difficulty<select data-sound-duration="difficulty" ${blocked ? 'disabled' : ''}><option value="standard" ${state.settings.difficulty === 'standard' ? 'selected' : ''}>Easy (contrasting answers)</option><option value="hard" ${state.settings.difficulty === 'hard' ? 'selected' : ''}>Hard (similar answers + 1 bot)</option></select></label><label>Guessing turns per player<select data-sound-duration="turns" ${blocked ? 'disabled' : ''}>${SOUND_TURNS.map(v => `<option value="${v}" ${state!.settings.turns === v ? 'selected' : ''}>${v} ${v === 1 ? 'turn' : 'turns'}</option>`).join('')}</select></label></div>` + action('start', 'Start game', !state.available || humans < 2 || humans > 8)
-        + `<small>${!state.available ? 'The sound collection is incomplete.' : humans < 2 ? 'At least two connected players required.' : `${Math.max(0, 4 - humans) + (state.settings.difficulty === 'hard' ? 1 : 0)} bots · ${(humans >= 6 ? 2 : 1) + (state.settings.difficulty === 'hard' ? 1 : 0)} saboteurs · ${humans * state.settings.turns} total rounds · Only people guess.`}</small>`
+      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}<label>Extra saboteur bot<button type="button" class="sound-extra-bot" data-sound-action="extra-bot" aria-label="Extra saboteur bot" aria-pressed="${state.settings.extraSaboteurBot}" ${blocked ? 'disabled' : ''}>${state.settings.extraSaboteurBot ? 'On' : 'Off'}</button></label><label>Guessing turns per player<select data-sound-duration="turns" ${blocked ? 'disabled' : ''}>${SOUND_TURNS.map(v => `<option value="${v}" ${state!.settings.turns === v ? 'selected' : ''}>${v} ${v === 1 ? 'turn' : 'turns'}</option>`).join('')}</select></label></div>` + action('start', 'Start game', !state.available || humans < 2 || humans > 8)
+        + `<small>${!state.available ? 'The sound collection is incomplete.' : humans < 2 ? 'At least two connected players required.' : `${counts.bots} bots · ${counts.saboteurs} ${counts.saboteurs === 1 ? 'saboteur' : 'saboteurs'} · ${humans * state.settings.turns} total rounds · Only people guess.`}</small>`
         : phase === 'result' ? action('lobby', 'Return to lobby', false, true)
         : phase === 'finished' ? action('lobby', 'Return to lobby')
         : action('lobby', 'Return to lobby', false, true);
@@ -265,14 +261,10 @@ function mountDisplay(app: HTMLElement, id: string) {
   }
   socket.on('sabotage:playback', value => { void play(value); });
   controls.addEventListener('change', event => {
+    if (state?.phase !== 'lobby') return;
     const select = (event.target as Element).closest<HTMLSelectElement>('select[data-sound-duration]');
-    if (!select || state?.phase !== 'lobby' || select.disabled) return;
+    if (!select || select.disabled) return;
     const field = select.dataset.soundDuration;
-    if (field === 'difficulty' && (select.value === 'standard' || select.value === 'hard')) {
-      const settings = { ...state.settings, difficulty: select.value as SoundDifficulty };
-      void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
-      return;
-    }
     if (field === 'turns' && SOUND_TURNS.includes(Number(select.value) as SoundTurns)) {
       const settings = { ...state.settings, turns: Number(select.value) as SoundTurns };
       void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
@@ -289,6 +281,10 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!button || !state || button.disabled) return;
     const key = state.round?.key;
     switch (button.dataset.soundAction) {
+      case 'extra-bot': if (state.phase === 'lobby') {
+        const settings = { ...state.settings, extraSaboteurBot: !state.settings.extraSaboteurBot };
+        void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
+      } break;
       case 'start': unlockAudio(); void send(() => socket.timeout(4000).emitWithAck('sabotage:start')); break;
       case 'lobby': if (state.phase === 'finished' || window.confirm('Stop this game and return everyone to the lobby?')) {
         stopLocal(); void send(() => socket.timeout(4000).emitWithAck('sabotage:lobby'));
@@ -306,6 +302,7 @@ function mountDisplay(app: HTMLElement, id: string) {
 function mountPhone(app: HTMLElement, id: string) {
   document.title = 'Sound Sabotage · PartyHub';
   app.classList.add('sound-app', 'sound-phone');
+  document.body.classList.add('sound-phone-room');
   app.innerHTML = `<nav class="room-nav"><a class="back" href="${path}/join">← Switch room</a></nav>
     <p class="eyebrow">Room ${id.toUpperCase()}</p><h1>Sound Sabotage</h1>${joinForm('Aistė')}
     <p id="player-status" class="status" role="status"></p>
@@ -353,20 +350,22 @@ function mountPhone(app: HTMLElement, id: string) {
     if (!awaitingPrivate) cues.update(next, active);
     panel.toggleAttribute('data-edge-glow', active);
     element(app, '#sound-phone-round').textContent = round && match ? `Round ${round.number}/${match.rounds}` : '';
-    const key = JSON.stringify([phase, round?.key, round?.result, state.settings, match, role, selected, busy, socket.connected, round?.playing, state.audioReady, round?.nextReady, round?.nextRequired]);
+    const humans = state.roster.filter(p => !p.bot && p.online).length;
+    const counts = soundRoundCounts(humans, state.settings.extraSaboteurBot);
+    const key = JSON.stringify([phase, round?.key, round?.result, humans, state.settings, match, role, selected, busy, socket.connected, round?.playing, state.audioReady, round?.nextReady, round?.nextRequired]);
     if (rendered === key) return; rendered = key;
-    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p><p>Selection: ${durationLabel(state.settings.choosing)} · Guessing: ${durationLabel(state.settings.guessing)} · ${state.settings.difficulty === 'hard' ? 'Hard (similar answers + 1 saboteur bot)' : 'Easy (contrasting answers)'}</p><p>${state.settings.turns} guessing ${state.settings.turns === 1 ? 'turn' : 'turns'} per player</p></div>`;
+    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>You're in!</h2><p>Wait for the host to start. Your phone will show your private assignment.</p><p>Selection: ${durationLabel(state.settings.choosing)} · Guessing: ${durationLabel(state.settings.guessing)} · ${state.settings.extraSaboteurBot ? 'Extra saboteur bot on' : 'Extra saboteur bot off'}</p><p>${humans >= 2 ? `${counts.saboteurs} ${counts.saboteurs === 1 ? 'saboteur' : 'saboteurs'} per round · ${counts.bots} bots` : 'At least two connected players required.'}</p><p>${state.settings.turns} guessing ${state.settings.turns === 1 ? 'turn' : 'turns'} per player</p></div>`;
     else if (phase === 'waiting') scene.innerHTML = '<h2>Waiting for players</h2><p>At least two connected players are needed.</p>';
     else if (phase === 'skipped') scene.innerHTML = '<h2>Round skipped</h2><p>Not all sounds were confirmed. No points awarded. A new round starts shortly.</p>';
     else if (phase === 'finished' && match) scene.innerHTML = '<h2>Game over</h2>' + scores(state) + awardsMarkup(state) + `<p>${match.completed - match.group - match.sabotage} rounds skipped. Wait for the host to return to the lobby.</p>`;
-    else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<p class="sound-ready-info">Ready: <strong>${round.nextReady} / ${round.nextRequired}</strong></p><button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? '✓ Ready · Cancel' : match!.completed === match!.rounds ? 'Final results' : 'Next round'}</button>` + discussionMarkup(state);
+    else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<p class="sound-ready-info">Ready: <strong>${round.nextReady} / ${round.nextRequired}</strong></p><button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? '✓ Ready · Cancel' : match!.completed === match!.rounds ? 'Final results' : 'Next round'}</button>` + phoneAnswerReviewMarkup(state);
     else if (!role) scene.innerHTML = '<h2>Waiting for the next round</h2><p>If you reconnected after this round began, you can play in the next one.</p>';
     else if (role.role === 'guesser') {
       const playbackControls = (phase === 'listening' || phase === 'guessing') && round
         ? `<button type="button" class="sound-${phase === 'guessing' ? 'secondary' : 'primary'}" data-playback="${round.playing ? 'stop' : 'play'}" ${busy || !socket.connected || !state.audioReady ? 'disabled' : ''}>${round.playing ? 'Stop playback' : phase === 'listening' ? '▶ Play sounds' : '↻ Replay sounds'}</button><p class="sound-helper">${!state.audioReady ? 'TV audio not ready. Ask the host to tap the screen once.' : round.playing ? (phase === 'guessing' && state.settings.guessing !== 0 ? 'Playing on the TV… Timer paused.' : 'Playing on the TV…') : phase === 'guessing' ? 'Replay as needed. The guessing timer pauses during playback.' : 'Audio plays only on the TV.'}</p>` : '';
       scene.innerHTML = phase === 'guessing' && role.answers
         ? '<p class="sound-kicker">You are the guesser</p><h2>Where are we?</h2>' + playbackControls + choices(role.answers.map(s => ({ id: s.id, label: s.name })))
-        : `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">You are the guesser</p><h2>${phase === 'listening' ? 'Listen to the TV' : 'No peeking!'}</h2><p>${phase === 'listening' ? 'Play the sequence to start guessing.' : 'The others are choosing their sounds. Try to spot the saboteur.'}</p></div>` + playbackControls;
+        : `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><p class="sound-kicker">You are the guesser</p><h2>${phase === 'listening' ? 'Listen to the TV' : 'No peeking!'}</h2><p>${phase === 'listening' ? 'Play the sequence to start guessing.' : 'The others are choosing their sounds. Try to identify the location despite sabotage.'}</p></div>` + playbackControls;
     }
     else {
       const assignment = `<p class="sound-kicker" ${role.role === 'saboteur' ? 'data-secret' : ''}>${role.role === 'saboteur' ? '⚠ Secret saboteur / Sabotuotojas' : 'Sound designer / Garso kūrėjas'}</p>
