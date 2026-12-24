@@ -91,6 +91,8 @@
 @media(prefers-reduced-motion:reduce) { .sound-wave[data-playing] i,.sound-emblem[data-playing] { animation:none; } }
 .sound-settings { display:flex; flex:1 1 100%; gap:.75rem; flex-wrap:wrap; }
 .sound-settings label { flex:0 1 14rem; display:grid; gap:.3rem; font-size:.9rem; color:#e0cbe7; }
+.sound-settings label.sound-extra-bot { display:flex; align-items:center; gap:.55rem; min-height:44px; align-self:end; cursor:pointer; padding:.45rem .6rem; border:1px solid #ac8aad99; border-radius:.6rem; background:#291a40; }
+.sound-extra-bot input { width:1.25rem; height:1.25rem; flex:none; margin:0; accent-color:var(--library-gold); }
 .sound-settings select { min-height:44px; padding:.55rem .7rem; color:var(--library-ink); background:#291a40; border:1px solid #ac8aad99; border-radius:.6rem; font:inherit; }
 .sound-room:not(.room-entry) .sound-choice[data-taken] { color:#b8aabf; background:#39323e; border-color:#8b7e9270; opacity:.72; }
 .sound-room:not(.room-entry) .sound-choice[data-own] { color:#fff7ea; background:#604729; border-color:var(--library-gold); opacity:1; }
@@ -136,8 +138,8 @@
 /* TV status stays visible in every phase. After the lobby, use a compact
    toolbar instead of a large heading and separate control row. */
 .sound-stage-meta { gap:.7rem; flex-wrap:wrap; justify-content:center; }
-.sound-difficulty { display:inline-flex; align-items:center; justify-content:center; padding:.3rem .85rem; border:1px solid #78cdbd99; border-radius:999px; background:#224649; color:#b0f2dc; font-size:clamp(.9rem,1.3vw,1.15rem); font-weight:950; }
-.sound-difficulty[data-level=hard] { background:#623246; color:#ffd2ad; border-color:#efa08d99; }
+.sound-saboteur-count { display:inline-flex; align-items:center; justify-content:center; padding:.3rem .85rem; border:1px solid #78cdbd99; border-radius:999px; background:#224649; color:#b0f2dc; font-size:clamp(.9rem,1.3vw,1.15rem); font-weight:950; }
+.sound-saboteur-count[data-extra-bot] { background:#623246; color:#ffd2ad; border-color:#efa08d99; }
 .sound-tv:not([data-phase=lobby]) .sound-heading-brand > :not(h1) { display:none; }
 .sound-tv:not([data-phase=lobby]) .sound-heading h1 { font-size:clamp(1.1rem,1.8vw,1.65rem); margin:0; }
 .sound-heading nav .sound-actions { margin:0; }
@@ -217,6 +219,8 @@
   .sound-tv .sound-heading-brand { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .65rem; }
   .sound-tv[data-phase=lobby] .sound-heading h1 { font-size:1.75rem; flex-basis:100%; }
   .sound-tv .sound-layout { gap:.45rem; }
+  .sound-tv[data-phase=lobby] .sound-actions { margin-top:.5rem; gap:.45rem; }
+  .sound-tv[data-phase=lobby] .sound-rules { gap:.25rem; }
   .sound-tv .sound-players li { font-size:.78rem; padding:.22rem .35rem; }
   .sound-tv-board { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .sound-tv-review .sound-review-grid li { padding:.3rem .4rem; gap:.12rem; font-size:.84rem; }
