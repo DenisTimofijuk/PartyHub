@@ -91,9 +91,9 @@
 @media(prefers-reduced-motion:reduce) { .sound-wave[data-playing] i,.sound-emblem[data-playing] { animation:none; } }
 .sound-settings { display:flex; flex:1 1 100%; gap:.75rem; flex-wrap:wrap; }
 .sound-settings label { flex:0 1 14rem; display:grid; gap:.3rem; font-size:.9rem; color:#e0cbe7; }
-.sound-settings label.sound-extra-bot { display:flex; align-items:center; gap:.55rem; min-height:44px; align-self:end; cursor:pointer; padding:.45rem .6rem; border:1px solid #ac8aad99; border-radius:.6rem; background:#291a40; }
-.sound-extra-bot input { width:1.25rem; height:1.25rem; flex:none; margin:0; accent-color:var(--library-gold); }
-.sound-settings select { min-height:44px; padding:.55rem .7rem; color:var(--library-ink); background:#291a40; border:1px solid #ac8aad99; border-radius:.6rem; font:inherit; }
+.sound-settings select,.sound-settings .sound-extra-bot { min-height:44px; padding:.55rem .7rem; color:var(--library-ink); background:#291a40; border:1px solid #ac8aad99; border-radius:.6rem; font:inherit; }
+.sound-settings .sound-extra-bot { width:100%; margin:0; text-align:left; }
+.sound-settings .sound-extra-bot[aria-pressed=true] { border-color:var(--library-gold); background:#604729; color:#fff7ea; }
 .sound-room:not(.room-entry) .sound-choice[data-taken] { color:#b8aabf; background:#39323e; border-color:#8b7e9270; opacity:.72; }
 .sound-room:not(.room-entry) .sound-choice[data-own] { color:#fff7ea; background:#604729; border-color:var(--library-gold); opacity:1; }
 .sound-choice .sound-taken-label { font-size:.72em; color:#dad0e0; }

@@ -219,7 +219,7 @@ function mountDisplay(app: HTMLElement, id: string) {
       controlsKey = nextControls;
       const action = (name: string, label: string, disabled = false, secondary = false) => `<button type="button" class="sound-${secondary ? 'secondary' : 'primary'}" data-sound-action="${name}" ${blocked || disabled ? 'disabled' : ''}>${label}</button>`;
       const setting = (key: 'choosing' | 'guessing', label: string) => `<label>${label}<select data-sound-duration="${key}" ${blocked ? 'disabled' : ''}>${SOUND_DURATIONS.map(v => `<option value="${v}" ${state!.settings[key] === v ? 'selected' : ''}>${durationLabel(v)}</option>`).join('')}</select></label>`;
-      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}<label class="sound-extra-bot"><input type="checkbox" data-extra-saboteur-bot ${state.settings.extraSaboteurBot ? 'checked' : ''} ${blocked ? 'disabled' : ''}> <span>Extra saboteur bot</span></label><label>Guessing turns per player<select data-sound-duration="turns" ${blocked ? 'disabled' : ''}>${SOUND_TURNS.map(v => `<option value="${v}" ${state!.settings.turns === v ? 'selected' : ''}>${v} ${v === 1 ? 'turn' : 'turns'}</option>`).join('')}</select></label></div>` + action('start', 'Start game', !state.available || humans < 2 || humans > 8)
+      controls.innerHTML = !host ? (phase === 'lobby' ? '<small>View-only display. Start the game from the original host tab.</small>' : '') : phase === 'lobby' ? `<div class="sound-settings">${setting('choosing', 'Sound selection time')}${setting('guessing', 'Guessing time')}<label>Extra saboteur bot<button type="button" class="sound-extra-bot" data-sound-action="extra-bot" aria-label="Extra saboteur bot" aria-pressed="${state.settings.extraSaboteurBot}" ${blocked ? 'disabled' : ''}>${state.settings.extraSaboteurBot ? 'On' : 'Off'}</button></label><label>Guessing turns per player<select data-sound-duration="turns" ${blocked ? 'disabled' : ''}>${SOUND_TURNS.map(v => `<option value="${v}" ${state!.settings.turns === v ? 'selected' : ''}>${v} ${v === 1 ? 'turn' : 'turns'}</option>`).join('')}</select></label></div>` + action('start', 'Start game', !state.available || humans < 2 || humans > 8)
         + `<small>${!state.available ? 'The sound collection is incomplete.' : humans < 2 ? 'At least two connected players required.' : `${counts.bots} bots · ${counts.saboteurs} ${counts.saboteurs === 1 ? 'saboteur' : 'saboteurs'} · ${humans * state.settings.turns} total rounds · Only people guess.`}</small>`
         : phase === 'result' ? action('lobby', 'Return to lobby', false, true)
         : phase === 'finished' ? action('lobby', 'Return to lobby')
@@ -262,12 +262,6 @@ function mountDisplay(app: HTMLElement, id: string) {
   socket.on('sabotage:playback', value => { void play(value); });
   controls.addEventListener('change', event => {
     if (state?.phase !== 'lobby') return;
-    const checkbox = (event.target as Element).closest<HTMLInputElement>('input[data-extra-saboteur-bot]');
-    if (checkbox && !checkbox.disabled) {
-      const settings = { ...state.settings, extraSaboteurBot: checkbox.checked };
-      void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
-      return;
-    }
     const select = (event.target as Element).closest<HTMLSelectElement>('select[data-sound-duration]');
     if (!select || select.disabled) return;
     const field = select.dataset.soundDuration;
@@ -287,6 +281,10 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!button || !state || button.disabled) return;
     const key = state.round?.key;
     switch (button.dataset.soundAction) {
+      case 'extra-bot': if (state.phase === 'lobby') {
+        const settings = { ...state.settings, extraSaboteurBot: !state.settings.extraSaboteurBot };
+        void send(() => socket.timeout(4000).emitWithAck('sabotage:settings', settings));
+      } break;
       case 'start': unlockAudio(); void send(() => socket.timeout(4000).emitWithAck('sabotage:start')); break;
       case 'lobby': if (state.phase === 'finished' || window.confirm('Stop this game and return everyone to the lobby?')) {
         stopLocal(); void send(() => socket.timeout(4000).emitWithAck('sabotage:lobby'));
