@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { Bilingual, ScenarioChoice } from '../shared/sabotage.js';
 
 export interface SoundScenario extends ScenarioChoice {
-  easyAlternatives: string[]; // IDs of contrasting playable locations
-  hardAlternatives: (ScenarioChoice & { soundIds: string[] })[];
   soundIds: string[];
+  sabotageSoundIds: string[];
+  easyGuessingOptions: string[];
+  hardGuessingOptions: string[];
 }
 export interface SoundContent {
   scenarios: SoundScenario[];
@@ -12,26 +13,18 @@ export interface SoundContent {
   available: boolean;
 }
 
-// A hard round needs actual contrasting audio, not just different venue names.
-export function distinctSounds(choice: { soundIds: string[] }, others: { soundIds: string[] }[]) {
-  return choice.soundIds.filter(id => !others.some(other => other !== choice && other.soundIds.includes(id)));
+// One editable string per wrong answer; the two labels still render separately.
+export function guessingOptionName(option: string): Bilingual {
+  const [en, lt] = option.split(' / ').map(part => part.trim());
+  return { en, lt };
 }
 
-export function hardAnswerSets(target: SoundScenario) {
-  const pool = target.hardAlternatives;
-  const sets: typeof pool[] = [];
-  for (let i = 0; i < pool.length; i++) {
-    for (let j = i + 1; j < pool.length; j++) {
-      for (let k = j + 1; k < pool.length; k++) {
-        const alternatives = [pool[i], pool[j], pool[k]];
-        const choices = [target, ...alternatives];
-        // At least two distinctive cues for every answer, with a compact board.
-        if (choices.every(choice => distinctSounds(choice, choices).length >= 2)
-          && new Set(choices.flatMap(choice => choice.soundIds)).size <= 15) sets.push(alternatives);
-      }
-    }
-  }
-  return sets;
+function validGuessingOptions(options: string[], target: Bilingual) {
+  if (!Array.isArray(options) || options.length < 3 || options.some(option =>
+    typeof option !== 'string' || option.split(' / ').length !== 2)) return false;
+  const names = [target, ...options.map(guessingOptionName)];
+  return (['en', 'lt'] as const).every(lang => names.every(name => name[lang]?.trim())
+    && new Set(names.map(name => name[lang].trim().toLocaleLowerCase())).size === names.length);
 }
 
 export function loadSoundContent(): SoundContent {
@@ -39,17 +32,13 @@ export function loadSoundContent(): SoundContent {
   const audioDir = new URL('../../../../client/sound-sabotage/sounds/', import.meta.url);
   // Validate the mapped local files. A missing pack must not break other games.
   const available = scenarios.length >= 8 && scenarios.every(s =>
-    s.easyAlternatives.length >= 3
-    && new Set(s.easyAlternatives).size === s.easyAlternatives.length
-    && s.easyAlternatives.every(id => id !== s.id && scenarios.some(other => other.id === id
-      && other.soundIds.every(sound => !s.soundIds.includes(sound))))
-    && s.hardAlternatives.length >= 3 && new Set([s.id, ...s.hardAlternatives.map(a => a.id)]).size === s.hardAlternatives.length + 1
-    && s.hardAlternatives.every(a => a.name.en && a.name.lt && a.soundIds.length >= 3
-      && new Set(a.soundIds).size === a.soundIds.length
-      && a.soundIds.some(id => s.soundIds.includes(id)))
-    && hardAnswerSets(s).length >= 2
-    && s.soundIds.length >= 4 && new Set([...s.soundIds, ...s.hardAlternatives.flatMap(a => a.soundIds)]).size >= 9
-    && [...s.soundIds, ...s.hardAlternatives.flatMap(a => a.soundIds)].every(id => {
+    validGuessingOptions(s.easyGuessingOptions, s.name)
+    && validGuessingOptions(s.hardGuessingOptions, s.name)
+    && Array.isArray(s.soundIds) && s.soundIds.length >= 4 && s.soundIds.length <= 12
+    && Array.isArray(s.sabotageSoundIds) && s.sabotageSoundIds.length >= 3
+    && s.soundIds.length + s.sabotageSoundIds.length >= 9
+    && new Set([...s.soundIds, ...s.sabotageSoundIds]).size === s.soundIds.length + s.sabotageSoundIds.length
+    && [...s.soundIds, ...s.sabotageSoundIds].every(id => {
       const file = sounds[id]?.file;
       return Boolean(file && /^[a-zA-Z0-9_-]+\.mp3$/.test(file) && existsSync(new URL(file, audioDir)));
     }));

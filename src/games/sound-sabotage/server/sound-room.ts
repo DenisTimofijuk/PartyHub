@@ -2,7 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
 import { SOUND_DURATIONS, SOUND_TURNS, SOUND_EXCERPT_SECONDS, soundDefaults, type SoundSettings, type SoundPrivate, type SoundPhase, type SoundResult, type SoundState, type SoundReply, type RoundRequest, type ScenarioChoice, type SoundAward } from '../shared/sabotage.js';
-import { distinctSounds, hardAnswerSets, type SoundContent, type SoundScenario } from './sound-content.js';
+import { guessingOptionName, type SoundContent, type SoundScenario } from './sound-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type MemberSocket = Socket<ClientEvents, ServerEvents, never, SocketData>;
@@ -13,7 +13,7 @@ type Bot = { id: string; nickname: string; bot: true };
 type Contributor = LobbyPlayer | Bot;
 const isBot = (p: Contributor): p is Bot => 'bot' in p;
 type Round = { key: number; number: number; guesser: LobbyPlayer; saboteurs: Set<Contributor>; contributors: Contributor[];
-  target: SoundScenario; decoy: SoundScenario['hardAlternatives'][number]; options: string[]; answers: SoundScenario['hardAlternatives'];
+  target: SoundScenario; correctAnswer: ScenarioChoice; decoy: ScenarioChoice; options: string[]; answers: ScenarioChoice[];
   startedAt: number; selectionMs: Map<string, number>; replays: number; picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; nextVotes: Set<string>; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
@@ -158,19 +158,17 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const target = shuffled(fresh.length ? fresh : unused)[0];
     match.lastTarget = target.id;
     match.used.add(target.id);
-    const hard = settings.difficulty === 'hard';
-    const difficultyPool = hard ? target.hardAlternatives :
-      content.scenarios.filter(s => target.easyAlternatives.includes(s.id));
-    const alternatives = hard
-      ? shuffled(shuffled(hardAnswerSets(target))[0])
-      : shuffled(difficultyPool).slice(0, 3);
-    const decoy = alternatives[0];
-    const answers = shuffled([target, ...alternatives]);
-    // Easy alternatives have their full six-sound catalogs. Sample three
-    // sounds from each to keep the phone board compact (at most 15 choices).
-    const pool = new Set([...target.soundIds, ...alternatives.flatMap(s => hard ? s.soundIds : shuffled(s.soundIds).slice(0, 3))]);
-    round = { key: ++serial, number: match.completed + 1, guesser, saboteurs, contributors: candidates, target, decoy,
-      options: shuffled([...pool]), answers,
+    const wrongNames = shuffled(settings.difficulty === 'hard' ? target.hardGuessingOptions : target.easyGuessingOptions)
+      .slice(0, 3).map(guessingOptionName);
+    // Assign identical-format IDs only after shuffling so an ID never identifies
+    // the true scenario to the guesser's phone.
+    const answers = shuffled([target.name, ...wrongNames]).map((name, i) => ({ id: 'answer-' + (i + 1), name }));
+    const correctAnswer = answers.find(a => a.name === target.name)!;
+    const decoy = answers.find(a => a.name === wrongNames[0])!;
+    // Both difficulties use the same board algorithm, independent of the answer list.
+    const options = shuffled([...target.soundIds, ...shuffled(target.sabotageSoundIds).slice(0, 15 - target.soundIds.length)]);
+    round = { key: ++serial, number: match.completed + 1, guesser, saboteurs, contributors: candidates, target, correctAnswer, decoy,
+      options, answers,
       startedAt: performance.now(), selectionMs: new Map(), replays: 0, picks: new Map(), sequence: [], deadline: null, guessRemainingMs: null, nextVotes: new Set(), result: null };
     phase = 'choosing'; arm(settings.choosing === 0 ? 0 : choosingMs ?? settings.choosing * 1000); publish();
   }
@@ -189,14 +187,9 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     for (const bot of shuffled(r.contributors.filter(isBot))) {
       if (r.picks.has(bot.id)) continue;
       const available = r.options.filter(id => ![...r.picks.values()].includes(id));
-      const sabotage = r.saboteurs.has(bot);
-      const intended = sabotage ? r.decoy : r.target;
-      const preferred = available.filter(id => intended.soundIds.includes(id));
-      const misleading = sabotage ? preferred.filter(id => !r.target.soundIds.includes(id)) : preferred;
-      // Prefer cues that distinguish the intended answer from the other
-      // displayed answers. Keep shared sounds as a fallback, not the first pick.
-      const specific = misleading.filter(id => distinctSounds(intended, r.answers).includes(id));
-      const pool = specific.length ? specific : misleading.length ? misleading : preferred.length ? preferred : available;
+      const preferredIds = r.saboteurs.has(bot) ? r.target.sabotageSoundIds : r.target.soundIds;
+      const preferred = available.filter(id => preferredIds.includes(id));
+      const pool = preferred.length ? preferred : available;
       r.picks.set(bot.id, pool[Math.floor(random() * pool.length)]);
     }
     beginListening();
@@ -237,7 +230,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         return { soundId: sound, author: author.nickname, label: content.sounds[sound].label, sabotage, onTarget,
           accidental: !isBot(author) && !sabotage && !onTarget };
       }),
-      answerOptions: r.answers.map(({ id, name }) => ({ id, name, correct: id === r.target.id,
+      answerOptions: r.answers.map(({ id, name }) => ({ id, name, correct: id === r.correctAnswer.id,
         chosen: id === answer?.id, decoy: id === r.decoy.id })),
       soundOptions: r.options.map(id => ({ id, label: content.sounds[id].label,
         onTarget: r.target.soundIds.includes(id), used: r.sequence.some(([, sound]) => sound === id) })),
@@ -367,7 +360,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         if (player() !== round!.guesser) return reply(error('Only the guesser can answer.'));
         const answer = round!.answers.find(s => s.id === request.answer);
         if (!answer) return reply(error('Choose an available answer.'));
-        finish(answer === round!.target ? 'correct' : 'wrong', answer); reply(ok);
+        finish(answer === round!.correctAnswer ? 'correct' : 'wrong', answer); reply(ok);
       });
       socket.on('disconnect', () => { if (audioDisplay === socket.id) { releasePlayback(); audioDisplay = null; publish(); } });
     },
