@@ -4,8 +4,8 @@ import type { Bilingual, ScenarioChoice } from '../shared/sabotage.js';
 export interface SoundScenario extends ScenarioChoice {
   soundIds: string[];
   sabotageSoundIds: string[];
-  easyGuessingOptions: string[];
-  hardGuessingOptions: string[];
+  easyModeBilingualWrongAnswers: string[];
+  hardModeBilingualWrongAnswers: string[];
 }
 export interface SoundContent {
   scenarios: SoundScenario[];
@@ -32,8 +32,8 @@ export function loadSoundContent(): SoundContent {
   const audioDir = new URL('../../../../client/sound-sabotage/sounds/', import.meta.url);
   // Validate the mapped local files. A missing pack must not break other games.
   const available = scenarios.length >= 8 && scenarios.every(s =>
-    validGuessingOptions(s.easyGuessingOptions, s.name)
-    && validGuessingOptions(s.hardGuessingOptions, s.name)
+    validGuessingOptions(s.easyModeBilingualWrongAnswers, s.name)
+    && validGuessingOptions(s.hardModeBilingualWrongAnswers, s.name)
     && Array.isArray(s.soundIds) && s.soundIds.length >= 4 && s.soundIds.length <= 12
     && Array.isArray(s.sabotageSoundIds) && s.sabotageSoundIds.length >= 3
     && s.soundIds.length + s.sabotageSoundIds.length >= 9

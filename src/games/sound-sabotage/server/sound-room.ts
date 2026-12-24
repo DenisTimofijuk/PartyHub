@@ -158,7 +158,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const target = shuffled(fresh.length ? fresh : unused)[0];
     match.lastTarget = target.id;
     match.used.add(target.id);
-    const wrongNames = shuffled(settings.difficulty === 'hard' ? target.hardGuessingOptions : target.easyGuessingOptions)
+    const wrongNames = shuffled(settings.difficulty === 'hard' ? target.hardModeBilingualWrongAnswers : target.easyModeBilingualWrongAnswers)
       .slice(0, 3).map(guessingOptionName);
     // Assign identical-format IDs only after shuffling so an ID never identifies
     // the true scenario to the guesser's phone.

@@ -28,7 +28,7 @@
         "cow",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Café / Kavinė",
         "Restaurant / Restoranas",
         "Campsite / Stovyklavietė",
@@ -38,7 +38,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Railway station / Geležinkelio stotis",
         "Air show / Aviacijos šventė",
         "Ferry terminal / Keltų terminalas",
@@ -74,7 +74,7 @@
         "cow",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Café / Kavinė",
         "Restaurant / Restoranas",
         "Campsite / Stovyklavietė",
@@ -84,7 +84,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway crossing / Geležinkelio pervaža",
         "Train depot / Traukinių depas",
@@ -119,7 +119,7 @@
         "cow",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Campsite / Stovyklavietė",
@@ -129,7 +129,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Hotel breakfast room / Viešbučio pusryčių salė",
         "Restaurant / Restoranas",
         "Forest picnic / Piknikas miške",
@@ -166,7 +166,7 @@
         "cow",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Campsite / Stovyklavietė",
@@ -176,7 +176,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Café / Kavinė",
         "Forest picnic / Piknikas miške",
         "Hotel breakfast room / Viešbučio pusryčių salė",
@@ -214,7 +214,7 @@
         "jackhammer",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Café / Kavinė",
@@ -224,7 +224,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Beach / Paplūdimys",
         "Forest picnic / Piknikas miške",
         "Lakeside / Ežero pakrantė",
@@ -261,7 +261,7 @@
         "cow",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Café / Kavinė",
@@ -271,7 +271,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Harbor / Uostas",
         "Lakeside / Ežero pakrantė",
         "Campsite / Stovyklavietė",
@@ -308,7 +308,7 @@
         "fire-crackling",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Café / Kavinė",
@@ -318,7 +318,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Construction site / Statybvietė",
         "Farm machinery repair / Ūkio technikos remontas",
         "Aircraft hangar / Lėktuvų angaras",
@@ -355,7 +355,7 @@
         "fire-crackling",
         "lion"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Café / Kavinė",
@@ -365,7 +365,7 @@
         "Farm / Ūkis",
         "Zoo / Zoologijos sodas"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Workshop / Dirbtuvės",
         "Farm / Ūkis",
         "Garden landscaping / Sodo tvarkymo darbai",
@@ -403,7 +403,7 @@
         "sea-waves",
         "jackhammer"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Café / Kavinė",
@@ -413,7 +413,7 @@
         "Workshop / Dirbtuvės",
         "Construction site / Statybvietė"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Zoo / Zoologijos sodas",
         "Livestock market / Gyvulių turgus",
         "Campsite / Stovyklavietė",
@@ -450,7 +450,7 @@
         "sea-waves",
         "jackhammer"
       ],
-      "easyGuessingOptions": [
+      "easyModeBilingualWrongAnswers": [
         "Airport / Oro uostas",
         "Railway station / Geležinkelio stotis",
         "Café / Kavinė",
@@ -460,7 +460,7 @@
         "Workshop / Dirbtuvės",
         "Construction site / Statybvietė"
       ],
-      "hardGuessingOptions": [
+      "hardModeBilingualWrongAnswers": [
         "Farm / Ūkis",
         "Circus / Cirkas",
         "Bird park / Paukščių parkas",

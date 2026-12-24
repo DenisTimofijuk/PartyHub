@@ -78,7 +78,7 @@ test('all mapped local files are served as MP3; scenario map remains private', a
   assert.equal(content.scenarios.length, 10);
   assert.equal(Object.keys(content.sounds).length, 50);
   for (const target of content.scenarios) {
-    for (const [options, count] of [[target.easyGuessingOptions, 8], [target.hardGuessingOptions, 5]]) {
+    for (const [options, count] of [[target.easyModeBilingualWrongAnswers, 8], [target.hardModeBilingualWrongAnswers, 5]]) {
       assert.equal(options.length, count);
       assert.equal(new Set(options).size, count);
       assert.ok(options.every(option => typeof option === 'string' && option.split(' / ').length === 2));
@@ -140,7 +140,7 @@ test('four-player full match rotates roles, isolates secrets, rejects stale inpu
     assert.equal(secret(guesser).answers.length, 4);
     assert.equal(secret(guesser).target, undefined);
     assert.ok(correctAnswer(guesser, target));
-    assert.ok(secret(guesser).answers.every(a => displayName(a.name) === displayName(target.name) || target.easyGuessingOptions.includes(displayName(a.name))));
+    assert.ok(secret(guesser).answers.every(a => displayName(a.name) === displayName(target.name) || target.easyModeBilingualWrongAnswers.includes(displayName(a.name))));
     assert.ok(secret(guesser).answers.every((a, i) => a.id === 'answer-' + (i + 1)), 'ids reveal no correct answer');
     assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: target.id })).ok, false, 'scenario IDs are not answer IDs');
     assert.ok(secret(guesser).answers.some(s => s.name.en === secret(saboteur).decoy.en));
@@ -570,7 +570,7 @@ test('same target can present different configured answer sets with shuffled neu
     const answers = secret(guesser).answers.map(a => displayName(a.name));
     assert.equal(new Set(answers).size, 4);
     assert.ok(answers.includes(displayName(target.name)));
-    assert.ok(answers.every(name => name === displayName(target.name) || target.hardGuessingOptions.includes(name)));
+    assert.ok(answers.every(name => name === displayName(target.name) || target.hardModeBilingualWrongAnswers.includes(name)));
     assertBoard(board, target);
     const variants = seen.get(target.id) ?? new Set();
     variants.add(answers.sort().join(',')); seen.set(target.id, variants);
@@ -743,7 +743,7 @@ test('easy and hard use their own answer pools; round review exposes exactly the
       if (!secret(guesser)?.answers) await until(guesser.socket, 'sabotage:private', s => s?.answers);
       const answers = secret(guesser).answers;
       assert.equal(last(f.display).round.result, null);
-      const pool = difficulty === 'standard' ? target.easyGuessingOptions : target.hardGuessingOptions;
+      const pool = difficulty === 'standard' ? target.easyModeBilingualWrongAnswers : target.hardModeBilingualWrongAnswers;
       assert.ok(answers.every(a => displayName(a.name) === displayName(target.name) || pool.includes(displayName(a.name))));
       assert.equal(answers.filter(a => displayName(a.name) !== displayName(target.name)).length, 3);
       assert.ok(answers.every(a => Object.keys(a).length === 2), 'no answer annotations before reveal');
@@ -802,7 +802,7 @@ test('both difficulties share one soundboard algorithm and bots prefer their own
     assert.equal((await pick(writer, key, target.soundIds[0])).ok, true);
     await phase(f.display, 'listening'); await play(f, key, guesser);
     const answers = secret(guesser).answers;
-    const pool = difficulty === 'standard' ? target.easyGuessingOptions : target.hardGuessingOptions;
+    const pool = difficulty === 'standard' ? target.easyModeBilingualWrongAnswers : target.hardModeBilingualWrongAnswers;
     assert.ok(answers.every(a => displayName(a.name) === displayName(target.name) || pool.includes(displayName(a.name))));
     assert.equal((await ack(guesser, 'sabotage:guess', { key, answer: correctAnswer(guesser, target).id })).ok, true);
     const result = (await phase(f.display, 'result')).round.result;
