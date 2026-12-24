@@ -5,6 +5,7 @@ import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { SOUND_EXCERPT_SECONDS, SOUND_DURATIONS, SOUND_TURNS, type SoundTurns, type SoundDuration, soundRoundCounts, type Bilingual, type SoundPrivate, type SoundReply, type SoundState, type SoundPlayback } from '../shared/sabotage.js';
 import { createDeadlineWarning } from './deadline-warning.js';
 import { createSoundPlayback } from './playback.js';
+import { createSelectionMusic } from './selection-music.js';
 import { countUp, startFireworks } from '../../../client/celebration/effects.js';
 import trophy from '../../../client/celebration/trophy.svg?url';
 import '../../../client/celebration/accents.css';
@@ -117,7 +118,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   document.body.classList.add('sound-tv-room');
   app.innerHTML = `<header class="sound-heading"><div class="sound-heading-brand"><a class="sound-brand" href="/">Party<span>Hub</span></a><p class="sound-kicker sound-room-code">Room ${id.toUpperCase()}</p><h1>Sound Sabotage</h1></div>
       <div class="sound-stage-meta"><p class="sound-kicker" id="sound-round"></p><strong class="sound-saboteur-count" id="sound-saboteur-count" hidden></strong><strong id="sound-clock" class="sound-clock" aria-label="Time remaining" hidden></strong></div>
-      <nav><a href="${path}">Rooms</a><button type="button" class="sound-secondary" data-end-room hidden>End room</button></nav></header>
+      <nav><a href="${path}">Rooms</a><button type="button" class="sound-secondary sound-music-toggle" id="sound-music-toggle" aria-label="Background music" aria-pressed="true" hidden>Music: On</button><button type="button" class="sound-secondary" data-end-room hidden>End room</button></nav></header>
     <p class="sound-notice" id="sound-message" role="status"></p>
     <div class="sound-layout">
       <section class="sound-panel sound-stage">
@@ -154,20 +155,45 @@ function mountDisplay(app: HTMLElement, id: string) {
   motion.addEventListener('change', clearCelebration);
   let playback: ReturnType<typeof createSoundPlayback> | null = null, activePlaybackId: number | null = null, clip = 0;
   let audioContext: AudioContext | null = null, audioRegistering = false, registeredAudio = false;
+  const musicToggle = element<HTMLButtonElement>(app, '#sound-music-toggle');
+  const musicPreference = 'partyhub:sound-sabotage:background-music';
+  let musicEnabled = true, music: ReturnType<typeof createSelectionMusic> | undefined;
+  try { musicEnabled = sessionStorage.getItem(musicPreference) !== 'off'; } catch { /* Optional preference. */ }
+  function syncMusic() {
+    musicToggle.hidden = !host;
+    musicToggle.disabled = !socket.connected;
+    musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+    musicToggle.textContent = musicEnabled ? 'Music: On' : 'Music: Off';
+    if (!host || !socket.connected || !registeredAudio || audioContext?.state !== 'running') {
+      music?.stop();
+      return;
+    }
+    music?.setActive(musicEnabled && !busy && state?.phase === 'choosing');
+  }
+  musicToggle.addEventListener('click', () => {
+    if (!host || !socket.connected) return;
+    musicEnabled = !musicEnabled;
+    try { sessionStorage.setItem(musicPreference, musicEnabled ? 'on' : 'off'); } catch { /* Works without storage. */ }
+    if (!musicEnabled) music?.stop();
+    syncMusic();
+  });
   function reportAudioReady() {
     if (!host || !socket.connected || audioContext?.state !== 'running' || audioRegistering || registeredAudio) return;
     audioRegistering = true;
     const connection = socket.id;
     void socket.timeout(4000).emitWithAck('sabotage:audio-ready', true).then(reply => {
-      if (socket.id === connection && reply.ok) { registeredAudio = true; if (message.textContent?.startsWith('TV audio interrupted')) message.textContent = ''; }
+      if (socket.id === connection && reply.ok) { registeredAudio = true; syncMusic(); if (message.textContent?.startsWith('TV audio interrupted')) message.textContent = ''; }
       else if (socket.id === connection) message.textContent = reply.message;
     }).catch(() => {}).finally(() => { audioRegistering = false; });
   }
   function unlockAudio() {
     if (!host) return;
     try {
-      if (!audioContext || audioContext.state === 'closed') audioContext = new AudioContext();
-      void audioContext.resume().then(reportAudioReady).catch(() => {});
+      if (!audioContext || audioContext.state === 'closed') {
+        music?.dispose(); audioContext = new AudioContext(); music = createSelectionMusic(audioContext);
+        audioContext.addEventListener('statechange', syncMusic);
+      }
+      void audioContext.resume().then(() => { reportAudioReady(); syncMusic(); }).catch(() => {});
     } catch { message.textContent = 'This browser cannot enable TV audio.'; }
   }
   // Start game is normally the one local gesture needed. After a reload, a
@@ -179,6 +205,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!state) return;
     const { phase, round, match, roster } = state;
     app.dataset.phase = phase;
+    syncMusic();
     // Keep host controls in the compact header during play, without losing their handlers.
     const actionParent = phase === 'lobby' ? element(app, '.sound-stage') : element(app, '.sound-heading nav');
     if (controls.parentElement !== actionParent) actionParent.append(controls);
@@ -202,7 +229,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (nextScene !== sceneKey) {
       clearCelebration(); sceneKey = nextScene;
       const score = match ? scores(state) : '';
-      if (phase === 'lobby') scene.innerHTML = `<div class="sound-intro"><div class="sound-emblem">${icon}</div><div><p class="sound-kicker">Listen carefully</p><h2>Can you trust what you hear?</h2>${rules}</div></div>`;
+      if (phase === 'lobby') scene.innerHTML = `<div class="sound-intro"><div class="sound-emblem">${icon}</div><div><p class="sound-kicker">Listen carefully</p><h2>Can you trust what you hear?</h2>${rules}<p class="sound-music-credit">Music: <a href="https://fablefly-music.itch.io/thinking-and-tinkering" target="_blank" rel="noopener noreferrer">Thinking and Tinkering · Fablefly Music</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)</p></div></div>`;
       else if (phase === 'waiting') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Waiting for players</h2><p>Two connected players are needed for the next round.</p></div>`;
       else if (phase === 'choosing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Choose your sound</h2><p>${escape(round!.guesser)} is the guesser. Everyone assigned a sound must confirm before time runs out.</p><div class="sound-progress"><strong>${round!.selectedCount} / ${round!.requiredCount}</strong><span>sounds locked in</span></div></div>`;
       else if (phase === 'skipped') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Round skipped</h2><p>Not all sounds were confirmed in time. No points awarded. A fresh round starts shortly.</p></div>`;
@@ -238,7 +265,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   }
   async function play({ key, playbackId, clips }: SoundPlayback) {
     if (!host || !socket.connected || state?.round?.key !== key || state.round.playbackId !== playbackId) return;
-    stopLocal();
+    music?.stop(); stopLocal();
     const connection = socket.id;
     let local: ReturnType<typeof createSoundPlayback> | null = null;
     const lease = { key, playbackId };
@@ -287,16 +314,17 @@ function mountDisplay(app: HTMLElement, id: string) {
       } break;
       case 'start': unlockAudio(); void send(() => socket.timeout(4000).emitWithAck('sabotage:start')); break;
       case 'lobby': if (state.phase === 'finished' || window.confirm('Stop this game and return everyone to the lobby?')) {
-        stopLocal(); void send(() => socket.timeout(4000).emitWithAck('sabotage:lobby'));
+        music?.stop(); stopLocal(); void send(() => socket.timeout(4000).emitWithAck('sabotage:lobby'));
       } break;
     }
   });
   socket.on('connect', () => { busy = false; message.textContent = ''; socket.emit('lobby:watch'); });
   socket.on('room:role', value => { host = value; reportAudioReady(); render(); });
   socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
-  socket.on('disconnect', () => { registeredAudio = false; audioRegistering = false; stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
+  socket.on('disconnect', () => { registeredAudio = false; audioRegistering = false; music?.stop(); stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
   socket.on('connect_error', () => { message.textContent = 'Waiting for the room…'; });
-  window.addEventListener('pagehide', () => { clearCelebration(); stopLocal(); if (registeredAudio && socket.connected) socket.emit('sabotage:audio-ready', false, () => {}); registeredAudio = false; void audioContext?.close().catch(() => {}); });
+  socket.on('room:closed', () => music?.stop());
+  window.addEventListener('pagehide', () => { clearCelebration(); music?.dispose(); stopLocal(); if (registeredAudio && socket.connected) socket.emit('sabotage:audio-ready', false, () => {}); registeredAudio = false; void audioContext?.close().catch(() => {}); });
 }
 
 function mountPhone(app: HTMLElement, id: string) {

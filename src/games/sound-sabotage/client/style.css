@@ -36,6 +36,8 @@
 .sound-room:not(.room-entry) .sound-primary { background:var(--library-button); color:#2f1834; box-shadow:var(--library-button-shadow); border:1px solid var(--library-button-border); font-weight:1000; }
 .sound-room:not(.room-entry) .sound-secondary { color:var(--library-ink); background:#321c4b; border:1px solid #b893aa66; }
 .sound-actions button,.sound-heading button { width:auto; padding-inline:1.5rem; }
+.sound-room .sound-music-toggle[aria-pressed=true] { border-color:var(--library-gold); }
+.sound-music-credit { margin:.3rem 0 0; font-size:.75rem; color:#d5c1e0; }
 .sound-side { display:grid; gap:1rem; min-width:0; }
 .sound-side h2 { font-size:clamp(1.2rem,1.6vw,1.6rem); margin:0 0 .8rem; }
 .sound-qr img { width:100%; height:auto; border-radius:.6rem; }
@@ -220,6 +222,8 @@
   .sound-tv[data-phase=lobby] .sound-heading h1 { font-size:1.75rem; flex-basis:100%; }
   .sound-tv .sound-layout { gap:.45rem; }
   .sound-tv[data-phase=lobby] .sound-actions { margin-top:.5rem; gap:.45rem; }
+  .sound-tv[data-phase=lobby] .sound-stage { padding-block:.5rem; }
+  .sound-tv[data-phase=lobby] .sound-music-credit { margin:0; line-height:1.2; }
   .sound-tv[data-phase=lobby] .sound-rules { gap:.25rem; }
   .sound-tv .sound-players li { font-size:.78rem; padding:.22rem .35rem; }
   .sound-tv-board { grid-template-columns:repeat(4,minmax(0,1fr)); }
