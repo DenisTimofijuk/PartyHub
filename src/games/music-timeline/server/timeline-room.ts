@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
 import { timelineGoal, TIMELINE_MAX_PLAYERS, TIMELINE_SECONDS, type TimelineState, type TimelinePrivate, type TimelineReply, type TimelineSong } from '../shared/timeline.js';
+import { placementDistance, summarizeTimeline, type TimelineAttempt } from './timeline-stats.js';
 import type { Recording, TimelineContent, createTimelineMedia } from './timeline-content.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
@@ -20,6 +21,8 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   let active = -1, song: Recording | null = null, deadline: number | null = null, result: TimelineState['result'] = null;
   let key = 0, playback = 0, audio: string | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   let winners: string[] = [], contenders: Player[] = [], pending: Player[] = [], disposed = false;
+  let round = 0, turn = 0, goal = 0, playoff = false, turnReplays = 0;
+  let attempts: TimelineAttempt[] = [], summary: TimelineState['summary'] = null;
   const votes = new Set<string>();
   const eligible = () => players.filter(online);
   const coverGrants = new Set<string>();
@@ -27,6 +30,8 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   const online = (p: Player) => p.member.sockets.size > 0;
   const snapshot = (): TimelineState => ({
     key, phase, serverNow: Date.now(), deadline, available: content.recordings.length, issue: content.issue,
+    round, turn: turn + Number(phase === 'countdown'), goal, playoff, summary,
+    roundRemaining: phase === 'finished' ? 0 : Math.min(deck.length, pending.filter(online).length) + Number(phase === 'turn'),
     roster: phase === 'lobby' ? roster().map(p => ({ id: p.id, nickname: p.nickname, online: true, remaining: 0 }))
       : players.map(p => ({ id: p.member.id, nickname: p.member.nickname, online: online(p), remaining: p.remaining })),
     cards, active: players[active]?.member.id ?? null, draftGap: phase === 'turn' ? draftGap : null,
@@ -52,7 +57,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function stopTimer() { clearTimeout(timer); timer = undefined; deadline = null; }
   function clearGame() {
     stopTimer(); clearAudio(); for (const cover of coverGrants) media.revoke(cover); coverGrants.clear();
-    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; contenders = []; pending = []; votes.clear(); draftGap = null; ++key;
+    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; contenders = []; pending = []; votes.clear(); draftGap = null; round = turn = goal = turnReplays = 0; playoff = false; attempts = []; summary = null; ++key;
   }
   function reveal(song: Recording) {
     const result = media.reveal(song); if (result.cover) coverGrants.add(result.cover); return result;
@@ -61,7 +66,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     stopTimer(); deadline = Date.now() + ms;
     timer = setTimeout(callback, ms); timer.unref();
   }
-  function finish(ids: string[]) { stopTimer(); clearAudio(); phase = 'finished'; winners = ids; publish(); }
+  function finish(ids: string[]) { stopTimer(); clearAudio(); phase = 'finished'; winners = ids; summary = summarizeTimeline(players.map(p => p.member.id), attempts); publish(); }
   function finishByRemaining() {
     const fewest = Math.min(...contenders.map(p => p.remaining));
     finish(contenders.filter(p => p.remaining === fewest).map(p => p.member.id));
@@ -74,9 +79,10 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
       if (empty.length === 1) { finish([empty[0].member.id]); return; }
       if (empty.length > 1) {
         if (deck.length < empty.length) { finish(empty.map(p => p.member.id)); return; }
-        contenders = empty; contenders.forEach(p => { p.remaining = 1; });
+        contenders = empty; playoff = true; goal = 1; contenders.forEach(p => { p.remaining = 1; });
       }
-      pending = [...contenders];
+      if (!deck.length) { finishByRemaining(); return; }
+      pending = [...contenders]; ++round;
     }
     if (!deck.length) { finishByRemaining(); return; }
     if (contenders.filter(online).length < 2) { active = -1; phase = 'waiting'; publish(); return; }
@@ -88,13 +94,16 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function beginTurn() {
     if (phase !== 'countdown' || disposed) return;
     if (!online(players[active]) || contenders.filter(online).length < 2) { nextTurn(); return; }
-    pending.shift(); song = deck.pop()!;
+    pending.shift(); song = deck.pop()!; ++turn; turnReplays = 0;
     audio = media.grant(song.audio, 'audio/mpeg'); ++playback;
     phase = 'turn'; arm(turnMs, finishAtDeadline); publish(); sendAudio();
   }
   function resolveTurn(outcome: 'correct' | 'wrong' | 'timeout', gap?: number) {
     if (phase !== 'turn' || !song) return;
     // Keep the music playing throughout the reveal; nextTurn revokes it on unanimous readiness.
+    const seconds = Math.round(Math.max(0, Math.min(turnMs, turnMs - (deadline! - Date.now()))) / 100) / 10;
+    attempts.push({ playerId: players[active].member.id, outcome, seconds, replays: turnReplays,
+      yearsOff: outcome === 'wrong' && gap !== undefined ? placementDistance(cards, song.year, gap) : null });
     stopTimer();
     const player = players[active], revealed = reveal(song); song = null;
     if (outcome === 'correct') { cards.splice(gap!, 0, revealed); player.remaining--; }
@@ -127,7 +136,8 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     for (let i = deck.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]];
     }
-    players = connected.map(member => ({ member, remaining: timelineGoal(connected.length) }));
+    goal = timelineGoal(connected.length); round = 1;
+    players = connected.map(member => ({ member, remaining: goal }));
     // Random first player, then stable seating order throughout each round.
     const offset = Math.floor(random() * players.length);
     players = [...players.slice(offset), ...players.slice(0, offset)]; contenders = [...players]; pending = [...contenders];
@@ -162,7 +172,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
       socket.on('timeline:replay', (request, reply) => {
         if (typeof reply !== 'function') return;
         if (!authorized(request) || !audio) return reply(error('Not available'));
-        ++playback; publish(); sendAudio(); reply(ok);
+        ++turnReplays; ++playback; publish(); sendAudio(); reply(ok);
       });
       socket.on('timeline:draft', (request, reply) => {
         if (typeof reply !== 'function') return;
