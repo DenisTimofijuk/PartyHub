@@ -6,7 +6,7 @@ import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { startFireworks } from '../../../client/celebration/effects.js';
 import trophy from '../../../client/celebration/trophy.svg?url';
 import { createTimelineAudio } from './timeline-audio.js';
-import { timelineGoal, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
+import { timelineTurnsPerPlayer, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
 
 const game = 'music-timeline';
 const path = '/music-timeline';
@@ -50,12 +50,9 @@ function resultMarkup(state: TimelineState, animate = false) {
   const r = state.result;
   return r ? `<div class="timeline-reveal" data-outcome="${r.outcome}" ${animate ? 'data-reward' : ''}>${art(r.song)}<div><p><span class="timeline-result-mark" aria-hidden="true">${r.outcome === 'correct' ? '✓' : '×'}</span> ${outcomes[r.outcome]} · ${esc(r.nickname)}</p><h2>${esc(r.song.title)}</h2><p>${esc(r.song.artist)} · <b>${r.song.year}</b></p></div></div>` : '';
 }
-function roundProgress(s: TimelineState) {
-  return `<span><b>${s.playoff ? '⚡ Atkrintamosios / Playoff' : 'Raundas / Round'} ${s.round}</b><small>Ėjimas / Turn ${s.turn}</small></span><span class="timeline-round-left"><strong>${s.roundRemaining}</strong><small>Ėjimų liko raunde<br>Turns left this round</small></span>`;
-}
-function goalProgress(s: TimelineState, p: TimelineState['roster'][number]) {
-  if (!s.finalists.includes(p.id)) return '<span class="timeline-eliminated">Stebi / Watching</span>';
-  return `<div class="timeline-goal-count"><strong>${p.remaining}</strong><span>liko / left</span></div><div class="timeline-goal-meter" role="progressbar" aria-label="Teisingos dainos / Correct songs" aria-valuemin="0" aria-valuemax="${s.goal}" aria-valuenow="${s.goal-p.remaining}">${Array.from({length:s.goal}, (_,i) => `<i ${i<s.goal-p.remaining?'data-earned':''}></i>`).join('')}</div>`;
+function matchProgress(s: TimelineState) {
+  const left = s.totalTurns - s.completedTurns;
+  return `<div class="timeline-match-count"><span><small>Ėjimas / Turn</small><strong>${s.turn || 1}<span> / ${s.totalTurns}</span></strong></span><span class="timeline-match-left"><strong>${left}</strong><small>Ėjimų liko / Turns left</small></span></div><div class="timeline-match-meter" role="progressbar" aria-label="Žaidimo eiga / Match progress" aria-valuemin="0" aria-valuemax="${s.totalTurns}" aria-valuenow="${s.completedTurns}"><i style="width:${100*s.completedTurns/Math.max(1,s.totalTurns)}%"></i></div>`;
 }
 const awardLabels = {
   fastest: ['⚡','Žaibas','Greičiausias teisingas / Fastest correct','s'],
@@ -88,7 +85,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   document.title = 'Music Timeline · PartyHub';
   app.innerHTML = `<header class="timeline-header"><div><a href="/">Party<strong>Hub</strong></a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1></div><div class="timeline-turn"><strong id="timeline-active"></strong><strong id="timeline-clock"></strong></div><nav><a href="${path}">Kambariai / Rooms</a><button type="button" class="timeline-secondary" data-end-room hidden>Baigti / End room</button></nav></header>
   <p id="timeline-message" role="status"></p><div class="timeline-main"><section class="timeline-stage"><div id="timeline-scene"></div><div id="timeline-actions"></div><button id="timeline-unlock" hidden>🔊 Įjungti garsą / Enable audio</button></section>
-  <aside class="timeline-aside"><section id="timeline-join"><h2>Prisijunk telefonu / Join</h2><img id="qr" hidden width="280" height="280" alt="Join QR"><p id="qr-status">Ruošiama nuoroda…</p><a id="join-link" hidden></a></section><section><h2>Žaidėjai / Players</h2><div id="timeline-round-progress" class="timeline-round-progress" hidden></div><p id="timeline-goal-label" class="timeline-goal-label" hidden>Liko teisingų dainų <small>Correct songs to win</small></p><ul id="timeline-roster"></ul></section></aside></div><div class="timeline-countdown-overlay" id="timeline-countdown" hidden><div class="timeline-countdown-panel"><p>Pasiruošk! <small>Get ready!</small></p><strong id="timeline-countdown-name"></strong><div id="timeline-countdown-number" aria-hidden="true"></div><p>Spėjikas / Guesser</p></div></div>`;
+  <aside class="timeline-aside"><section id="timeline-join"><h2>Prisijunk telefonu / Join</h2><img id="qr" hidden width="280" height="280" alt="Join QR"><p id="qr-status">Ruošiama nuoroda…</p><a id="join-link" hidden></a></section><section><h2>Žaidėjai / Players</h2><div id="timeline-round-progress" class="timeline-round-progress" hidden></div><p id="timeline-goal-label" class="timeline-goal-label" hidden>Taškai <small>Score · correct guesses</small></p><ul id="timeline-roster"></ul></section></aside></div><div class="timeline-countdown-overlay" id="timeline-countdown" hidden><div class="timeline-countdown-panel"><p>Pasiruošk! <small>Get ready!</small></p><strong id="timeline-countdown-name"></strong><div id="timeline-countdown-number" aria-hidden="true"></div><p>Spėjikas / Guesser</p></div></div>`;
   theme(app);
   const socket = connectRoom(game,id); mountEndRoom(app,socket); void showJoinLink(game,id);
   const scene = find(app,'#timeline-scene'), actions = find(app,'#timeline-actions'), message = find(app,'#timeline-message');
@@ -106,21 +103,21 @@ function mountDisplay(app: HTMLElement, id: string) {
     app.toggleAttribute('data-final', s.phase === 'finished');
     const roundInfo = find(app,'#timeline-round-progress');
     roundInfo.hidden = lobby || s.phase === 'finished';
-    roundInfo.innerHTML = lobby ? '' : roundProgress(s);
+    roundInfo.innerHTML = lobby ? '' : matchProgress(s);
     find(app,'#timeline-goal-label').hidden = lobby || s.phase === 'finished';
     find(app,'#timeline-join').hidden = !lobby;
     countdown.hidden = s.phase !== 'countdown';
     find(app,'#timeline-countdown-name').textContent = active?.nickname ?? '';
     find(app,'#timeline-active').textContent = lobby ? '' : s.phase === 'waiting' ? 'Laukiama / Waiting' : s.phase === 'finished' ? 'Finišas / Finished' : active?.nickname ?? '';
-    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && (s.phase === 'turn' || s.phase === 'countdown') ? 'data-active' : ''}><span class="timeline-roster-name"><span class="timeline-presence" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${esc(p.nickname)}</span>${!lobby ? goalProgress(s,p) : ''}</li>`).join('');
-    actions.innerHTML = !host ? '' : lobby ? `<button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineGoal(s.roster.length) + 2 ? 'disabled' : ''}>Pradėti / Start game</button>` : '<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>';
+    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && (s.phase === 'turn' || s.phase === 'countdown') ? 'data-active' : ''}><span class="timeline-roster-name"><span class="timeline-presence" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${esc(p.nickname)}</span>${!lobby ? `<strong class="timeline-score-count">${p.score} ✓</strong>` : ''}</li>`).join('');
+    actions.innerHTML = !host ? '' : lobby ? `<button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineTurnsPerPlayer(s.roster.length) + 1 ? 'disabled' : ''}>Pradėti / Start game</button>` : '<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>';
     const readiness = scene.querySelector('.timeline-readiness strong');
     if (readiness) readiness.textContent = `${s.nextReady} / ${s.nextRequired}`;
     const renderKey = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.available,s.issue,s.draftGap,s.summary]);
     if (renderKey === rendered) return;
     rendered = renderKey; stopEffects?.(); stopEffects = undefined;
     if (lobby) {
-      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · 90s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 teisingi spėjimai / correct guesses</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
+      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · 90s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
     }
     if (s.phase === 'finished') {
       const names = s.roster.filter(p => s.winners.includes(p.id)).map(p => esc(p.nickname)).join(' · ');
@@ -184,10 +181,8 @@ function mountPhone(app: HTMLElement,id: string) {
     cues.update(String(s.key) + s.phase,canAct);
     panel.toggleAttribute('data-edge-glow',canAct);
     const progress = find(app,'#timeline-phone-progress');
-    const me = s.roster.find(p=>p.id===own?.id);
-    const leader = Math.min(...s.roster.filter(p=>s.finalists.includes(p.id)).map(p=>p.remaining));
-    progress.hidden = !me || s.phase === 'lobby' || s.phase === 'finished';
-    progress.innerHTML = progress.hidden || !me ? '' : `<div class="timeline-phone-progress-top"><div><small>Tavo tikslas / Your goal</small>${goalProgress(s,me)}</div><div class="timeline-phone-leader"><strong>${leader}</strong><small>${leader===0?'Užbaikite raundą / Finish round':'Lyderiui liko / Closest to win'}</small></div></div><div class="timeline-round-progress">${roundProgress(s)}</div>`;
+    progress.hidden = s.phase === 'lobby' || s.phase === 'finished';
+    progress.innerHTML = progress.hidden ? '' : matchProgress(s);
     const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,s.nextReady,s.nextRequired,own,busy,gap,s.summary]);
     if (key === rendered) return;
     rendered = key;

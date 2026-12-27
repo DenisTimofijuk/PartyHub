@@ -168,28 +168,20 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
   .timeline-card-sparks { display:none; }
 }
 
-/* The number to win is the primary progress cue, not the size of the shared timeline. */
+/* Shared match progress is based on the fixed number of scheduled turns. */
 .timeline-goal-label { margin:.4rem 0; color:#ffdf8a; font-weight:900; }
-.timeline-goal-label small,.timeline-round-progress small,.timeline-phone-progress small { display:block; font-size:.75em; color:#d5b9d5; font-weight:650; line-height:1.15; }
-.timeline-round-progress { display:flex; align-items:center; justify-content:space-between; gap:.45rem; border-bottom:1px solid #9a6f5f; padding:.35rem 0 .45rem; }
+.timeline-goal-label small,.timeline-match-count small { display:block; font-size:.75em; color:#d5b9d5; font-weight:650; line-height:1.15; }
 .timeline-round-progress[hidden],.timeline-goal-label[hidden],.timeline-phone-progress[hidden] { display:none; }
-.timeline-round-left { display:flex; align-items:center; gap:.35rem; text-align:left; }
-.timeline-round-left strong { font-size:1.65rem; line-height:1; color:#ffce27; }
-.timeline-tv[data-playing] #timeline-roster li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.12rem .45rem; }
-.timeline-goal-count { display:flex; align-items:baseline; gap:.25rem; color:#ffdc81; white-space:nowrap; }
-.timeline-goal-count strong { font-size:1.65rem; line-height:1; font-variant-numeric:tabular-nums; }
-.timeline-goal-count span { font-size:.75rem; }
-.timeline-goal-meter { display:flex; gap:3px; grid-column:1 / -1; height:.38rem; }
-.timeline-goal-meter i { flex:1; background:#271b35; border:1px solid #9c735f; border-radius:3px; }
-.timeline-goal-meter i[data-earned] { background:#ffce27; border-color:#ffe8a6; box-shadow:0 0 .3rem #ffce2744; }
-.timeline-eliminated { font-size:.78rem; color:#d5b9d5; }
-.timeline-phone-progress { margin:0 0 .5rem; border-bottom:1px solid #9a6f5f; }
-.timeline-phone-progress-top { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; align-items:center; }
-.timeline-phone-progress-top .timeline-goal-count strong,.timeline-phone-leader strong { font-size:2rem; font-weight:950; color:#ffce27; line-height:1.1; }
-.timeline-phone-progress-top .timeline-goal-meter { margin:.3rem 0; height:.42rem; }
-.timeline-phone-leader { text-align:right; }
-.timeline-phone-progress .timeline-round-progress { border-bottom:0; font-size:.84rem; padding:.25rem 0 .4rem; }
-.timeline-phone-progress .timeline-round-left strong { font-size:1.4rem; }
+.timeline-round-progress,.timeline-phone-progress { padding:.35rem 0 .6rem; border-bottom:1px solid #9a6f5f; }
+.timeline-match-count { display:flex; justify-content:space-between; align-items:center; gap:.4rem; }
+.timeline-match-count strong { display:block; font-size:clamp(1.5rem,2.1vw,2.35rem); color:#ffce27; line-height:1.15; font-variant-numeric:tabular-nums; }
+.timeline-match-count strong span { font-size:.65em; color:#e7d4e5; }
+.timeline-match-left { text-align:right; }
+.timeline-match-meter { height:.5rem; border-radius:1rem; overflow:hidden; background:#271b35; border:1px solid #9c735f; margin-top:.4rem; }
+.timeline-match-meter i { display:block; height:100%; background:linear-gradient(90deg,#d99038,#ffdc81); }
+.timeline-score-count { color:#ffdc81; font-size:1.35rem; white-space:nowrap; }
+.timeline-phone-progress { margin:0 0 .5rem; }
+.timeline-phone-progress .timeline-match-count strong { font-size:1.7rem; }
 .timeline-tv[data-final] .timeline-main { grid-template-columns:1fr; }
 .timeline-tv[data-final] .timeline-aside { display:none; }
 .timeline-winner { display:flex; align-items:center; justify-content:center; gap:1rem; text-align:left; padding:.25rem; }
@@ -216,7 +208,7 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
 .timeline-phone .timeline-awards { grid-template-columns:1fr; }
 @media (min-width:1000px) and (max-height:780px) {
   .timeline-tv[data-playing] #timeline-roster li { padding:.32rem .45rem; }
-  .timeline-tv[data-playing] .timeline-goal-count strong { font-size:1.45rem; }
+  .timeline-tv[data-playing] .timeline-score-count { font-size:1.25rem; }
   .timeline-winner img { width:80px; }
   .timeline-winner strong { font-size:2.4rem; }
   .timeline-score-card,.timeline-award { padding:.3rem .5rem; }
