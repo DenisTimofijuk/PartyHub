@@ -12,6 +12,7 @@ export type TimelineState = {
   roster: { id: string; nickname: string; online: boolean; remaining: number }[];
   cards: TimelineSong[];
   active: string | null;
+  draftGap: number | null;
   nextReady: number;
   nextRequired: number;
   result: { outcome: 'correct' | 'wrong' | 'timeout'; song: TimelineSong; nickname: string } | null;
@@ -25,6 +26,7 @@ export interface TimelineClientEvents {
   'timeline:lobby': (reply: (value: TimelineReply) => void) => void;
   'timeline:next': (request: { key: number; ready: boolean }, reply: (value: TimelineReply) => void) => void;
   'timeline:replay': (request: { key: number }, reply: (value: TimelineReply) => void) => void;
+  'timeline:draft': (request: { key: number; gap: number }, reply: (value: TimelineReply) => void) => void;
   'timeline:place': (request: { key: number; gap: number }, reply: (value: TimelineReply) => void) => void;
 }
 export interface TimelineServerEvents {

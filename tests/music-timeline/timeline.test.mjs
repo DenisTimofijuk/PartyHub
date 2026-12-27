@@ -97,10 +97,11 @@ test('countdown then automatic private audio, role checks, reconnect, wrong/time
   assert.equal((await f.ack(resumed,'timeline:place',{key:s.key,gap:1})).ok,true);
   const result=await resultPromise;
   assert.equal(result.result.outcome,'wrong'); assert.equal(result.cards.length,1); assert.equal(result.roster.find(p=>p.id===s.active).remaining,6);
-  assert.equal((await fetch(f.url+grant.url)).status,404);
+  assert.equal((await fetch(f.url+grant.url)).status,200); // song continues during reveal
   assert.equal((await f.ack(f.spectator,'timeline:next',{key:s.key,ready:true})).ok,false);
   assert.equal((await f.ack(resumed,'timeline:next',{key:s.key,ready:true})).ok,true);
   assert.equal(f.state.nextReady,1); assert.equal(f.state.phase,'result');
+  assert.equal((await fetch(f.url+grant.url)).status,200);
   assert.equal((await f.ack(resumed,'timeline:next',{key:s.key,ready:false})).ok,true);
   assert.equal(f.state.nextReady,0);
   const next=await f.advance();
@@ -112,6 +113,40 @@ test('countdown then automatic private audio, role checks, reconnect, wrong/time
   assert.equal((await f.ack(f.host,'timeline:lobby')).ok,true);
   assert.equal(f.state.phase,'lobby'); assert.equal(f.state.cards.length,0);
   assert.equal((await fetch(f.url+s.cards[0].cover)).status,404);
+});
+test('live draft is public but answer is not, last valid placement auto-confirms at deadline', async t=>{
+  const f=await setup(t,2,{turnMs:550,countdownMs:15});
+  const first=await f.begin(), active=f.active(), other=f.clients.find(p=>p!==active);
+  const ack=(p,gap,key=first.key)=>f.ack(p.socket,'timeline:draft',{key,gap});
+  assert.equal((await ack(other,0)).ok,false);
+  assert.equal((await ack(active,-1)).ok,false);
+  assert.equal((await ack(active,1.5)).ok,false);
+  assert.equal((await ack(active,1,first.key-1)).ok,false);
+  assert.equal(f.state.draftGap,null);
+  let live=until(f.spectator,'timeline:state',p=>p.draftGap===1);
+  assert.equal((await ack(active,1)).ok,true); await live;
+  live=until(f.spectator,'timeline:state',p=>p.draftGap===0);
+  assert.equal((await ack(active,0)).ok,true);
+  const draft=await live;
+  assert.equal(draft.cards.length,1); assert.equal(draft.result,null);
+  assert.equal(JSON.stringify(draft).includes('secret-98'),false);
+  // A phone refresh recovers the last accepted draft and does not reset the deadline.
+  const index=f.clients.indexOf(active);
+  active.socket.disconnect();
+  const resumed=await f.open(); active.socket=resumed;
+  resumed.on('timeline:private',p=>active.private=p); await watch(resumed);
+  await f.ack(resumed,'player:resume',{token:f.identities[index].token});
+  assert.equal(f.state.draftGap,0); assert.equal(f.state.deadline,first.deadline);
+  const result=await until(f.host,'timeline:state',p=>p.phase==='result');
+  assert.equal(result.result.outcome,'correct'); assert.equal(result.draftGap,null);
+  assert.equal(result.cards.length,2); assert.equal(result.cards[0].id,'secret-98');
+  assert.equal(result.roster.find(p=>p.id===first.active).remaining,5);
+  assert.equal((await ack(active,1)).ok,false);
+  const next=await f.advance(); assert.equal(next.draftGap,null);
+  const nextPlayer=f.active(); await ack(nextPlayer,1,next.key);
+  const wrong=await until(f.host,'timeline:state',p=>p.phase==='result');
+  assert.equal(wrong.result.outcome,'wrong'); assert.equal(wrong.cards.length,2);
+  assert.equal(wrong.roster.find(p=>p.id===next.active).remaining,6);
 });
 test('readiness survives reconnect, disconnect rechecks consensus, and no song is consumed during a cancelled countdown', async t=>{
   const f=await setup(t,3,{sameYear:true,countdownMs:180,turnMs:2000});

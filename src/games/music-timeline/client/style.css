@@ -111,3 +111,32 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
 .timeline-readiness strong { color:#ffce27; }
 .timeline-phone-panel [data-ready] { width:100%; margin-top:.5rem; }
 .timeline-turn #timeline-clock { min-width:2ch; text-align:center; }
+/* A draft is a face-down card, never a revealed answer. */
+.timeline-song.timeline-preview { border:2px dashed #ffce27; background:linear-gradient(145deg,#583662,#332043); color:#fff7ea; box-shadow:0 0 .8rem #ffce2755; }
+.timeline-preview .timeline-year { color:#ffdc81; }
+.timeline-preview .timeline-record { border:1px solid #d5a666; }
+.timeline-auto-confirm { display:block; color:#d5b9d5; font-size:.78rem; margin:.4rem 0 0; text-align:center; }
+/* Countdown is visual only, so host controls are never blocked. */
+.timeline-countdown-overlay { position:fixed; z-index:20; inset:0; display:grid; place-items:center; background:#170b286e; pointer-events:none; padding:1rem; }
+.timeline-countdown-overlay[hidden] { display:none; }
+.timeline-countdown-panel { text-align:center; min-width:min(86vw,32rem); max-width:90vw; padding:1.6rem 2rem; border:2px solid #ffce27; border-radius:1.6rem; color:#fff7ea; background:radial-gradient(ellipse at 50% 25%,#603554,#241334 80%); box-shadow:0 1rem 5rem #10091baf,0 0 2.8rem #fac64d55; }
+.timeline-countdown-panel p { margin:.25rem; font-size:clamp(1.05rem,2.2vw,2rem); font-weight:800; }
+.timeline-countdown-panel small { display:block; font-size:.68em; font-weight:600; color:#d7b8d5; }
+#timeline-countdown-name { display:block; font-size:clamp(1.7rem,4vw,3.8rem); color:#ffdf8a; overflow-wrap:anywhere; }
+#timeline-countdown-number { height:clamp(7rem,25vh,14rem); display:grid; place-items:center; }
+#timeline-countdown-number span { font-size:clamp(6rem,20vh,12rem); line-height:1; color:#ffce27; font-weight:1000; text-shadow:0 .06em #82451e,0 0 .35em #ffce2766; animation:timeline-count-pop .72s cubic-bezier(.15,.8,.25,1) both; }
+@keyframes timeline-count-pop { 0% { opacity:0; transform:scale(.6); } 38% { opacity:1; transform:scale(1.12); } 100% { opacity:1; transform:scale(1); } }
+.timeline-result-mark { display:inline-grid; place-items:center; width:1.6em; height:1.6em; border-radius:50%; font-weight:1000; color:#2d1835; background:#ffd36b; }
+.timeline-reveal:not([data-outcome="correct"]) .timeline-result-mark { background:#ff9294; }
+.timeline-reveal[data-reward] { position:relative; border:1px solid transparent; border-radius:.65rem; }
+.timeline-reveal[data-reward][data-outcome="correct"] { animation:timeline-reward-win .85s ease-out both; }
+.timeline-reveal[data-reward]:not([data-outcome="correct"]) { animation:timeline-reward-miss .52s ease-out both; }
+.timeline-reveal[data-reward][data-outcome="correct"] .timeline-result-mark { animation:timeline-mark-win .8s ease-out both; }
+.timeline-latest { animation:timeline-card-win .65s ease-out both; }
+@keyframes timeline-reward-win { 0% { transform:scale(.97); } 30% { transform:scale(1.02); border-color:#ffce27; box-shadow:0 0 2rem #ffd86a88; } 100% { transform:scale(1); border-color:transparent; box-shadow:none; } }
+@keyframes timeline-mark-win { 0% { transform:scale(.5) rotate(-12deg); } 35% { transform:scale(1.28) rotate(5deg); box-shadow:0 0 1.4rem #ffd86a; } 100% { transform:scale(1); } }
+@keyframes timeline-reward-miss { 0%,100% { transform:translateX(0); } 20%,60% { transform:translateX(-4px); } 40%,80% { transform:translateX(4px); } 25%,65% { border-color:#ff9294; box-shadow:0 0 .9rem #ff737666; } }
+@keyframes timeline-card-win { 0% { transform:scale(.92); opacity:.5; } 55% { transform:scale(1.035); box-shadow:0 0 1.2rem #ffce27aa; } 100% { transform:scale(1); opacity:1; } }
+@media(prefers-reduced-motion:reduce) {
+  #timeline-countdown-number span,.timeline-reveal[data-reward],.timeline-reveal[data-reward] .timeline-result-mark,.timeline-latest { animation:none!important; transform:none!important; }
+}

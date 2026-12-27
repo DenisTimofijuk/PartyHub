@@ -16,6 +16,7 @@ export function fitsYear(cards: readonly { year: number }[], year: number, gap: 
 export function attachTimelineRoom(io: IO, watchers: string, roster: () => LobbyPlayer[], content: TimelineContent,
   media: ReturnType<typeof createTimelineMedia>, { turnMs = TIMELINE_SECONDS * 1000, countdownMs = 3000, random = Math.random }: TimelineOptions = {}): LobbyGame {
   let phase: TimelineState['phase'] = 'lobby', players: Player[] = [], deck: Recording[] = [], cards: TimelineSong[] = [];
+  let draftGap: number | null = null;
   let active = -1, song: Recording | null = null, deadline: number | null = null, result: TimelineState['result'] = null;
   let key = 0, playback = 0, audio: string | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   let winners: string[] = [], contenders: Player[] = [], pending: Player[] = [], disposed = false;
@@ -28,7 +29,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     key, phase, serverNow: Date.now(), deadline, available: content.recordings.length, issue: content.issue,
     roster: phase === 'lobby' ? roster().map(p => ({ id: p.id, nickname: p.nickname, online: true, remaining: 0 }))
       : players.map(p => ({ id: p.member.id, nickname: p.member.nickname, online: online(p), remaining: p.remaining })),
-    cards, active: players[active]?.member.id ?? null,
+    cards, active: players[active]?.member.id ?? null, draftGap: phase === 'turn' ? draftGap : null,
     nextReady: phase === 'result' ? eligible().filter(p => votes.has(p.member.id)).length : 0,
     nextRequired: phase === 'result' ? eligible().length : 0, result, winners, finalists: contenders.map(p => p.member.id),
   });
@@ -51,7 +52,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function stopTimer() { clearTimeout(timer); timer = undefined; deadline = null; }
   function clearGame() {
     stopTimer(); clearAudio(); for (const cover of coverGrants) media.revoke(cover); coverGrants.clear();
-    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; contenders = []; pending = []; votes.clear(); ++key;
+    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; contenders = []; pending = []; votes.clear(); draftGap = null; ++key;
   }
   function reveal(song: Recording) {
     const result = media.reveal(song); if (result.cover) coverGrants.add(result.cover); return result;
@@ -67,7 +68,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   }
   function nextTurn() {
     if (disposed) return;
-    stopTimer(); clearAudio(); result = null; song = null; votes.clear();
+    stopTimer(); clearAudio(); result = null; song = null; votes.clear(); draftGap = null;
     if (!pending.length) {
       const empty = contenders.filter(p => p.remaining === 0);
       if (empty.length === 1) { finish([empty[0].member.id]); return; }
@@ -89,11 +90,12 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     if (!online(players[active]) || contenders.filter(online).length < 2) { nextTurn(); return; }
     pending.shift(); song = deck.pop()!;
     audio = media.grant(song.audio, 'audio/mpeg'); ++playback;
-    phase = 'turn'; arm(turnMs, () => resolveTurn('timeout')); publish(); sendAudio();
+    phase = 'turn'; arm(turnMs, finishAtDeadline); publish(); sendAudio();
   }
   function resolveTurn(outcome: 'correct' | 'wrong' | 'timeout', gap?: number) {
     if (phase !== 'turn' || !song) return;
-    stopTimer(); clearAudio();
+    // Keep the music playing throughout the reveal; nextTurn revokes it on unanimous readiness.
+    stopTimer();
     const player = players[active], revealed = reveal(song); song = null;
     if (outcome === 'correct') { cards.splice(gap!, 0, revealed); player.remaining--; }
     result = { outcome, song: revealed, nickname: player.member.nickname };
@@ -112,7 +114,12 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     else if (phase === 'waiting' && contenders.filter(online).length >= 2) nextTurn();
     else publish();
   }
-  function expire() { if (phase === 'turn' && deadline !== null && Date.now() >= deadline) resolveTurn('timeout'); }
+  function finishAtDeadline() {
+    if (phase !== 'turn' || !song) return;
+    if (draftGap === null) resolveTurn('timeout');
+    else resolveTurn(fitsYear(cards, song.year, draftGap) ? 'correct' : 'wrong', draftGap);
+  }
+  function expire() { if (phase === 'turn' && deadline !== null && Date.now() >= deadline) finishAtDeadline(); }
   function start() {
     const connected = roster();
     if (connected.length < 2 || connected.length > TIMELINE_MAX_PLAYERS || content.recordings.length < connected.length * timelineGoal(connected.length) + 2) return false;
@@ -156,6 +163,12 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
         if (typeof reply !== 'function') return;
         if (!authorized(request) || !audio) return reply(error('Not available'));
         ++playback; publish(); sendAudio(); reply(ok);
+      });
+      socket.on('timeline:draft', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!authorized(request) || !song || !Number.isInteger(request?.gap) || request.gap < 0 || request.gap > cards.length) return reply(error('Invalid placement'));
+        if (draftGap !== request.gap) { draftGap = request.gap; publish(); }
+        reply(ok);
       });
       socket.on('timeline:place', (request, reply) => {
         if (typeof reply !== 'function') return;
