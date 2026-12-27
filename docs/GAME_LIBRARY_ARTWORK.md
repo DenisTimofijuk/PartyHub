@@ -21,6 +21,7 @@ Create original, colorful contemporary board-game packaging: playful, bold, slig
 | Split Sketch | Purple, turquoise and yellow; a humorous animal drawing assembled from mismatched hand-drawn fragments, pencils or markers. |
 | Sound Sabotage | Plum, teal and copper/gold; retro loudspeaker, anonymous masked saboteur and sound-wave motifs. |
 | Clue Lantern | Rich plum, glowing brass lantern with star cutouts, and cream and lavender wax-sealed clue envelopes. |
+| Music Timeline | Plum, antique gold and teal; a vinyl-record clock and chronological music cards. |
 
 ## Reusable generation brief
 

@@ -1,3 +1,5 @@
+import { timelineViews } from '../games/music-timeline/client/music-timeline.js';
+import '../games/music-timeline/client/style.css';
 import { soundViews } from '../games/sound-sabotage/client/sound-sabotage.js';
 import '../games/sound-sabotage/client/style.css';
 import { lanternViews } from '../games/clue-lantern/client/clue-lantern.js';
@@ -26,6 +28,7 @@ const views: Record<RoomGame, {
   player: RoomView;
   directory: DirectoryView;
 }> = {
+  'music-timeline': timelineViews,
   'micro-racing': racingViews,
   'codenames-pictures': picturesViews,
   'split-sketch': sketchViews,
