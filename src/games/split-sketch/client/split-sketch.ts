@@ -1,3 +1,4 @@
+import { quickStart } from '../../../client/quick-start.js';
 import { shuffleIcon } from '../../../client/shuffle-icon.js';
 import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
@@ -20,8 +21,8 @@ export const sketchViews = {
   mark: '<span class="sketch-mark" aria-hidden="true">✎</span>',
   summary: 'Draw separate pieces on your phones. One player guesses the picture.',
   directory: {
-    title: 'Split Sketch rooms',
-    lead: 'Host a room on the big screen, or join an existing room.',
+    title: 'Split Sketch',
+    lead: 'Piešk dalį, atspėk visumą. / Draw a part, guess the whole.',
   },
 };
 
@@ -46,57 +47,57 @@ function showSketchLobby(app: HTMLElement, id: string) {
   mountStudioTheme(app);
   app.classList.add('sketch-page', 'sketch-display');
   app.innerHTML = `
-    <nav class="room-nav"><a class="back" href="${path}">← Split Sketch rooms</a>
-      <div class="victory-controls"><button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
+    <nav class="room-nav"><a class="back" href="${path}">← Kambariai / Rooms</a>
+      <div class="victory-controls"><button class="room-button end-room" type="button" data-end-room hidden>Baigti / End room</button></div>
     </nav>
-    <p class="eyebrow">Room ${id.toUpperCase()}</p>
+    <p class="eyebrow">Kambarys ${id.toUpperCase()}</p>
     <h1 class="studio-title library-chalk">${name}</h1>
-    <p class="lead">One player guesses. Everyone else draws a piece on their phone. When everyone submits or time is up, the guesser answers on their phone.</p>
+    <div class="lead">${quickStart(game)}</div>
     <div class="sketch-lobby">
       <section id="sketch-join" class="panel studio-room-panel">
-        <h2>Join with your phone</h2>
+        <h2>Prisijunk telefonu / Join</h2>
         <div class="qr-area">
-          <p id="qr-status" role="status">Preparing join link…</p>
+          <p id="qr-status" role="status">Ruošiama nuoroda…</p>
           <img id="qr" alt="Scan to open the Split Sketch join page" hidden>
         </div>
         <a id="join-link" class="join-link" hidden></a>
       </section>
       <section id="sketch-result" class="panel studio-composite edge-glow" hidden>
         <span class="edge-glow-sweep" aria-hidden="true"></span>
-        <h2 id="sketch-result-title">Combined picture</h2>
+        <h2 id="sketch-result-title">Bendras piešinys / Picture</h2>
         <div class="studio-paper">
           <p id="sketch-paper-progress" class="studio-paper-progress" role="status" hidden></p>
           <canvas class="sketch-art" aria-label="Combined picture" role="img"></canvas>
         </div>
       </section>
       <aside class="panel studio-room-panel" aria-label="Live roster">
-        <p class="eyebrow">Live roster</p>
+        <p class="eyebrow">Žaidėjai / Players</p>
         <h2 id="sketch-count" aria-live="polite">Connecting to lobby…</h2>
         <p id="sketch-score" class="sketch-score" aria-live="polite" hidden></p>
         <p id="sketch-guesser" class="eyebrow" hidden></p>
         <p id="sketch-clock" class="sketch-clock" hidden></p>
         <p id="sketch-progress" class="status" role="status"></p>
         <fieldset id="battle-settings" class="battle-settings" hidden>
-          <legend>Game setup</legend>
+          <legend>Nustatymai / Setup</legend>
           <div class="studio-setting">
-            <label for="sketch-mode">Mode</label>
-            <select id="sketch-mode"><option value="cooperative">Cooperative</option><option value="battle">Team Battle</option></select>
+            <label for="sketch-mode">Režimas / Mode</label>
+            <select id="sketch-mode"><option value="cooperative">Bendras / Co-op</option><option value="battle">Komandų kova / Team Battle</option></select>
           </div>
           <div id="battle-options" hidden>
             <div class="studio-setting">
-              <label for="battle-minutes">Match length</label>
+              <label for="battle-minutes">Trukmė / Duration</label>
               <select id="battle-minutes">${SKETCH_MINUTES.map(minutes => `<option value="${minutes}">${minutes} minutes</option>`).join('')}</select>
             </div>
           </div>
         </fieldset>
         <div class="sketch-actions">
-          <button class="room-button" type="button" id="sketch-start" hidden>Start game</button>
+          <button class="room-button" type="button" id="sketch-start" hidden>Pradėti / Start</button>
           <div class="studio-shuffle room-shuffle" hidden>
-            <span id="battle-shuffle-label">Shuffle teams</span>
+            <span id="battle-shuffle-label">Maišyti / Shuffle</span>
             <button class="room-button" type="button" id="battle-shuffle" aria-labelledby="battle-shuffle-label" disabled>${shuffleIcon}</button>
           </div>
-          <button class="room-button" type="button" id="sketch-next" hidden>Next round</button>
-          <button class="room-button" type="button" id="sketch-reset" hidden>Cancel round</button>
+          <button class="room-button" type="button" id="sketch-next" hidden>Kitas raundas / Next round</button>
+          <button class="room-button" type="button" id="sketch-reset" hidden>Atšaukti / Cancel</button>
           <button class="room-button end-room" type="button" id="sketch-lobby" hidden>End game</button>
         </div>
         <ul class="roster" id="sketch-roster"></ul>
@@ -158,7 +159,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     lead.hidden = Boolean(activeBattle || state && state.phase !== 'lobby');
     battle.button.hidden = !host;
     battle.button.disabled = !socket.connected || pending;
-    battle.button.textContent = activeBattle?.phase === 'finished' ? 'Return to lobby' : 'End match';
+    battle.button.textContent = activeBattle?.phase === 'finished' ? 'Į laukiamąjį / Lobby' : 'End match';
     const setupState = battleState?.phase === 'lobby' ? battleState : undefined;
     const battleLobby = setupState?.mode === 'battle';
     const red = setupState?.roster.filter(player => player.team === 'red').length ?? 0;
@@ -192,14 +193,14 @@ function showSketchLobby(app: HTMLElement, id: string) {
     const final = finalResult();
     const current = gameProgress();
     start.hidden = !host || state?.phase !== 'lobby';
-    start.textContent = current ? 'Restart round' : 'Start game';
+    start.textContent = current ? 'Kartoti / Restart' : 'Pradėti / Start';
     next.hidden = !host || state?.phase !== 'result' || final;
     start.disabled = !canStart || (battleLobby && !ready);
     next.disabled = !canStart;
     reset.hidden = !host || (state?.phase !== 'drawing' && state?.phase !== 'guessing');
     reset.disabled = lobby.disabled = !socket.connected || pending;
     lobby.hidden = !host || !current;
-    lobby.textContent = final ? 'Return to lobby' : 'End game';
+    lobby.textContent = final ? 'Į laukiamąjį / Lobby' : 'Baigti / End game';
     const hasArt = Boolean(state && 'layers' in state && state.layers);
     join.hidden = hasArt || state?.phase === 'result';
     const drawing = state?.phase === 'drawing' ? state : undefined;
@@ -207,21 +208,21 @@ function showSketchLobby(app: HTMLElement, id: string) {
     result.toggleAttribute('data-edge-glow', socket.connected && state?.phase === 'guessing');
     composite.hidden = !hasArt;
     paperProgress.hidden = !drawing;
-    paperProgress.textContent = drawing ? `${drawing.submitted} of ${drawing.total} drawings submitted.` : '';
-    resultTitle.textContent = final ? 'Game complete' : state?.phase === 'result' ? 'Round result'
-      : drawing ? 'Drawing' : 'Combined picture';
+    paperProgress.textContent = drawing ? `${drawing.submitted}/${drawing.total} piešinių pateikta / submitted` : '';
+    resultTitle.textContent = final ? 'Žaidimas baigtas / Finished' : state?.phase === 'result' ? 'Raundo rezultatas / Result'
+      : drawing ? 'Piešiama / Drawing' : 'Bendras piešinys / Picture';
     guesser.hidden = !state || state.phase === 'lobby';
-    guesser.textContent = state && state.phase !== 'lobby' ? `Guesser: ${state.guesser}` : '';
+    guesser.textContent = state && state.phase !== 'lobby' ? `Spėjikas / Guesser: ${state.guesser}` : '';
     score.hidden = !current;
-    score.textContent = current ? (final ? `Final score: ${current.score} / ${current.totalRounds}`
-      : `Round ${current.number} of ${current.totalRounds} · Team score: ${current.score}`) : '';
+    score.textContent = current ? (final ? `Rezultatas / Score: ${current.score} / ${current.totalRounds}`
+      : `Raundas ${current.number}/${current.totalRounds} · Taškai / Score: ${current.score}`) : '';
     if (state?.phase === 'drawing') {
       progress.textContent = state.offline ? 'If anyone stays offline, their latest draft will be used.' : '';
     } else if (state?.phase === 'guessing') {
       progress.textContent = state.usedDrafts
         ? 'Time’s up. Drafts are in, and the guesser is answering.' : 'The guesser is answering on their phone.';
     } else if (state?.phase === 'result') {
-      progress.textContent = `${sketchOutcomeText[state.outcome]}. The answer was ${state.answer} / ${state.answerLt}.`
+      progress.textContent = `${sketchOutcomeText[state.outcome]}. Atsakymas / Answer: ${state.answerLt} / ${state.answer}.`
         + (host && !final && !canStart && !pending ? ' Connect 2–8 players for the next round.' : '');
     } else {
       progress.textContent = current ? 'Round canceled. Restart when everyone is ready.'
@@ -283,7 +284,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
   socket.on('room:role', value => { host = value; render(); });
   socket.on('lobby:state', lobby => {
     players = lobby.count;
-    count.textContent = `${players} connected`;
+    count.textContent = `${players} prisijungė`;
     names = lobby.players;
     render();
   });
@@ -294,7 +295,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     } else if (!layers) {
       composite.width = 0;
     }
-    clock.set(next.phase === 'drawing' ? 'Drawing' : 'Guessing', 'remainingMs' in next ? next.remainingMs : undefined);
+    clock.set(next.phase === 'drawing' ? 'Piešimas / Draw' : 'Spėjimas / Guess', 'remainingMs' in next ? next.remainingMs : undefined);
     state = next;
     render();
   });
@@ -310,57 +311,65 @@ function showSketchLobby(app: HTMLElement, id: string) {
   void showJoinLink(game, id);
 }
 
+function bilingualText(node: Element, lt: string, en: string) {
+  const primary = document.createElement('span');
+  primary.lang = 'lt'; primary.textContent = lt;
+  const secondary = document.createElement('small');
+  secondary.lang = 'en'; secondary.textContent = en;
+  node.replaceChildren(primary, secondary);
+}
+
 function showSketchPlayer(app: HTMLElement, id: string) {
   document.title = `Join ${name} · PartyHub`;
   mountStudioTheme(app);
   app.classList.add('player-page', 'sketch-page', 'sketch-phone');
   app.innerHTML = `
-    <nav><a class="back" href="${path}">← Switch room</a></nav>
-    <p class="eyebrow">Room ${id.toUpperCase()}</p>
+    <nav><a class="back" href="${path}">← Kambariai / Rooms</a></nav>
+    <p class="eyebrow">Kambarys ${id.toUpperCase()}</p>
     <h1 class="studio-title library-chalk">${name}</h1>
     <section class="panel studio-phone-panel edge-glow">
       <span class="edge-glow-sweep" aria-hidden="true"></span>
       ${joinForm('Pencil')}
-      <p class="status" id="player-status" role="status">Connecting…</p>
+      <p class="status" id="player-status" role="status">Jungiamasi… / Connecting…</p>
       <div id="waiting" hidden>
         <h2 id="sketch-player"></h2>
         <p class="battle-badge" id="phone-team" hidden></p>
         <div id="phone-team-select" hidden>
           <div class="sketch-actions">
-            ${SKETCH_TEAMS.map(team => `<button type="button" data-team="${team}">Join ${teamName(team)}</button>`).join('')}
+            ${SKETCH_TEAMS.map(team => `<button type="button" data-team="${team}">${teamName(team)}</button>`).join('')}
           </div>
           <p role="status" class="status" id="phone-team-error"></p>
         </div>
         <p class="sketch-score" id="phone-battle-final" hidden></p>
-        <p class="muted" id="sketch-wait">Waiting for the next round.</p>
+        <p class="muted" id="sketch-wait">Lauk kito raundo / Wait</p>
         <p id="sketch-phone-clock" class="sketch-clock" hidden></p>
         <div id="sketch-guessing" hidden>
-          <p class="eyebrow">You’re the guesser</p>
+          <p class="eyebrow">Spėjikas / Guesser</p>
           <h2 id="sketch-guess-prompt" aria-live="polite"></h2>
           <p id="sketch-guess-detail" class="muted"></p>
           <form id="sketch-answer" hidden>
-            <label for="sketch-answer-text">Your guess</label>
+            <label for="sketch-answer-text">Spėjimas / Guess</label>
             <input id="sketch-answer-text" type="text" maxlength="${MAX_SKETCH_ANSWER}" autocomplete="off" required>
-            <button type="submit">Submit guess</button>
+            <button type="submit">Spėti / Guess</button>
           </form>
           <p id="sketch-answer-feedback" class="status" role="status"></p>
         </div>
-        <p class="muted" id="sketch-drawer-waiting" hidden>The picture is up. The guesser is answering now.</p>
+        <p class="muted" id="sketch-drawer-waiting" hidden>Spėjikas atsakinėja / Guessing now</p>
         <div id="sketch-phone-result" hidden>
           <h2 id="sketch-phone-outcome"></h2>
           <p id="sketch-phone-score" aria-live="polite"></p>
         </div>
         <div id="sketch-drawing" hidden>
-          <p class="eyebrow" id="sketch-target"></p>
+          <p class="eyebrow">Piešėjas / Drawer</p><p class="eyebrow" id="sketch-target"></p>
           <h2 id="sketch-component"></h2>
           <div class="sketch-tools" id="sketch-tools">
             <canvas class="sketch-art" aria-label="Finger drawing canvas"></canvas>
             <div class="sketch-actions">
-              <button type="button" id="sketch-undo">Undo</button>
-              <button type="button" id="sketch-clear">Clear</button>
-              <button type="button" id="sketch-submit">Submit</button>
+              <button type="button" id="sketch-undo">Atšaukti / Undo</button>
+              <button type="button" id="sketch-clear">Išvalyti / Clear</button>
+              <button type="button" id="sketch-submit">Pateikti / Submit</button>
             </div>
-            <p class="muted sketch-tip">Dots mark joins. Your draft goes in automatically when time runs out.</p>
+            <p class="muted sketch-tip">Taškai – sujungimai. Pasibaigus laikui, piešinys pateikiamas automatiškai. / Match the dots. Auto-submit at timeout.</p>
           </div>
           <p class="status" id="sketch-feedback" role="status"></p>
         </div>
@@ -435,11 +444,11 @@ function showSketchPlayer(app: HTMLElement, id: string) {
 
   function updateControls() {
     undo.disabled = clear.disabled = submit.disabled = !canDraw() || !canvas.ready();
-    feedback.textContent = assignment()?.submitted ? 'Drawing submitted. Look at the shared screen.'
-      : !online ? 'Reconnect to submit your drawing.'
-      : sending ? 'Submitting…'
-      : !clock.active() ? 'Drawing time is up.'
-      : error || (canvas.full() ? 'Drawing limit reached. Undo a stroke or submit.' : '');
+    feedback.textContent = assignment()?.submitted ? 'Pateikta! Žiūrėk į TV. / Submitted!'
+      : !online ? 'Atkuriamas ryšys / Reconnect'
+      : sending ? 'Pateikiama… / Sending…'
+      : !clock.active() ? 'Laikas baigėsi / Time’s up'
+      : error || (canvas.full() ? 'Atšauk brūkšnį arba pateik. / Undo or submit.' : '');
   }
 
   function render() {
@@ -464,30 +473,30 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     }
     player.hidden = Boolean(role);
     waiting.hidden = Boolean(role || final);
-    waiting.textContent = playing && !currentTeam ? 'Match in progress. You can pick a team in the lobby.'
-      : playing ? 'Waiting for teammates or the next round.' : teamLobby ? 'Choose your team and wait for the host.' : 'Waiting for the next round.';
+    waiting.textContent = playing && !currentTeam ? 'Komandą pasirinksi po žaidimo / Join next match'
+      : playing ? 'Lauk komandos / Wait for teammates' : teamLobby ? 'Pasirink komandą / Choose team' : 'Lauk kito raundo / Wait';
     tools.hidden = Boolean(task?.submitted);
     const revealed = guess?.phase === 'guessing';
     const canAct = Boolean(online && clock.active() && ((task && !task.submitted) || revealed));
     phonePanel.toggleAttribute('data-edge-glow', canAct);
     app.toggleAttribute('data-sketch-task', Boolean(online && (task || guess)));
     if (online) haptics.update(role ? `${role.roundId}:${role.role}:${revealed ? 'guess' : ''}` : 'waiting', canAct);
-    guessPrompt.textContent = guess ? (revealed ? (playing && currentTeam ? `Guess the picture in the ${teamName(currentTeam)} panel` : 'Guess the picture on the shared screen') : 'Wait for the drawings') : '';
-    guessDetail.textContent = guess ? (revealed ? 'Type your answer in English or Lithuanian. Your guess stays private.'
-      : 'The picture appears when everyone submits or time runs out.') : '';
+    guessPrompt.textContent = guess ? (revealed ? (playing && currentTeam ? `Atspėk savo komandos piešinį / Guess your picture` : 'Atspėk piešinį TV / Guess the picture') : 'Lauk piešinių / Wait for drawings') : '';
+    guessDetail.textContent = guess ? (revealed ? 'Atsakyk LT arba EN / Answer in LT or EN'
+      : 'Piešinys pasirodys netrukus / Wait for reveal') : '';
     answerForm.hidden = !revealed;
     answerInput.disabled = !revealed || !online || !clock.active();
     answerButton.disabled = !canAnswer();
-    answerFeedback.textContent = !revealed ? '' : !online ? 'Reconnect to submit a guess.'
-      : answering ? 'Checking…' : !clock.active() ? 'Guessing time is up.' : answerError;
+    answerFeedback.textContent = !revealed ? '' : !online ? 'Atkuriamas ryšys / Reconnect'
+      : answering ? 'Tikrinama… / Checking…' : !clock.active() ? 'Laikas baigėsi / Time’s up' : answerError;
     drawerWaiting.hidden = role?.role !== 'drawer-waiting';
     result.hidden = role?.role !== 'result';
-    outcome.textContent = role?.role === 'result' ? `${sketchOutcomeText[role.outcome]}. The answer was ${role.answer} / ${role.answerLt}.` : '';
+    outcome.textContent = role?.role === 'result' ? `${sketchOutcomeText[role.outcome]}. Atsakymas / Answer: ${role.answerLt} / ${role.answer}.` : '';
     score.textContent = role?.role === 'result' ? (role.number === role.totalRounds
-      ? `Final score: ${role.score} / ${role.totalRounds}` : `Team score: ${role.score}`) : '';
+      ? `Rezultatas / Score: ${role.score} / ${role.totalRounds}` : `Taškai / Score: ${role.score}`) : '';
     if (task) {
-      target.textContent = `${task.target} / ${task.targetLt}`;
-      component.textContent = `${task.component} / ${task.componentLt}`;
+      bilingualText(target, task.targetLt, task.target);
+      bilingualText(component, task.componentLt, task.component);
     } else {
       target.textContent = component.textContent = '';
     }
@@ -519,7 +528,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     }
     role = next;
     online = true;
-    clock.set(next?.role === 'guesser' && next.phase === 'guessing' ? 'Guessing' : 'Drawing',
+    clock.set(next?.role === 'guesser' && next.phase === 'guessing' ? 'Spėjimas / Guess' : 'Piešimas / Draw',
       next && 'remainingMs' in next ? next.remainingMs : undefined);
     render();
     if (continuingDraft) queueDraft();

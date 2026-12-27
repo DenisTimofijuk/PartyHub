@@ -17,8 +17,8 @@ export const picturesViews = {
   mark: '<span class="pictures-mark" aria-hidden="true">▦</span>',
   summary: 'Share a board on the TV and your phones.',
   directory: {
-    title: 'Picture rooms',
-    lead: 'Host a new room on this screen, or join an existing room.',
+    title: 'Codenames: Pictures',
+    lead: 'Užuominomis raskite savo kortas. / Find your team’s cards.',
     actions: { markup: pictureRules, mount: mountPictureRules },
   },
 };
@@ -45,10 +45,10 @@ function showPicturesLobby(app: HTMLElement, id: string) {
   app.classList.add('pictures-page', 'pictures-display');
   app.innerHTML = `
     <div class="picture-display-heading">
-      <nav class="room-nav"><a class="back" href="${path}">← Picture rooms</a>
-        <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
+      <nav class="room-nav"><a class="back" href="${path}">← Kambariai / Rooms</a>
+        <div class="picture-nav-actions">${pictureRules}<button class="room-button end-room" type="button" data-end-room hidden>Baigti / End room</button></div>
       </nav>
-      <p class="eyebrow">Room ${id.toUpperCase()}</p>
+      <p class="eyebrow">Kambarys ${id.toUpperCase()}</p>
       <h1 class="picture-room-title library-chalk">${name}</h1>
     </div>
     <div class="pictures-layout">
@@ -56,15 +56,15 @@ function showPicturesLobby(app: HTMLElement, id: string) {
       <aside class="pictures-sidebar">
         ${playPanel()}
         <section class="panel picture-wood-panel" id="pictures-join-panel" hidden>
-          <h2>Join with your phone</h2>
-          <div class="qr-area"><p id="qr-status" role="status">Preparing join link…</p>
+          <h2>Prisijunk telefonu / Join</h2>
+          <div class="qr-area"><p id="qr-status" role="status">Ruošiama nuoroda…</p>
             <img id="qr" alt="Scan to open the Codenames: Pictures join page" hidden>
           </div>
           <a id="join-link" class="join-link" hidden></a>
         </section>
         <section class="panel picture-wood-panel picture-display-roster" aria-labelledby="picture-roster-title">
           <header class="picture-roster-heading">
-            <h2 id="picture-roster-title">Live roster</h2>
+            <h2 id="picture-roster-title">Žaidėjai / Players</h2>
             <p class="picture-roster-count" role="status"><strong id="pictures-count">—</strong> connected</p>
           </header>
           <p class="muted" id="pictures-status" role="status">Connecting to lobby…</p>
@@ -100,27 +100,27 @@ function showPicturesPlayer(app: HTMLElement, id: string) {
   mountPicturesTheme(app);
   app.classList.add('player-page', 'pictures-page');
   app.innerHTML = `
-    <nav class="room-nav"><a class="back" href="${path}">← Switch room</a>${pictureRules}</nav>
-    <p class="eyebrow">Room ${id.toUpperCase()}</p>
+    <nav class="room-nav"><a class="back" href="${path}">← Kambariai <small lang="en">/ Rooms</small></a>${pictureRules}</nav>
+    <p class="eyebrow">Kambarys ${id.toUpperCase()}</p>
     <h1 class="picture-room-title library-chalk">${name}</h1>
     <section class="panel edge-glow">
       <span class="edge-glow-sweep" aria-hidden="true"></span>
       <span class="picture-action-status" role="status"></span>
       <div id="picture-join-fields">${joinForm('Scout', `
-        <label for="picture-join-team">Team</label>
+        <label for="picture-join-team">Komanda / Team</label>
         <select id="picture-join-team" required>
-          <option value="">Choose Red or Blue</option>
+          <option value="">Pasirink komandą / Choose team</option>
           ${PICTURE_TEAMS.map(team => `<option value="${team}">${teamName[team]}</option>`).join('')}
         </select>`)}</div>
-      <p class="status" id="player-status" role="status">Connecting…</p>
+      <p class="status" id="player-status" role="status">Jungiamasi… / Connecting…</p>
       <p class="status" id="picture-play-status" role="status" hidden></p>
       <div id="waiting" hidden>
         <h2 id="pictures-player"></h2>
         <p id="picture-assignment" class="eyebrow" role="status"></p>
         <div class="picture-controls">
-          <button type="button" class="room-button" data-picture-team="red" disabled>Join Red</button>
-          <button type="button" class="room-button" data-picture-team="blue" disabled>Join Blue</button>
-          <button type="button" class="room-button" id="picture-spymaster" disabled>Become spymaster</button>
+          <button type="button" class="room-button" data-picture-team="red" disabled>Raudoni / Red</button>
+          <button type="button" class="room-button" data-picture-team="blue" disabled>Mėlyni / Blue</button>
+          <button type="button" class="room-button" id="picture-spymaster" disabled>Būti vadu / Spymaster</button>
         </div>
         <p id="picture-feedback" class="muted" role="status"></p>
         ${playPanel(true)}
@@ -158,13 +158,13 @@ function showPicturesPlayer(app: HTMLElement, id: string) {
     const spy = me && setup?.[me.team].players.find(player => player.role === 'spymaster');
     const isSpy = me?.role === 'spymaster';
     renderPlay(online ? me : undefined, online && playing && isSpy ? privateKey : undefined);
-    assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Spymaster' : 'Operative'}` : '';
+    assignment.textContent = me ? `${teamName[me.team]} · ${isSpy ? 'Vadas / Spymaster' : 'Agentas / Operative'}` : '';
     if (me) assignment.setAttribute('data-picture-team', me.team);
     else assignment.removeAttribute('data-picture-team');
     for (const button of teamButtons) button.disabled = disabled || button.dataset.pictureTeam === me?.team;
     spymaster.disabled = disabled || Boolean(!isSpy && spy?.connected);
-    spymaster.textContent = isSpy ? 'Step down as spymaster'
-      : spy?.connected ? 'Spymaster assigned' : spy ? 'Replace offline spymaster' : 'Become spymaster';
+    spymaster.textContent = isSpy ? 'Atsisakyti / Step down'
+      : spy?.connected ? 'Vadas yra / Assigned' : spy ? 'Pakeisti vadą / Replace' : 'Būti vadu / Spymaster';
   }
 
   async function act(request: () => Promise<PictureReply>) {

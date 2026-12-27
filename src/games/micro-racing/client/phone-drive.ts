@@ -133,16 +133,16 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
     pad.hidden = !onTrack;
     ready.hidden = !online || s?.phase !== 'lobby';
     ready.disabled = pending;
-    ready.textContent = s?.isReady ? 'Not ready' : 'Ready';
+    ready.textContent = s?.isReady ? 'Atšaukti / Not ready' : 'Pasiruošęs / Ready';
     if (ready.hidden) showError('');
     for (const axis of axes) sliders[axis].disabled = !active();
-    hint.textContent = !online || !s ? '' : s.status === 'ready' ? `Get ready · ${s.seconds}s`
-      : s.status === 'driving' ? 'Steer left or right. Slide up to accelerate, down to brake.'
-      : s.status === 'finished' ? `Finished · Place ${s.place}`
-      : s.status === 'dnf' ? 'Race ended · Did not finish'
-      : s.phase === 'lobby' ? (s.readyDelay ? `Countdown in ${s.readyDelay}s · Tap Not ready to cancel`
-        : s.isReady ? 'Ready · Waiting for the other drivers' : 'Tap Ready when you’re set')
-      : 'You’re in for the next race.';
+    hint.textContent = !online || !s ? '' : s.status === 'ready' ? `Pasiruošk · ${s.seconds}s`
+      : s.status === 'driving' ? '↔ Vairas · ↑ Greitėti · ↓ Stabdyti'
+      : s.status === 'finished' ? `Finišas · Vieta ${s.place}`
+      : s.status === 'dnf' ? 'Lenktynės baigtos / Did not finish'
+      : s.phase === 'lobby' ? (s.readyDelay ? `Startas už ${s.readyDelay}s · Atšauk, jei reikia`
+        : s.isReady ? 'Pasiruošta · Lauk kitų / Waiting' : 'Paspausk „Pasiruošęs“ / Ready up')
+      : 'Lauk kitų lenktynių / Next race';
     document.body.classList.toggle('phone-driving', onTrack);
   }
 

@@ -5,10 +5,10 @@ import { type connectRoom, readPlayerToken, savePlayerToken } from './rooms.js';
 export function joinForm(example: string, extraFields = '') {
   return `
       <form id="join-form">
-        <label for="nickname">Nickname</label>
-        <input aria-describedby="player-status" id="nickname" name="nickname" autocomplete="nickname" placeholder="e.g. ${example}"
+        <label for="nickname">Slapyvardis / Nickname</label>
+        <input aria-describedby="player-status" id="nickname" name="nickname" autocomplete="nickname" placeholder="Pvz. ${example}"
           maxlength="${MAX_NICKNAME}" required>${extraFields}
-        <button type="submit" class="entry-primary" disabled>Join lobby</button>
+        <button type="submit" class="entry-primary" disabled>Prisijungti / Join</button>
       </form>`;
 }
 
@@ -35,19 +35,19 @@ export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<t
     form.hidden = true;
     waiting.hidden = false;
     setEntryTheme(false);
-    report('Connected');
+    report('Prisijungta / Connected');
     onJoined(nickname);
   }
 
   socket.on('connect', async () => {
     button.disabled = true;
     if (!token) {
-      report('Choose a name to get started.');
+      report('Įvesk slapyvardį / Enter a nickname');
       button.disabled = false;
       return;
     }
     const connection = socket.id;
-    report('Restoring your spot…');
+    report('Atkuriamas ryšys… / Reconnecting…');
     try {
       const result = await socket.timeout(4000).emitWithAck('player:resume', { token });
       if (socket.id !== connection) return;
@@ -72,8 +72,8 @@ export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<t
   const offline = () => {
     onOffline?.();
     button.disabled = true;
-    report(joined ? 'Disconnected. Restoring your spot when the connection returns…'
-      : 'Not connected. Waiting for the lobby…');
+    report(joined ? 'Ryšys nutrūko. Jungiamasi iš naujo… / Reconnecting…'
+      : 'Laukiama ryšio… / Waiting for connection…');
   };
   socket.on('disconnect', offline);
   socket.on('connect_error', offline);
@@ -83,7 +83,7 @@ export function mountPlayerJoin(game: RoomGame, id: string, socket: ReturnType<t
     if (!socket.connected || button.disabled) return;
     const connection = socket.id;
     button.disabled = true;
-    report('Joining…');
+    report('Jungiamasi… / Joining…');
     try {
       const result = await socket.timeout(4000).emitWithAck('player:join', joinRequest(input.value));
       if (socket.id !== connection) return;

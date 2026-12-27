@@ -109,9 +109,9 @@ export function mountRaceDisplay(socket: LobbySocket) {
     countdown.hidden = snapshot.phase !== 'countdown';
     if (!countdown.hidden) countdown.textContent = String(snapshot.seconds);
     if (active) {
-      title.textContent = snapshot.phase === 'results' ? 'Race results' : 'Micro Racing';
+      title.textContent = snapshot.phase === 'results' ? 'Rezultatai / Results' : 'Micro Racing';
       const distance = `${snapshot.laps} lap${snapshot.laps === 1 ? '' : 's'}`;
-      timer.textContent = snapshot.phase === 'countdown' ? `Starts in ${snapshot.seconds}…`
+      timer.textContent = snapshot.phase === 'countdown' ? `Startas už ${snapshot.seconds}…`
         : snapshot.phase === 'racing' ? `${distance} · ${snapshot.seconds}s left` : `${distance} · Finished`;
       if (presenting) draw(snapshot);
       const standings = [...snapshot.cars].sort((a, b) => (a.place ?? MAX_DRIVERS + 1) - (b.place ?? MAX_DRIVERS + 1)
@@ -126,17 +126,17 @@ export function mountRaceDisplay(socket: LobbySocket) {
         const detail = document.createElement('span');
         detail.className = 'muted';
         if (car.place !== null && car.finishMs !== null) {
-          detail.textContent = `#${car.place} · ${(car.finishMs / 1000).toFixed(2)}s total`;
+          detail.textContent = `#${car.place} · ${(car.finishMs / 1000).toFixed(2)}s`;
         } else if (snapshot.phase === 'results') {
-          detail.textContent = `DNF · ${car.lapsCompleted}/${snapshot.laps} laps`;
+          detail.textContent = `DNF · ${car.lapsCompleted}/${snapshot.laps} ratai`;
         } else {
-          detail.textContent = `Lap ${car.lapsCompleted + 1}/${snapshot.laps} · ${Math.min(99, Math.floor(car.progress * 100))}% race${car.connected ? '' : ' · offline'}`;
+          detail.textContent = `Ratas ${car.lapsCompleted + 1}/${snapshot.laps} · ${Math.min(99, Math.floor(car.progress * 100))}% race${car.connected ? '' : ' · offline'}`;
         }
         row.append(dot, name, detail);
         if (snapshot.phase === 'results' && snapshot.laps > 1 && car.bestLapMs !== null) {
           const best = document.createElement('span');
           best.className = 'muted';
-          best.textContent = `Best lap ${(car.bestLapMs / 1000).toFixed(2)}s`;
+          best.textContent = `Geriausias ratas / Best lap ${(car.bestLapMs / 1000).toFixed(2)}s`;
           row.append(best);
         }
         return row;

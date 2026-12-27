@@ -3,9 +3,9 @@ import { paintComposite } from './sketch-canvas.js';
 import { mountSketchVictory } from './sketch-victory.js';
 import { mountSketchCountdown } from './sketch-countdown.js';
 
-export const teamName = (team: SketchTeam) => team === 'red' ? 'Red' : 'Blue';
-export const winnerText = ({ red, blue }: BattleScore) => red === blue ? 'Draw' : red > blue ? 'Red wins' : 'Blue wins';
-export const scoreText = ({ red, blue }: BattleScore) => `Red ${red} · Blue ${blue}`;
+export const teamName = (team: SketchTeam) => team === 'red' ? 'Raudoni / Red' : 'Mėlyni / Blue';
+export const winnerText = ({ red, blue }: BattleScore) => red === blue ? 'Lygiosios / Tie' : red > blue ? 'Raudoni laimėjo / Red wins' : 'Mėlyni laimėjo / Blue wins';
+export const scoreText = ({ red, blue }: BattleScore) => `Raudoni ${red} · Mėlyni ${blue}`;
 
 const laurel = `<svg viewBox="0 0 24 48" aria-hidden="true">
   <path d="M22 46C9 42 5 31 7 11" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -18,7 +18,7 @@ const people = `<svg viewBox="0 0 32 28" aria-hidden="true" fill="currentColor">
 const timeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
   <circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
-const phaseNames = { drawing: 'Drawing', guessing: 'Guessing', waiting: 'Waiting', result: 'Next round' } as const;
+const phaseNames = { drawing: 'Piešia / Drawing', guessing: 'Spėja / Guessing', waiting: 'Laukia / Waiting', result: 'Kitas raundas / Next' } as const;
 
 export function mountBattleDisplay(panel: HTMLElement, roomCode: string) {
   panel.innerHTML = `
@@ -31,7 +31,7 @@ export function mountBattleDisplay(panel: HTMLElement, roomCode: string) {
       <div class="studio-match-plaque">
         <div class="studio-match-room"><span>Room code</span><strong>${roomCode}</strong></div>
         <p class="sketch-clock battle-clock" role="timer" aria-label="Match time remaining"></p>
-        <h2 id="battle-title">${laurel}<span>Team Battle</span>${laurel}</h2>
+        <h2 id="battle-title">${laurel}<span>Komandų kova / Team Battle</span>${laurel}</h2>
       </div>
       <div class="studio-battle-nav"></div>
     </header>
@@ -60,7 +60,7 @@ export function mountBattleDisplay(panel: HTMLElement, roomCode: string) {
         </div>
       </section>`).join('')}
     </div>
-    <div class="sketch-actions"><button type="button" class="room-button end-room" id="battle-lobby" hidden>End match</button></div>
+    <div class="sketch-actions"><button type="button" class="room-button end-room" id="battle-lobby" hidden>Baigti / End match</button></div>
     </div>
     <section class="sketch-victory" aria-labelledby="victory-title" hidden></section>`;
   const live = panel.querySelector<HTMLElement>('.battle-live')!;
@@ -99,15 +99,15 @@ export function mountBattleDisplay(panel: HTMLElement, roomCode: string) {
           return row;
         }));
         points.textContent = String(view?.score ?? 0);
-        round.textContent = view ? `Round ${view.number}` + ('guesser' in view ? ` · Guesser: ${view.guesser}` : '') : '';
+        round.textContent = view ? `Raundas ${view.number}` + ('guesser' in view ? ` · Spėjikas: ${view.guesser}` : '') : '';
         phase.textContent = view ? phaseNames[view.phase] : '';
         clock.set('', view && 'remainingMs' in view ? view.remainingMs : undefined);
         const picture = view && 'layers' in view ? view : undefined;
         section.toggleAttribute('data-edge-glow', view?.phase === 'guessing');
         const drawing = view?.phase === 'drawing' ? view : undefined;
         paperWait.hidden = Boolean(picture);
-        paperProgress.textContent = drawing ? `${drawing.submitted} of ${drawing.total} submitted`
-          : view?.phase === 'waiting' ? 'Waiting for at least two teammates to connect.' : '';
+        paperProgress.textContent = drawing ? `${drawing.submitted}/${drawing.total} pateikta`
+          : view?.phase === 'waiting' ? 'Reikia 2 prisijungusių / Need 2 teammates.' : '';
         const submitted = drawing?.submitted ?? 0;
         dots.hidden = !drawing;
         dots.replaceChildren(...Array.from({ length: drawing?.total ?? 0 }, (_, i) => {
@@ -118,8 +118,8 @@ export function mountBattleDisplay(panel: HTMLElement, roomCode: string) {
         paperOffline.hidden = !drawing?.offline;
         paperOffline.textContent = drawing?.offline ? `${drawing.offline} offline` : '';
         progress.textContent = view?.phase === 'guessing' ? (view.usedDrafts
-          ? 'Time’s up. Drafts are in. The guesser is answering.' : 'The guesser is answering on their phone.')
-          : view?.phase === 'result' ? `${sketchOutcomeText[view.outcome]}. The answer was ${view.answer} / ${view.answerLt}.` : '';
+          ? 'Laikas baigėsi. Spėjama / Time’s up. Guessing.' : 'Spėjikas atsakinėja / Guessing.')
+          : view?.phase === 'result' ? `${sketchOutcomeText[view.outcome]}. Atsakymas / Answer: ${view.answerLt} / ${view.answer}.` : '';
         art.hidden = !picture;
         if (picture && lastArt !== picture.roundId) paintComposite(art, picture.layers);
         if (!picture && lastArt) art.width = 0;
