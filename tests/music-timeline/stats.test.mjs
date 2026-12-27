@@ -11,13 +11,13 @@ test('year distance honors open and equal boundaries',()=>{
   assert.equal(placementDistance(cards,1975,2),5);
 });
 test('awards skip absent categories, share ties, count timeouts and bound award count',()=>{
-  const a=(playerId,outcome,seconds,replays=0,yearsOff=null)=>({playerId,outcome,seconds,replays,yearsOff});
-  const result=summarizeTimeline(['a','b','c'],[a('a','wrong',12,1,25),a('a','correct',2),a('a','correct',3),a('b','timeout',90),a('b','correct',2),a('b','wrong',8,1,3)]);
+  const a=(playerId,outcome,seconds,yearsOff=null)=>({playerId,outcome,seconds,yearsOff});
+  const result=summarizeTimeline(['a','b','c'],[a('a','wrong',12,25),a('a','correct',2),a('a','correct',3),a('b','timeout',90),a('b','correct',2),a('b','wrong',8,3)]);
   assert.deepEqual(result.scores,[{id:'a',correct:2,wrong:1,timeout:0},{id:'b',correct:1,wrong:1,timeout:1},{id:'c',correct:0,wrong:0,timeout:0}]);
   assert.deepEqual(result.awards.find(x=>x.kind==='fastest'),{kind:'fastest',value:2,playerIds:['a','b']});
   assert.deepEqual(result.awards.find(x=>x.kind==='furthest'),{kind:'furthest',value:25,playerIds:['a']});
   assert.deepEqual(result.awards.find(x=>x.kind==='closest'),{kind:'closest',value:3,playerIds:['b']});
-  assert.deepEqual(result.awards.find(x=>x.kind==='replays'),{kind:'replays',value:1,playerIds:['a','b']});
+  assert.deepEqual(result.awards.find(x=>x.kind==='thinking'),{kind:'thinking',value:100,playerIds:['b']});
   assert.equal(result.awards.length,6);
   assert.deepEqual(summarizeTimeline(['a'],[]).awards,[]);
   assert.equal(summarizeTimeline(['a'],[a('a','timeout',90)]).awards.some(x=>x.kind==='furthest'),false);

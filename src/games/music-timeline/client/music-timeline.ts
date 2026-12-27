@@ -62,7 +62,6 @@ const awardLabels = {
   furthest: ['🕰️','Laiko keliautojas','Didžiausias nukrypimas / Furthest miss',' m. / yr'],
   accuracy: ['🎯','Auksinė ausis','Didžiausias tikslumas / Best accuracy','%'],
   streak: ['🔥','Ant bangos','Ilgiausia serija / Correct streak',' ✓'],
-  replays: ['🔁','Dar kartą!','Daugiausia kartojimų / Most replays',' ×'],
   closest: ['😬','Per plauką','Mažiausias nukrypimas / Closest miss',' m. / yr'],
   comeback: ['🚀','Sugrįžimas','Serija po klaidos / Comeback streak',' ✓'],
   thinking: ['🎵','Melomanas','Daugiausia ėjimo laiko / Most turn time',' s'],
@@ -213,20 +212,19 @@ function mountPhone(app: HTMLElement,id: string) {
     if (!canAct) {
       scene.innerHTML = `<h2>${s.phase === 'waiting' ? 'Laukiame žaidėjų / Waiting' : 'Klausykis / Listen'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
     }
-    const scroll = scene.querySelector('.timeline-gaps')?.scrollTop ?? 0;
+    const scroll = scene.querySelector('.timeline-gaps') ? window.scrollY : null;
     const focusedGap = (document.activeElement as HTMLElement | null)?.dataset.gap;
-    scene.innerHTML = `<h2>Kur ši daina? <small>Where does it fit?</small></h2><div class="timeline-drag-row"><button type="button" data-drag class="timeline-drag" aria-label="Drag song to a timeline gap">♫ <small>Tempk / Drag</small></button><button data-replay class="timeline-secondary" ${busy?'disabled':''}>▶ Pakartoti / Replay</button></div><div class="timeline-gaps">${gapMarkup(s)}</div><button data-place ${busy||gap<0?'disabled':''}>Patvirtinti dabar / Confirm now</button><small class="timeline-auto-confirm">Pasirinkimas įskaitomas pasibaigus laikui. / Selection locks when time ends.</small>`;
-    find(scene,'.timeline-gaps').scrollTop = scroll;
+    scene.innerHTML = `<h2>Kur ši daina? <small>Where does it fit?</small></h2><div class="timeline-gaps">${gapMarkup(s)}</div><button data-place ${busy||gap<0?'disabled':''}>Patvirtinti dabar / Confirm now</button><small class="timeline-auto-confirm">Pasirinkimas įskaitomas pasibaigus laikui. / Selection locks when time ends.</small>`;
+    if (scroll !== null) window.scrollTo({top:scroll,behavior:'instant'});
     if (focusedGap !== undefined) find(scene,`[data-gap="${focusedGap}"]`)?.focus({preventScroll:true});
   }
-  async function perform(which: 'next'|'replay'|'place', value?: boolean|number) {
+  async function perform(which: 'next'|'place', value?: boolean|number) {
     if (busy || !state || !socket.connected || (which === 'next' ? state.phase !== 'result' || own?.key !== state.key : !active())) return;
     busy = true; message.textContent = ''; render();
     let reply: TimelineReply;
     try {
       const key = state.key;
       reply = which==='next' ? await socket.timeout(4000).emitWithAck('timeline:next',{key,ready:Boolean(value)})
-        : which==='replay' ? await socket.timeout(4000).emitWithAck('timeline:replay',{key})
         : await socket.timeout(4000).emitWithAck('timeline:place',{key,gap:Number(value)});
       if (!reply.ok) message.textContent = reply.message;
     } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
@@ -245,41 +243,13 @@ function mountPhone(app: HTMLElement,id: string) {
     if (!b || b.disabled) return;
     if (b.dataset.ready !== undefined) { void perform('next', b.dataset.ready === 'true'); return; }
     if (!active()) return;
-    if (b.hasAttribute('data-replay')) void perform('replay');
-    else if (b.dataset.gap !== undefined) void chooseGap(Number(b.dataset.gap));
+    if (b.dataset.gap !== undefined) void chooseGap(Number(b.dataset.gap));
     else if (b.hasAttribute('data-place') && gap>=0) void perform('place',gap);
   });
-  // Actual card follows pointer, valid drop zones illuminate; tap/keyboard remains equivalent.
-  let drag: { id: number; ghost: HTMLElement; key: number } | null = null;
-  let target: HTMLElement | null = null;
-  function endDrag(event?: PointerEvent, drop = false) {
-    if (!drag || (event && drag.id !== event.pointerId)) return;
-    const chosen = drop && drag.key === state?.key && target?.dataset.gap !== undefined ? Number(target.dataset.gap) : -1;
-    drag.ghost.remove(); target?.classList.remove('timeline-drop-target'); target = null; drag = null;
-    if (chosen>=0 && active()) void chooseGap(chosen);
-  }
-  scene.addEventListener('pointerdown', event => {
-    const source = (event.target as Element).closest<HTMLElement>('[data-drag]');
-    if (!source || !active() || busy || drag || event.button!==0) return;
-    event.preventDefault(); const ghost = source.cloneNode(true) as HTMLElement; ghost.classList.add('timeline-ghost'); ghost.style.left=event.clientX+'px'; ghost.style.top=event.clientY+'px'; document.body.append(ghost);
-    drag={id:event.pointerId,ghost,key:state!.key}; source.setPointerCapture(event.pointerId);
-  });
-  scene.addEventListener('pointermove', event => {
-    if(!drag||drag.id!==event.pointerId) return;
-    drag.ghost.style.left=event.clientX+'px'; drag.ghost.style.top=event.clientY+'px';
-    const list=scene.querySelector<HTMLElement>('.timeline-gaps'), bounds=list?.getBoundingClientRect();
-    if(list&&bounds&&event.clientY>bounds.bottom-24&&event.clientY<bounds.bottom+35) list.scrollTop+=14;
-    if(list&&bounds&&event.clientY<bounds.top+24&&event.clientY>bounds.top-35) list.scrollTop-=14;
-    target?.classList.remove('timeline-drop-target');
-    target=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-gap]')??null;
-    target?.classList.add('timeline-drop-target');
-  });
-  scene.addEventListener('pointerup', e=>endDrag(e,true)); scene.addEventListener('pointercancel', e=>endDrag(e)); scene.addEventListener('lostpointercapture', e=>endDrag(e));
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden) endDrag(); }); window.addEventListener('blur',()=>endDrag()); window.addEventListener('pagehide',()=>endDrag());
-  function reset() { endDrag(); joined=false; own=null; state=undefined; rendered=''; busy=false; lastKey=-1; cues.reset(); setClock(); panel.removeAttribute('data-edge-glow'); find(app,'#timeline-phone-progress').hidden=true; scene.replaceChildren(); }
+  function reset() { joined=false; own=null; state=undefined; rendered=''; busy=false; lastKey=-1; cues.reset(); setClock(); panel.removeAttribute('data-edge-glow'); find(app,'#timeline-phone-progress').hidden=true; scene.replaceChildren(); }
   mountPlayerJoin(game,id,socket,name=>{joined=true; find(app,'#timeline-name').textContent=name; render();},reset,reset);
   socket.on('connect',()=>socket.emit('lobby:watch'));
-  socket.on('timeline:state',value=>{ if(value.key!==state?.key||value.phase!==state?.phase) endDrag(); state=value; setClock(value); render(); });
+  socket.on('timeline:state',value=>{ state=value; setClock(value); render(); });
   socket.on('timeline:private',value=>{own=value; render();});
 }
 export const timelineViews = { display: mountDisplay, player: mountPhone, directory: { title: 'Music Timeline', lead: 'Klausyk dainų ir rask jų vietą laike. / Listen and place songs in time.' } };

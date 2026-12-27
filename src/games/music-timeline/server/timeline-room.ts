@@ -21,7 +21,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   let active = -1, song: Recording | null = null, deadline: number | null = null, result: TimelineState['result'] = null;
   let key = 0, playback = 0, audio: string | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   let winners: string[] = [], contenders: Player[] = [], pending: Player[] = [], disposed = false;
-  let round = 0, turn = 0, goal = 0, playoff = false, turnReplays = 0;
+  let round = 0, turn = 0, goal = 0, playoff = false;
   let attempts: TimelineAttempt[] = [], summary: TimelineState['summary'] = null;
   const votes = new Set<string>();
   const eligible = () => players.filter(online);
@@ -57,7 +57,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function stopTimer() { clearTimeout(timer); timer = undefined; deadline = null; }
   function clearGame() {
     stopTimer(); clearAudio(); for (const cover of coverGrants) media.revoke(cover); coverGrants.clear();
-    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; contenders = []; pending = []; votes.clear(); draftGap = null; round = turn = goal = turnReplays = 0; playoff = false; attempts = []; summary = null; ++key;
+    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; contenders = []; pending = []; votes.clear(); draftGap = null; round = turn = goal = 0; playoff = false; attempts = []; summary = null; ++key;
   }
   function reveal(song: Recording) {
     const result = media.reveal(song); if (result.cover) coverGrants.add(result.cover); return result;
@@ -94,7 +94,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function beginTurn() {
     if (phase !== 'countdown' || disposed) return;
     if (!online(players[active]) || contenders.filter(online).length < 2) { nextTurn(); return; }
-    pending.shift(); song = deck.pop()!; ++turn; turnReplays = 0;
+    pending.shift(); song = deck.pop()!; ++turn;
     audio = media.grant(song.audio, 'audio/mpeg'); ++playback;
     phase = 'turn'; arm(turnMs, finishAtDeadline); publish(); sendAudio();
   }
@@ -102,7 +102,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     if (phase !== 'turn' || !song) return;
     // Keep the music playing throughout the reveal; nextTurn revokes it on unanimous readiness.
     const seconds = Math.round(Math.max(0, Math.min(turnMs, turnMs - (deadline! - Date.now()))) / 100) / 10;
-    attempts.push({ playerId: players[active].member.id, outcome, seconds, replays: turnReplays,
+    attempts.push({ playerId: players[active].member.id, outcome, seconds,
       yearsOff: outcome === 'wrong' && gap !== undefined ? placementDistance(cards, song.year, gap) : null });
     stopTimer();
     const player = players[active], revealed = reveal(song); song = null;
@@ -169,10 +169,9 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
         if (request.ready) votes.add(player.id); else votes.delete(player.id);
         maybeNext(); reply(ok);
       });
-      socket.on('timeline:replay', (request, reply) => {
-        if (typeof reply !== 'function') return;
-        if (!authorized(request) || !audio) return reply(error('Not available'));
-        ++turnReplays; ++playback; publish(); sendAudio(); reply(ok);
+      // Reject requests from older clients as well; only a new turn starts another song.
+      socket.on('timeline:replay', (_request, reply) => {
+        if (typeof reply === 'function') reply(error('Dainos kartoti negalima / Replay is not allowed'));
       });
       socket.on('timeline:draft', (request, reply) => {
         if (typeof reply !== 'function') return;

@@ -4,7 +4,6 @@ export type TimelineAttempt = {
   playerId: string;
   outcome: NonNullable<TimelineState['result']>['outcome'];
   seconds: number;
-  replays: number;
   yearsOff: number | null;
 };
 
@@ -31,7 +30,6 @@ export function summarizeTimeline(ids: string[], attempts: TimelineAttempt[]): T
       furthest: misses.length ? Math.max(...misses) : null,
       accuracy: correct.length && own.length >= 2 ? Math.round(correct.length / own.length * 100) : null,
       streak: longest >= 2 ? longest : null,
-      replays: own.reduce((sum, a) => sum + a.replays, 0) || null,
       closest: misses.length ? Math.min(...misses) : null,
       comeback: comeback >= 2 ? comeback : null,
       thinking: own.length ? Math.round(own.reduce((sum, a) => sum + a.seconds, 0)) : null,
@@ -40,7 +38,7 @@ export function summarizeTimeline(ids: string[], attempts: TimelineAttempt[]): T
   });
   const awards: TimelineSummary['awards'] = [];
   // Prioritize contrasting feats; other earned categories fill the remaining slots.
-  const order: TimelineAwardKind[] = ['fastest','furthest','accuracy','streak','replays','comeback','closest','thinking'];
+  const order: TimelineAwardKind[] = ['fastest','furthest','accuracy','streak','comeback','closest','thinking'];
   for (const kind of order) {
     const candidates = players.flatMap(p => p.metrics[kind] === null ? [] : [{ id: p.score.id, value: p.metrics[kind]! }]);
     if (!candidates.length) continue;

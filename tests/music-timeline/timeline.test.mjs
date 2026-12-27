@@ -83,9 +83,12 @@ test('countdown then automatic private audio, role checks, reconnect, wrong/time
   assert.equal(response.status,206); assert.equal(await response.text(),'234');
   assert.equal((await fetch(f.url+'/music-timeline/media/private.mp3')).status,404);
   assert.equal((await f.ack(active.socket,'timeline:place',{key:s.key,gap:99})).ok,false);
-  const again=until(f.host,'timeline:audio',p=>p&&p.playback>grant.playback);
-  assert.equal((await f.ack(active.socket,'timeline:replay',{key:s.key})).ok,true);
-  assert.equal((await again).url,grant.url);
+  let replayPackets=0;
+  f.host.on('timeline:audio',p=>{if(p)replayPackets++;});
+  assert.equal((await f.ack(active.socket,'timeline:replay',{key:s.key})).ok,false);
+  assert.equal((await f.ack(wrongPlayer.socket,'timeline:replay',{key:s.key})).ok,false);
+  assert.equal(replayPackets,0);
+
   const privateNext=signal(active.socket,'disconnect'); active.socket.disconnect(); await privateNext;
   const index=f.clients.indexOf(active);
   const resumed=await f.open(); active.socket=resumed;
@@ -218,8 +221,6 @@ test('progress counts actual turns and remaining goals; awards use resolved atte
   assert.equal(first.goal,6); assert.equal(first.round,1); assert.equal(first.turn,1); assert.equal(first.roundRemaining,2);
   assert.equal(first.summary,null); assert.equal(first.playoff,false);
   const a=f.active();
-  await f.ack(a.socket,'timeline:replay',{key:first.key});
-  await f.ack(a.socket,'timeline:replay',{key:first.key});
   await f.ack(a.socket,'timeline:place',{key:first.key,gap:1});
   assert.equal(f.state.result.outcome,'wrong'); assert.equal(f.state.roundRemaining,1);
   assert.equal(f.state.roster.find(p=>p.id===first.active).remaining,6);
@@ -242,7 +243,6 @@ test('progress counts actual turns and remaining goals; awards use resolved atte
   assert.deepEqual(final.summary.scores.find(p=>p.id===first.active),{id:first.active,correct:5,wrong:1,timeout:0});
   assert.deepEqual(final.summary.scores.find(p=>p.id===second.active),{id:second.active,correct:6,wrong:0,timeout:0});
   assert.deepEqual(final.summary.awards.find(a=>a.kind==='furthest'),{kind:'furthest',value:1,playerIds:[first.active]});
-  assert.deepEqual(final.summary.awards.find(a=>a.kind==='replays'),{kind:'replays',value:2,playerIds:[first.active]});
   assert.equal(final.summary.awards.find(a=>a.kind==='accuracy').value,100);
   await f.ack(f.host,'timeline:lobby'); const replay=await f.begin();
   assert.equal(replay.round,1); assert.equal(replay.turn,1); assert.equal(replay.summary,null);

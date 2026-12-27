@@ -15,7 +15,7 @@ const sketchExample = `<svg viewBox="0 0 280 112" role="img" aria-label="Dvi pie
     <path d="M174 63 162 53 172 43 166 31 183 40 192 35 198 45 204 52Q224 44 251 54L259 62 255 84 246 84 243 67 217 68 209 85 200 85 205 67 204 64 174 63M259 62Q275 56 270 82"/><circle cx="176" cy="48" r="1" fill="#382d32"/>
   </g></svg>`;
 const steps: Record<RoomGame, string> = {
-  'music-timeline': step('♫ ▶', 'Klausyk dainos', 'Listen to the song') + step('1950 &nbsp; ← ♪ → &nbsp; 1980', 'Nutempk kortą į tinkamą vietą', 'Drag the card between the right years') + step('✓ &nbsp; 0', 'Patvirtinkite kitą ėjimą', 'Everyone confirms the next turn'),
+  'music-timeline': step('♫ ▶', 'Klausyk dainos', 'Listen to the song') + step('1950 &nbsp; ← ♪ → &nbsp; 1980', 'Paspausk tinkamą tarpą', 'Tap the correct gap') + step('✓ &nbsp; 0', 'Patvirtinkite kitą ėjimą', 'Everyone confirms the next turn'),
   'micro-racing': step('↔ &nbsp; ↕', 'Vairuok ir greitėk', 'Steer, accelerate and brake') + step('🏁', 'Pirmas finišuok', 'Race to the finish'),
   'codenames-pictures': step('💬 &nbsp; „Jūra“ · 2', 'Vadas: žodis + skaičius', 'Spymaster: word + count') + step('▦ &nbsp; ✓', 'Komanda: sutarkite dėl kortos', 'Operatives: agree on a card') + step('🟦 🟥 ⚠', 'Raskite savas kortas. Venkite žudiko.', 'Find your team’s cards. Avoid the assassin.'),
   'split-sketch': step(sketchExample, 'Piešk savo dalį. Taškai nurodo sujungimus.', 'Draw your part. Dots show where the pieces connect.') + step('👁 &nbsp; 💬', 'Spėjikas: atpažink bendrą piešinį', 'Guesser: name the combined picture'),
