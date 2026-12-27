@@ -2,7 +2,7 @@ export const timelineTurnsPerPlayer = (players: number) => players <= 3 ? 6 : pl
 export const TIMELINE_SECONDS = 90;
 export const TIMELINE_MAX_PLAYERS = 8;
 export type TimelineSong = { id: string; artist: string; title: string; year: number; cover?: string };
-export type TimelineAwardKind = 'fastest' | 'furthest' | 'accuracy' | 'streak' | 'closest' | 'comeback' | 'thinking';
+export type TimelineAwardKind = 'fastest' | 'furthest' | 'accuracy' | 'quickMiss' | 'closest' | 'comeback' | 'thinking';
 export type TimelineSummary = {
   scores: { id: string; correct: number; wrong: number; timeout: number }[];
   awards: { kind: TimelineAwardKind; playerIds: string[]; value: number }[];

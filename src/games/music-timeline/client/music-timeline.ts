@@ -24,7 +24,7 @@ function clock(node: HTMLElement, countdownNumber?: HTMLElement) {
   const clear = () => { window.clearInterval(timer); node.textContent = ''; };
   window.addEventListener('pagehide', clear);
   return (state?: TimelineState) => {
-    clear(); if (!state || state.deadline === null || !['turn','countdown'].includes(state.phase)) return;
+    clear(); if (!state || state.deadline === null || !['turn','countdown','result'].includes(state.phase)) return;
     const start = performance.now(), remaining = state.deadline - state.serverNow;
     const tick = () => {
       const sec = Math.max(0, Math.ceil((remaining - (performance.now() - start))/1000));
@@ -50,15 +50,17 @@ function resultMarkup(state: TimelineState, animate = false) {
   const r = state.result;
   return r ? `<div class="timeline-reveal" data-outcome="${r.outcome}" ${animate ? 'data-reward' : ''}>${art(r.song)}<div><p><span class="timeline-result-mark" aria-hidden="true">${r.outcome === 'correct' ? '✓' : '×'}</span> ${outcomes[r.outcome]} · ${esc(r.nickname)}</p><h2>${esc(r.song.title)}</h2><p>${esc(r.song.artist)} · <b>${r.song.year}</b></p></div></div>` : '';
 }
+const isFinalReveal = (s: TimelineState) => s.phase === 'result' && s.completedTurns === s.totalTurns;
+const finalRevealText = 'Netrukus rezultatai… / Results shortly…';
 function matchProgress(s: TimelineState) {
   const left = s.totalTurns - s.completedTurns;
   return `<div class="timeline-match-count"><span><small>Ėjimas / Turn</small><strong>${s.turn || 1}<span> / ${s.totalTurns}</span></strong></span><span class="timeline-match-left"><strong>${left}</strong><small>Ėjimų liko / Turns left</small></span></div><div class="timeline-match-meter" role="progressbar" aria-label="Žaidimo eiga / Match progress" aria-valuemin="0" aria-valuemax="${s.totalTurns}" aria-valuenow="${s.completedTurns}"><i style="width:${100*s.completedTurns/Math.max(1,s.totalTurns)}%"></i></div>`;
 }
 const awardLabels = {
   fastest: ['⚡','Žaibas','Greičiausias teisingas / Fastest correct','s'],
-  furthest: ['🕰️','Laiko keliautojas','Didžiausias nukrypimas / Furthest miss',' m. / yr'],
-  accuracy: ['🎯','Auksinė ausis','Didžiausias tikslumas / Best accuracy','%'],
-  streak: ['🔥','Ant bangos','Ilgiausia serija / Correct streak',' ✓'],
+  furthest: ['🎯','Visiškai pro šalį','Didžiausia metų paklaida / Biggest miss',' m. / yr'],
+  accuracy: ['👂','Auksinė ausis','Didžiausias tikslumas / Best accuracy','%'],
+  quickMiss: ['💨','Skubotasis','Greičiausia klaida / Fastest miss',' s'],
   closest: ['😬','Per plauką','Mažiausias nukrypimas / Closest miss',' m. / yr'],
   comeback: ['🚀','Sugrįžimas','Serija po klaidos / Comeback streak',' ✓'],
   thinking: ['🎵','Melomanas','Daugiausia ėjimo laiko / Most turn time',' s'],
@@ -132,7 +134,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     const items = s.cards.map(c => songCard(c,c.id === s.result?.song.id ? 'timeline-latest' : ''));
     if (s.draftGap !== null) items.splice(s.draftGap, 0,
       `<article class="timeline-song timeline-preview" data-preview-gap="${s.draftGap}"><span class="timeline-record" aria-hidden="true">♫</span><strong class="timeline-year">?</strong><b>${esc(active?.nickname ?? '')}</b><small>Spėjimas / Guess</small></article>`);
-    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s, true) + `<p class="timeline-readiness">Pasiruošę / Ready <strong>${s.nextReady} / ${s.nextRequired}</strong> · Patvirtinkite telefonu / Confirm on phones</p>` : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.phase === 'countdown' ? 'Tuoj skambės daina / Get ready' : 'Klausykitės / Listen'}</h2><p>${esc(active?.nickname ?? '')} · ${s.phase === 'countdown' ? 'Kitas spėjikas / Next guesser' : 'Rask vietą laike / Find its place'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,items.length))}">${items.join('')}</div>`;
+    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s, true) + (isFinalReveal(s) ? `<p class="timeline-readiness">${finalRevealText}</p>` : `<p class="timeline-readiness">Pasiruošę / Ready <strong>${s.nextReady} / ${s.nextRequired}</strong> · Patvirtinkite telefonu / Confirm on phones</p>`) : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.phase === 'countdown' ? 'Tuoj skambės daina / Get ready' : 'Klausykitės / Listen'}</h2><p>${esc(active?.nickname ?? '')} · ${s.phase === 'countdown' ? 'Kitas spėjikas / Next guesser' : 'Rask vietą laike / Find its place'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,items.length))}">${items.join('')}</div>`;
     find(scene,'.timeline-banner').append(player.visualizer);
     const board = find(scene,'.timeline-board'); board.scrollTop = before;
     const latest = board.querySelector<HTMLElement>('.timeline-latest, .timeline-preview'); if (latest) board.scrollTop = Math.max(0, latest.offsetTop - board.clientHeight / 2);
@@ -189,6 +191,13 @@ function mountPhone(app: HTMLElement,id: string) {
     if (s.phase === 'lobby') { scene.innerHTML = '<h2>Laukiame pradžios / Waiting to start</h2>' + quickStart(game); return; }
     if (s.phase === 'finished') { scene.innerHTML = `<h2>Žaidimas baigtas / Game over</h2><p>🏆 ${s.roster.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.nickname)).join(' · ')}</p>${finalStats(s)}`; return; }
     if (s.phase === 'result') {
+      if (isFinalReveal(s)) {
+        if (scene.dataset.resultKey !== String(s.key) || !scene.querySelector('.timeline-final-reveal')) {
+          scene.dataset.resultKey = String(s.key);
+          scene.innerHTML = resultMarkup(s, own?.id === s.active) + `<p class="timeline-final-reveal">${finalRevealText}</p>`;
+        }
+        return;
+      }
       const ready = own?.key === s.key && own.nextReady;
       // Preserve the animated reveal node across readiness and reconnect-state updates.
       if (scene.dataset.resultKey !== String(s.key) || !scene.querySelector('[data-ready]')) {
@@ -214,7 +223,7 @@ function mountPhone(app: HTMLElement,id: string) {
     if (focusedGap !== undefined) find(scene,`[data-gap="${focusedGap}"]`)?.focus({preventScroll:true});
   }
   async function perform(which: 'next'|'place', value?: boolean|number) {
-    if (busy || !state || !socket.connected || (which === 'next' ? state.phase !== 'result' || own?.key !== state.key : !active())) return;
+    if (busy || !state || !socket.connected || (which === 'next' ? state.phase !== 'result' || isFinalReveal(state) || own?.key !== state.key : !active())) return;
     busy = true; message.textContent = ''; render();
     let reply: TimelineReply;
     try {

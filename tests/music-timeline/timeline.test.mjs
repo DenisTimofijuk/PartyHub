@@ -29,13 +29,13 @@ test('local CSV overrides only audio filename; missing and traversal entries exc
   assert.equal(content.recordings[0].artist,'Nat King Cole'); assert.match(content.recordings[0].audio,/local title.mp3$/);
   assert.equal(content.issue,'Trūksta / Missing: 119 · Netinkamos / Invalid: 0');
 });
-async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,count=100}={}) {
+async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalRevealMs=250,count=100}={}) {
   const dir=mkdtempSync(join(tmpdir(),'timeline-fixture-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const audio=join(dir,'private.mp3'); writeFileSync(audio,Buffer.from('0123456789'));
   const cover=join(dir,'private.jpg'); writeFileSync(cover,Buffer.from('cover'));
   const recordings=Array.from({length:count},(_,i)=>({id:'secret-'+i,artist:'Artist '+i,title:'Title '+i,year:sameYear?1980:1900+i,audio,cover}));
-  const f=await fixture(t,'',undefined,undefined,undefined,undefined,undefined,undefined,{content:{recordings,issue:null},random:()=>.999999,turnMs,countdownMs});
+  const f=await fixture(t,'',undefined,undefined,undefined,undefined,undefined,undefined,{content:{recordings,issue:null},random:()=>.999999,turnMs,countdownMs,finalRevealMs});
   const room=await f.createRoom('/api/music-timeline-rooms');
   const open=(host=false)=>f.client({auth:{game:'music-timeline',roomId:room.id,hostToken:host?room.hostToken:undefined}});
   const host=await open(true), spectator=await open();
@@ -58,7 +58,7 @@ async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,count=100
   async function advance(expected='turn'){
     const key=state.key;
     const next=until(host,'timeline:state',s=>s.phase===expected&&(expected==='finished'||s.key!==key));
-    for(const c of clients.filter(c=>c.socket.connected)) assert.equal((await ack(c.socket,'timeline:next',{key,ready:true})).ok,true);
+    for(const c of clients.filter(c=>c.socket.connected)) assert.equal((await ack(c.socket,'timeline:next',{key,ready:true})).ok,expected!=='finished');
     return next;
   }
   return {...f,room,host,spectator,open,clients,identities,ack,begin,active,syncPrivate,advance,get state(){return state;}};
@@ -181,7 +181,8 @@ test('readiness survives reconnect, disconnect rechecks consensus, and no song i
   await stop; await f.ack(f.host,'timeline:lobby'); assert.equal(f.state.phase,'lobby');
 });
 test('fixed-turn tie ends without a playoff, replay and room isolation', async t=>{
-  const f=await setup(t,2,{sameYear:true,countdownMs:8,turnMs:250});
+  const f=await setup(t,2,{sameYear:true,countdownMs:8,turnMs:250,finalRevealMs:600});
+  let grant; f.host.on('timeline:audio',p=>grant=p);
   await f.begin();
   const second=await f.createRoom('/api/music-timeline-rooms');
   const other=await f.client({auth:{game:'music-timeline',roomId:second.id,hostToken:second.hostToken}});
@@ -191,13 +192,33 @@ test('fixed-turn tie ends without a playoff, replay and room isolation', async t
     const s=f.state, active=f.active();
     const result=until(f.host,'timeline:state',p=>p.phase==='result');
     assert.equal((await f.ack(active.socket,'timeline:place',{key:s.key,gap:0})).ok,true); await result;
-    await f.advance(i===11?'finished':'turn');
+    if(i===11){
+      assert.equal(f.state.nextReady,0); assert.equal(f.state.nextRequired,0);
+      const deadline=f.state.deadline; assert.ok(deadline-f.state.serverNow>=590&&deadline-f.state.serverNow<=600);
+      assert.equal((await fetch(f.url+grant.url)).status,200);
+      assert.equal((await f.ack(active.socket,'timeline:next',{key:s.key,ready:true})).ok,false);
+      assert.equal(f.state.phase,'result');
+      // Player disconnection cannot shorten or restart the final viewing interval.
+      const disconnected=until(f.host,'timeline:state',p=>p.roster.some(x=>x.id===s.active&&!x.online));
+      active.socket.disconnect(); await disconnected;
+      assert.equal(f.state.phase,'result');
+      const final=await until(f.host,'timeline:state',p=>p.phase==='finished');
+      assert.ok(final.serverNow>=deadline);
+      assert.equal(final.deadline,null);
+      assert.equal((await fetch(f.url+grant.url)).status,200);
+      const idx=f.clients.indexOf(active), resumed=await f.open(); active.socket=resumed;
+      resumed.on('timeline:private',p=>active.private=p); await watch(resumed);
+      await f.ack(resumed,'player:resume',{token:f.identities[idx].token});
+      assert.equal(f.state.phase,'finished');
+    }else await f.advance();
   }
   assert.equal(f.state.cards.length,13);
   assert.deepEqual(f.state.roster.map(p=>p.score),[6,6]);
   assert.equal(f.state.turn,12); assert.equal(f.state.completedTurns,12);
   assert.equal(f.state.winners.length,2); assert.equal(leaked,0);
-  await f.ack(f.host,'timeline:lobby'); const replay=await f.begin();
+  const lastUrl=grant.url; await f.ack(f.host,'timeline:lobby');
+  assert.equal((await fetch(f.url+lastUrl)).status,404);
+  const replay=await f.begin();
   assert.equal(replay.cards.length,1); assert.deepEqual(replay.roster.map(p=>p.score),[0,0]);
   const closed=signal(f.spectator,'room:closed');
   await f.ack(f.host,'room:end'); await closed; assert.ok(other.connected);
@@ -258,4 +279,22 @@ test('offline scheduled slots count as missed turns, reconnect does not add extr
   assert.equal(f.state.totalTurns,18); assert.equal(f.state.completedTurns,18);
   for(const p of f.state.summary.scores)assert.equal(p.correct+p.wrong+p.timeout,6);
   assert.ok(f.state.summary.scores.find(p=>p.id===missingId).timeout>0);
+});
+
+test('returning to lobby cancels the last reveal timer and revokes its audio',async t=>{
+  const f=await setup(t,2,{sameYear:true,countdownMs:8,turnMs:300,finalRevealMs:400});
+  let grant; f.host.on('timeline:audio',p=>grant=p);
+  await f.begin();
+  for(let i=0;i<12;i++){
+    const s=f.state;
+    await f.ack(f.active().socket,'timeline:place',{key:s.key,gap:0});
+    if(i<11) await f.advance();
+  }
+  assert.equal(f.state.completedTurns,12);
+  assert.equal(f.state.phase,'result');
+  const url=grant.url;
+  await f.ack(f.host,'timeline:lobby');
+  assert.equal((await fetch(f.url+url)).status,404);
+  await new Promise(resolve=>setTimeout(resolve,450));
+  assert.equal(f.state.phase,'lobby'); assert.equal(f.state.summary,null);
 });

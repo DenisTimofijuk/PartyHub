@@ -8,14 +8,14 @@ import type { Recording, TimelineContent, createTimelineMedia } from './timeline
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type Member = Socket<ClientEvents, ServerEvents, never, SocketData>;
 type Player = { member: LobbyPlayer; score: number };
-export type TimelineOptions = { turnMs?: number; countdownMs?: number; random?: () => number; content?: TimelineContent };
+export type TimelineOptions = { turnMs?: number; countdownMs?: number; finalRevealMs?: number; random?: () => number; content?: TimelineContent };
 export function fitsYear(cards: readonly { year: number }[], year: number, gap: number) {
   return Number.isInteger(gap) && gap >= 0 && gap <= cards.length
     && (gap === 0 || cards[gap - 1].year <= year)
     && (gap === cards.length || year <= cards[gap].year);
 }
 export function attachTimelineRoom(io: IO, watchers: string, roster: () => LobbyPlayer[], content: TimelineContent,
-  media: ReturnType<typeof createTimelineMedia>, { turnMs = TIMELINE_SECONDS * 1000, countdownMs = 3000, random = Math.random }: TimelineOptions = {}): LobbyGame {
+  media: ReturnType<typeof createTimelineMedia>, { turnMs = TIMELINE_SECONDS * 1000, countdownMs = 3000, finalRevealMs = 8000, random = Math.random }: TimelineOptions = {}): LobbyGame {
   let phase: TimelineState['phase'] = 'lobby', players: Player[] = [], deck: Recording[] = [], cards: TimelineSong[] = [];
   let draftGap: number | null = null;
   let active = -1, song: Recording | null = null, deadline: number | null = null, result: TimelineState['result'] = null;
@@ -29,6 +29,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   const hostDisplays = new Set<string>();
   const online = (p: Player) => p.member.sockets.size > 0;
   const totalTurns = () => players.length * turnsPerPlayer;
+  const finalReveal = () => phase === 'result' && !pending.length;
   const turnNumber = () => Math.min(totalTurns(), attempts.length + Number(phase === 'countdown' || phase === 'turn'));
   const snapshot = (): TimelineState => ({
     key, phase, serverNow: Date.now(), deadline, available: content.recordings.length, issue: content.issue,
@@ -37,8 +38,8 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     roster: phase === 'lobby' ? roster().map(p => ({ id: p.id, nickname: p.nickname, online: true, score: 0 }))
       : players.map(p => ({ id: p.member.id, nickname: p.member.nickname, online: online(p), score: p.score })),
     cards, active: players[active]?.member.id ?? null, draftGap: phase === 'turn' ? draftGap : null,
-    nextReady: phase === 'result' ? eligible().filter(p => votes.has(p.member.id)).length : 0,
-    nextRequired: phase === 'result' ? eligible().length : 0, result, winners,
+    nextReady: phase === 'result' && !finalReveal() ? eligible().filter(p => votes.has(p.member.id)).length : 0,
+    nextRequired: phase === 'result' && !finalReveal() ? eligible().length : 0, result, winners,
   });
   const privateView = (member: LobbyPlayer): TimelinePrivate | null => {
     const player = players.find(p => p.member.id === member.id);
@@ -68,16 +69,16 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     stopTimer(); deadline = Date.now() + ms;
     timer = setTimeout(callback, ms); timer.unref();
   }
-  function finish(ids: string[]) { stopTimer(); clearAudio(); phase = 'finished'; winners = ids; summary = summarizeTimeline(players.map(p => p.member.id), attempts); publish(); }
+  function finish(ids: string[]) { stopTimer(); phase = 'finished'; winners = ids; summary = summarizeTimeline(players.map(p => p.member.id), attempts); publish(); }
   function finishByScore() {
     const highest = Math.max(...players.map(p => p.score));
     finish(players.filter(p => p.score === highest).map(p => p.member.id));
   }
   function nextTurn() {
     if (disposed) return;
-    stopTimer(); clearAudio(); result = null; song = null; votes.clear(); draftGap = null;
+    stopTimer(); result = null; song = null; votes.clear(); draftGap = null;
     if (!pending.length) { finishByScore(); return; }
-    if (eligible().length < 2) { active = -1; phase = 'waiting'; publish(); return; }
+    if (eligible().length < 2) { clearAudio(); active = -1; phase = 'waiting'; publish(); return; }
     // A disconnected player's scheduled slot is a missed turn, not an extra turn later.
     // No recording is drawn for a skipped slot; reconnect restores the next scheduled slot.
     while (pending.length && !online(pending[0])) {
@@ -85,7 +86,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
       attempts.push({ playerId: skipped.member.id, outcome: 'timeout', seconds: 0, yearsOff: null });
     }
     if (!pending.length) { finishByScore(); return; }
-    active = players.indexOf(pending[0]);
+    clearAudio(); active = players.indexOf(pending[0]);
     phase = 'countdown'; ++key; arm(countdownMs, beginTurn); publish();
   }
   function beginTurn() {
@@ -105,10 +106,12 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     const player = players[active], revealed = reveal(song); song = null;
     if (outcome === 'correct') { cards.splice(gap!, 0, revealed); player.score++; }
     result = { outcome, song: revealed, nickname: player.member.nickname };
-    phase = 'result'; votes.clear(); publish();
+    phase = 'result'; votes.clear();
+    if (finalReveal()) arm(finalRevealMs, finishByScore);
+    publish();
   }
   function maybeNext() {
-    if (phase !== 'result') return;
+    if (phase !== 'result' || finalReveal()) { publish(); return; }
     const voters = eligible();
     if (voters.length && voters.every(p => votes.has(p.member.id))) nextTurn();
     else publish();
@@ -161,7 +164,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
       socket.on('timeline:next', (request, reply) => {
         if (typeof reply !== 'function') return;
         const player = member();
-        if (phase !== 'result' || request?.key !== key || typeof request.ready !== 'boolean'
+        if (phase !== 'result' || finalReveal() || request?.key !== key || typeof request.ready !== 'boolean'
           || !player || !players.some(p => p.member === player)) return reply(error('Not available'));
         if (request.ready) votes.add(player.id); else votes.delete(player.id);
         maybeNext(); reply(ok);
@@ -183,14 +186,14 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
       });
       socket.on('disconnect', () => {
         const primary = hostDisplays.values().next().value === socket.id;
-        hostDisplays.delete(socket.id); if (primary) sendAudio();
+        hostDisplays.delete(socket.id); if (primary && phase !== 'finished') sendAudio();
       });
     },
     watch(socket) {
       socket.emit('timeline:state', snapshot());
       if (socket.data.host) {
         hostDisplays.add(socket.id);
-        if (hostDisplays.values().next().value === socket.id) sendAudio(socket);
+        if (hostDisplays.values().next().value === socket.id && phase !== 'finished') sendAudio(socket);
       }
     },
     admit(member) {

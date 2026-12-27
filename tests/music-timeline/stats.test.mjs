@@ -17,8 +17,10 @@ test('awards skip absent categories, share ties, count timeouts and bound award 
   assert.deepEqual(result.awards.find(x=>x.kind==='fastest'),{kind:'fastest',value:2,playerIds:['a','b']});
   assert.deepEqual(result.awards.find(x=>x.kind==='furthest'),{kind:'furthest',value:25,playerIds:['a']});
   assert.deepEqual(result.awards.find(x=>x.kind==='closest'),{kind:'closest',value:3,playerIds:['b']});
+  assert.deepEqual(result.awards.find(x=>x.kind==='quickMiss'),{kind:'quickMiss',value:8,playerIds:['b']});
+  assert.equal(result.awards.some(x=>x.kind==='streak'),false);
   assert.deepEqual(result.awards.find(x=>x.kind==='thinking'),{kind:'thinking',value:100,playerIds:['b']});
   assert.equal(result.awards.length,6);
   assert.deepEqual(summarizeTimeline(['a'],[]).awards,[]);
-  assert.equal(summarizeTimeline(['a'],[a('a','timeout',90)]).awards.some(x=>x.kind==='furthest'),false);
+  assert.equal(summarizeTimeline(['a'],[a('a','timeout',90)]).awards.some(x=>x.kind==='furthest'||x.kind==='quickMiss'),false);
 });

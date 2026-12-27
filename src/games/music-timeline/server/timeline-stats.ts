@@ -17,10 +17,10 @@ export function summarizeTimeline(ids: string[], attempts: TimelineAttempt[]): T
     const own = attempts.filter(a => a.playerId === id);
     const correct = own.filter(a => a.outcome === 'correct');
     const misses = own.flatMap(a => a.yearsOff !== null && a.yearsOff > 0 ? [a.yearsOff] : []);
-    let streak = 0, longest = 0, comeback = 0, missed = false;
+    let streak = 0, comeback = 0, missed = false;
     for (const a of own) {
       if (a.outcome === 'correct') {
-        longest = Math.max(longest, ++streak);
+        ++streak;
         if (missed) comeback = Math.max(comeback, streak);
       } else { streak = 0; missed = true; }
     }
@@ -29,7 +29,7 @@ export function summarizeTimeline(ids: string[], attempts: TimelineAttempt[]): T
       fastest: correct.length ? Math.min(...correct.map(a => a.seconds)) : null,
       furthest: misses.length ? Math.max(...misses) : null,
       accuracy: correct.length && own.length >= 2 ? Math.round(correct.length / own.length * 100) : null,
-      streak: longest >= 2 ? longest : null,
+      quickMiss: score.wrong ? Math.min(...own.filter(a => a.outcome === 'wrong').map(a => a.seconds)) : null,
       closest: misses.length ? Math.min(...misses) : null,
       comeback: comeback >= 2 ? comeback : null,
       thinking: own.length ? Math.round(own.reduce((sum, a) => sum + a.seconds, 0)) : null,
@@ -38,13 +38,12 @@ export function summarizeTimeline(ids: string[], attempts: TimelineAttempt[]): T
   });
   const awards: TimelineSummary['awards'] = [];
   // Prioritize contrasting feats; other earned categories fill the remaining slots.
-  const order: TimelineAwardKind[] = ['fastest','furthest','accuracy','streak','comeback','closest','thinking'];
+  const order: TimelineAwardKind[] = ['fastest','furthest','accuracy','quickMiss','closest','thinking','comeback'];
   for (const kind of order) {
     const candidates = players.flatMap(p => p.metrics[kind] === null ? [] : [{ id: p.score.id, value: p.metrics[kind]! }]);
     if (!candidates.length) continue;
-    const value = (kind === 'fastest' || kind === 'closest' ? Math.min : Math.max)(...candidates.map(p => p.value));
+    const value = (kind === 'fastest' || kind === 'quickMiss' || kind === 'closest' ? Math.min : Math.max)(...candidates.map(p => p.value));
     if (kind === 'closest' && awards.some(a => a.kind === 'furthest' && a.value === value)) continue;
-    if (kind === 'comeback' && awards.some(a => a.kind === 'streak' && a.value === value && candidates.filter(p => p.value === value).every(p => a.playerIds.includes(p.id)))) continue;
     awards.push({ kind, value, playerIds: candidates.filter(p => p.value === value).map(p => p.id) });
     if (awards.length === 6) break;
   }
