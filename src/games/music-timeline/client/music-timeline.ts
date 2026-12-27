@@ -5,6 +5,7 @@ import { quickStart } from '../../../client/quick-start.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { startFireworks } from '../../../client/celebration/effects.js';
 import trophy from '../../../client/celebration/trophy.svg?url';
+import { createTimelineAudio } from './timeline-audio.js';
 import { timelineGoal, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
 
 const game = 'music-timeline';
@@ -41,7 +42,8 @@ function clock(node: HTMLElement, countdownNumber?: HTMLElement) {
 }
 const art = (song: TimelineSong) => song.cover ? `<img alt="" src="${esc(song.cover)}" width="100" height="100">` : '<span class="timeline-record" aria-hidden="true">♫</span>';
 function songCard(song: TimelineSong, extra = '') {
-  return `<article class="timeline-song ${extra}" data-song="${esc(song.id)}">${art(song)}<strong class="timeline-year">${song.year}</strong><b>${esc(song.title)}</b><small>${esc(song.artist)}</small></article>`;
+  const sparks = extra ? `<span class="timeline-card-sparks" aria-hidden="true">${Array.from({length:12}, (_, i) => `<i style="--angle:${i * 30}deg;--delay:${(i % 3) * 55}ms"></i>`).join('')}</span>` : '';
+  return `<article class="timeline-song ${extra}" data-song="${esc(song.id)}"><div class="timeline-card-face">${art(song)}<strong class="timeline-year">${song.year}</strong><b>${esc(song.title)}</b><small>${esc(song.artist)}</small></div>${sparks}</article>`;
 }
 const outcomes = {correct:'Teisingai! / Correct!', wrong:'Ne visai! / Wrong placement', timeout:'Laikas baigėsi / Time’s up'};
 function resultMarkup(state: TimelineState, animate = false) {
@@ -61,17 +63,12 @@ function mountDisplay(app: HTMLElement, id: string) {
   const countdown = find(app,'#timeline-countdown');
   const setClock = clock(find(app,'#timeline-clock'), find(app,'#timeline-countdown-number'));
   let state: TimelineState | undefined, host = false, rendered = '', stopEffects: (() => void) | undefined, celebrated = -1;
-  let audioKey = '', audio = new Audio(); audio.preload = 'none';
-  function stopAudio() { audio.pause(); audio.removeAttribute('src'); audio.load(); audioKey = ''; unlock.hidden = true; }
-  async function play() {
-    try { await audio.play(); unlock.hidden = true; }
-    catch { if (audioKey) { unlock.hidden = false; message.textContent = 'Paspauskite garso mygtuką / Enable audio on this TV'; } }
-  }
-  audio.addEventListener('error', () => { if (audioKey) { unlock.hidden = false; message.textContent = 'Nepavyko paleisti dainos / Could not play this file'; } });
-  unlock.onclick = () => { if (audioKey) void play(); };
+  const player = createTimelineAudio(unlock, message);
+  unlock.onclick = () => { void player.play(); };
   function render() {
     if (!state) return;
     const s = state, lobby = s.phase === 'lobby', active = s.roster.find(p => p.id === s.active);
+    if (lobby || !host) player.stop();
     app.toggleAttribute('data-playing', !lobby);
     find(app,'#timeline-join').hidden = !lobby;
     countdown.hidden = s.phase !== 'countdown';
@@ -101,6 +98,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (s.draftGap !== null) items.splice(s.draftGap, 0,
       `<article class="timeline-song timeline-preview" data-preview-gap="${s.draftGap}"><span class="timeline-record" aria-hidden="true">♫</span><strong class="timeline-year">?</strong><b>${esc(active?.nickname ?? '')}</b><small>Spėjimas / Guess</small></article>`);
     scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s, true) + `<p class="timeline-readiness">Pasiruošę / Ready <strong>${s.nextReady} / ${s.nextRequired}</strong> · Patvirtinkite telefonu / Confirm on phones</p>` : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.phase === 'countdown' ? 'Tuoj skambės daina / Get ready' : 'Klausykitės / Listen'}</h2><p>${esc(active?.nickname ?? '')} · ${s.phase === 'countdown' ? 'Kitas spėjikas / Next guesser' : 'Rask vietą laike / Find its place'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,items.length))}">${items.join('')}</div>`;
+    find(scene,'.timeline-banner').append(player.visualizer);
     const board = find(scene,'.timeline-board'); board.scrollTop = before;
     const latest = board.querySelector<HTMLElement>('.timeline-latest, .timeline-preview'); if (latest) board.scrollTop = Math.max(0, latest.offsetTop - board.clientHeight / 2);
   }
@@ -108,12 +106,10 @@ function mountDisplay(app: HTMLElement, id: string) {
   socket.on('room:role', value => { host = value; render(); });
   socket.on('timeline:state', value => { state = value; setClock(value); render(); });
   socket.on('timeline:audio', value => {
-    if (!value) { stopAudio(); return; }
-    if (!host) return;
-    const token = value.key + ':' + value.playback; if (token === audioKey) return;
-    stopAudio(); audioKey = token; audio.src = value.url; void play();
+    if (!value) { player.fade(); return; }
+    if (host) player.load(value.key + ':' + value.playback, value.url);
   });
-  socket.on('disconnect',() => { stopAudio(); setClock(); countdown.hidden = true; message.textContent = 'Jungiamasi iš naujo… / Reconnecting…'; });
+  socket.on('disconnect',() => { player.stop(); setClock(); countdown.hidden = true; message.textContent = 'Jungiamasi iš naujo… / Reconnecting…'; });
   socket.on('connect',() => { message.textContent = ''; });
   actions.onclick = async event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
@@ -126,7 +122,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
     finally { button.disabled = false; }
   };
-  window.addEventListener('pagehide',() => { stopAudio(); stopEffects?.(); });
+  window.addEventListener('pagehide',() => { player.dispose(); stopEffects?.(); });
 }
 function mountPhone(app: HTMLElement,id: string) {
   app.classList.add('timeline-app','timeline-phone'); document.title = 'Music Timeline · PartyHub';

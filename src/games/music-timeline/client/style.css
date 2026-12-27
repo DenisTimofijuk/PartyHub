@@ -132,11 +132,49 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
 .timeline-reveal[data-reward][data-outcome="correct"] { animation:timeline-reward-win .85s ease-out both; }
 .timeline-reveal[data-reward]:not([data-outcome="correct"]) { animation:timeline-reward-miss .52s ease-out both; }
 .timeline-reveal[data-reward][data-outcome="correct"] .timeline-result-mark { animation:timeline-mark-win .8s ease-out both; }
-.timeline-latest { animation:timeline-card-win .65s ease-out both; }
 @keyframes timeline-reward-win { 0% { transform:scale(.97); } 30% { transform:scale(1.02); border-color:#ffce27; box-shadow:0 0 2rem #ffd86a88; } 100% { transform:scale(1); border-color:transparent; box-shadow:none; } }
 @keyframes timeline-mark-win { 0% { transform:scale(.5) rotate(-12deg); } 35% { transform:scale(1.28) rotate(5deg); box-shadow:0 0 1.4rem #ffd86a; } 100% { transform:scale(1); } }
 @keyframes timeline-reward-miss { 0%,100% { transform:translateX(0); } 20%,60% { transform:translateX(-4px); } 40%,80% { transform:translateX(4px); } 25%,65% { border-color:#ff9294; box-shadow:0 0 .9rem #ff737666; } }
-@keyframes timeline-card-win { 0% { transform:scale(.92); opacity:.5; } 55% { transform:scale(1.035); box-shadow:0 0 1.2rem #ffce27aa; } 100% { transform:scale(1); opacity:1; } }
 @media(prefers-reduced-motion:reduce) {
   #timeline-countdown-number span,.timeline-reveal[data-reward],.timeline-reveal[data-reward] .timeline-result-mark,.timeline-latest { animation:none!important; transform:none!important; }
+}
+
+/* Playback remains on the host TV. Real audio samples drive these SoundCloud-style bars. */
+.timeline-banner { grid-template-columns:minmax(0,1fr) minmax(0,34%); gap:0 .8rem; }
+.timeline-banner > :not(.timeline-audio-visual) { grid-column:1; }
+.timeline-audio-visual { grid-column:2; grid-row:1 / span 2; min-width:0; text-align:center; color:#d5b9d5; font-size:1rem; align-self:center; font-weight:750; }
+.timeline-audio-visual[hidden] { display:none; }
+.timeline-audio-visual[data-audible] { color:#ffdf8a; }
+.timeline-audio-visual canvas { display:block; width:100%; height:clamp(42px,7vh,76px); }
+.timeline-banner:not(:has(.timeline-audio-visual:not([hidden]))) { grid-template-columns:minmax(0,1fr); }
+/* Flip the newly earned card in its own slot; ornaments never change grid geometry. */
+.timeline-card-face { display:flex; flex-direction:column; align-items:center; gap:.15rem; width:100%; min-width:0; }
+.timeline-song.timeline-latest { position:relative; isolation:isolate; z-index:1; animation:timeline-card-win 1.25s ease-out both; }
+.timeline-latest .timeline-card-face { backface-visibility:hidden; animation:timeline-card-flip .85s cubic-bezier(.15,.7,.25,1) both; }
+.timeline-card-sparks { position:absolute; inset:0; pointer-events:none; }
+.timeline-card-sparks i { position:absolute; top:50%; left:50%; width:6px; height:6px; border-radius:1px; background:#fff3b7; box-shadow:0 0 7px 2px #ffbd51; opacity:0; transform:rotate(var(--angle)); animation:timeline-spark .72s calc(.55s + var(--delay)) ease-out both; }
+.timeline-card-sparks i:nth-child(3n) { background:#fff; width:4px; height:9px; }
+@keyframes timeline-card-flip {
+  0% { transform:perspective(440px) rotateY(-180deg) scale(.8); opacity:0; }
+  45% { opacity:1; transform:perspective(440px) rotateY(25deg) scale(1.05); }
+  75% { transform:perspective(440px) rotateY(-9deg) scale(1.02); }
+  100% { transform:perspective(440px) rotateY(0) scale(1); opacity:1; }
+}
+@keyframes timeline-card-win {
+  0% { background:#57364d; outline-color:#ffce27; }
+  55% { background:#fff6c9; box-shadow:0 0 1.4rem #ffce27cc; outline-color:#fff4b6; }
+  100% { box-shadow:none; outline-color:#ffce27; }
+}
+@keyframes timeline-spark {
+  0% { opacity:0; transform:rotate(var(--angle)) translateX(10px) scale(.4); }
+  22% { opacity:1; transform:rotate(var(--angle)) translateX(28px) scale(1.2); }
+  100% { opacity:0; transform:rotate(var(--angle)) translateX(clamp(48px,7vw,100px)) scale(.15); }
+}
+@media (max-width:650px) {
+  .timeline-banner { grid-template-columns:minmax(0,1fr); }
+  .timeline-audio-visual { grid-column:1; grid-row:auto; max-width:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .timeline-song.timeline-latest,.timeline-latest .timeline-card-face,.timeline-card-sparks i { animation:none!important; transform:none!important; }
+  .timeline-card-sparks { display:none; }
 }
