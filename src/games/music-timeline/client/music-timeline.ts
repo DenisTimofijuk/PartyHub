@@ -5,7 +5,7 @@ import { quickStart } from '../../../client/quick-start.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { startFireworks } from '../../../client/celebration/effects.js';
 import trophy from '../../../client/celebration/trophy.svg?url';
-import { timelineHandSize, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
+import { timelineGoal, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
 
 const game = 'music-timeline';
 const path = '/music-timeline';
@@ -23,11 +23,11 @@ function clock(node: HTMLElement) {
   const clear = () => { window.clearInterval(timer); node.textContent = ''; };
   window.addEventListener('pagehide', clear);
   return (state?: TimelineState) => {
-    clear(); if (!state || state.deadline === null || state.phase !== 'turn') return;
+    clear(); if (!state || state.deadline === null || !['turn','countdown'].includes(state.phase)) return;
     const start = performance.now(), remaining = state.deadline - state.serverNow;
     const tick = () => {
       const sec = Math.max(0, Math.ceil((remaining - (performance.now() - start))/1000));
-      node.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2,'0')}`;
+      node.textContent = state.phase === 'countdown' ? String(sec) : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2,'0')}`;
     };
     tick(); timer = window.setInterval(tick, 200);
   };
@@ -67,13 +67,13 @@ function mountDisplay(app: HTMLElement, id: string) {
     app.toggleAttribute('data-playing', !lobby);
     find(app,'#timeline-join').hidden = !lobby;
     find(app,'#timeline-active').textContent = lobby ? '' : s.phase === 'waiting' ? 'Laukiama / Waiting' : s.phase === 'finished' ? 'Finišas / Finished' : active?.nickname ?? '';
-    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && s.phase === 'turn' ? 'data-active' : ''}><span>${p.online ? '●' : '○'} ${esc(p.nickname)}</span>${!lobby ? `<strong>${s.finalists.includes(p.id) ? p.remaining + ' ♫' : '–'}</strong>` : ''}</li>`).join('');
-    actions.innerHTML = !host ? '' : lobby ? `<button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineHandSize(s.roster.length) + 2 ? 'disabled' : ''}>Pradėti / Start game</button>` : '<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>';
-    const renderKey = JSON.stringify([s.key,s.phase,s.selected,s.cards,s.result,s.winners,s.available,s.issue]);
+    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && (s.phase === 'turn' || s.phase === 'countdown') ? 'data-active' : ''}><span class="timeline-roster-name"><span class="timeline-presence" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${esc(p.nickname)}</span>${!lobby ? `<strong>${s.finalists.includes(p.id) ? p.remaining + ' ♫' : '–'}</strong>` : ''}</li>`).join('');
+    actions.innerHTML = !host ? '' : lobby ? `<button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineGoal(s.roster.length) + 2 ? 'disabled' : ''}>Pradėti / Start game</button>` : '<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>';
+    const renderKey = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.available,s.issue,s.nextReady,s.nextRequired]);
     if (renderKey === rendered) return;
     rendered = renderKey; stopEffects?.(); stopEffects = undefined;
     if (lobby) {
-      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · 90s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 kortos / cards</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
+      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · 90s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 teisingi spėjimai / correct guesses</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
     }
     if (s.phase === 'finished') {
       const names = s.roster.filter(p => s.winners.includes(p.id)).map(p => esc(p.nickname)).join(' · ');
@@ -85,7 +85,7 @@ function mountDisplay(app: HTMLElement, id: string) {
       return;
     }
     const before = scene.querySelector<HTMLElement>('.timeline-board')?.scrollTop ?? 0;
-    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s) : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.selected ? 'Klausykitės / Listen' : 'Pasirink dainą / Choose a song'}</h2><p>${esc(active?.nickname ?? '')} · ${s.selected ? 'Rask vietą laike / Find its place' : 'Telefonas / Phone'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,s.cards.length))}">${s.cards.map(c => songCard(c,c.id === s.result?.song.id ? 'timeline-latest' : '')).join('')}</div>`;
+    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s) + `<p class="timeline-readiness">Pasiruošę / Ready <strong>${s.nextReady} / ${s.nextRequired}</strong> · Patvirtinkite telefonu / Confirm on phones</p>` : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.phase === 'countdown' ? 'Tuoj skambės daina / Get ready' : 'Klausykitės / Listen'}</h2><p>${esc(active?.nickname ?? '')} · ${s.phase === 'countdown' ? 'Kitas spėjikas / Next guesser' : 'Rask vietą laike / Find its place'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,s.cards.length))}">${s.cards.map(c => songCard(c,c.id === s.result?.song.id ? 'timeline-latest' : '')).join('')}</div>`;
     const board = find(scene,'.timeline-board'); board.scrollTop = before;
     const latest = board.querySelector<HTMLElement>('.timeline-latest'); if (latest) board.scrollTop = Math.max(0, latest.offsetTop - board.clientHeight / 2);
   }
@@ -120,7 +120,7 @@ function mountPhone(app: HTMLElement,id: string) {
   const socket = connectRoom(game,id,true), scene = find(app,'#timeline-console'), panel = find(app,'.timeline-phone-panel'), message = find(app,'#timeline-error');
   const setClock = clock(find(app,'#timeline-phone-clock')), cues = createTurnHaptics();
   let joined = false, state: TimelineState | undefined, own: TimelinePrivate | null = null, rendered = '', busy = false, gap = -1, lastKey = -1;
-  function active() { return joined && state?.phase === 'turn' && own?.key === state.key && own.active; }
+  function active() { return joined && state?.phase === 'turn' && own?.id === state.active; }
   function gapMarkup(s: TimelineState) {
     return Array.from({length:s.cards.length+1}, (_,i) => {
       const left = s.cards[i-1]?.year, right = s.cards[i]?.year;
@@ -133,29 +133,32 @@ function mountPhone(app: HTMLElement,id: string) {
     if (lastKey !== s.key) { lastKey = s.key; gap = -1; message.textContent = ''; busy = false; }
     cues.update(String(s.key) + s.phase,canAct);
     panel.toggleAttribute('data-edge-glow',canAct);
-    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,own,busy,gap]);
+    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,s.nextReady,s.nextRequired,own,busy,gap]);
     if (key === rendered) return;
     rendered = key;
     if (s.phase === 'lobby') { scene.innerHTML = '<h2>Laukiame pradžios / Waiting to start</h2>' + quickStart(game); return; }
     if (s.phase === 'finished') { scene.innerHTML = `<h2>Žaidimas baigtas / Game over</h2><p>🏆 ${s.roster.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.nickname)).join(' · ')}</p>${resultMarkup(s)}`; return; }
-    if (s.phase === 'result') { scene.innerHTML = resultMarkup(s); return; }
-    if (!own || own.key !== s.key || !canAct) {
-      scene.innerHTML = `<h2>${s.phase === 'waiting' ? 'Laukiame žaidėjų / Waiting' : 'Ne tavo eilė / Wait your turn'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>${own ? `<p>${own.hand.length} ♫ kortos / cards</p>` : ''}`; return;
+    if (s.phase === 'result') {
+      const ready = own?.key === s.key && own.nextReady;
+      scene.innerHTML = resultMarkup(s) + `<p class="timeline-readiness">Pasiruošę / Ready <strong>${s.nextReady} / ${s.nextRequired}</strong></p><button data-ready="${!ready}" aria-pressed="${Boolean(ready)}" ${busy || own?.key !== s.key ? 'disabled' : ''} class="${ready ? 'timeline-secondary' : ''}">${ready ? '✓ Pasiruošiau · Atšaukti / Undo' : 'Pasiruošiau / Ready'}</button>`; return;
     }
-    if (!own.selected) {
-      scene.innerHTML = `<h2>Tavo eilė! <small>Your turn</small></h2><p>Pasirink dainą / Pick a song</p><div class="timeline-hand">${own.hand.map((c,i)=>`<button data-card="${esc(c)}" ${busy?'disabled':''}><span>♫</span>${i+1}</button>`).join('')}</div>`; return;
+    if (s.phase === 'countdown') {
+      scene.innerHTML = `<h2>${own?.id === s.active ? 'Tavo eilė tuoj! / Your turn next!' : 'Nauja daina / Next song'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
+    }
+    if (!canAct) {
+      scene.innerHTML = `<h2>${s.phase === 'waiting' ? 'Laukiame žaidėjų / Waiting' : 'Klausykis / Listen'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>${own ? `<p>Liko / Remaining: ${own.remaining} ♫</p>` : ''}`; return;
     }
     const scroll = scene.querySelector('.timeline-gaps')?.scrollTop ?? 0;
     scene.innerHTML = `<h2>Kur ši daina? <small>Where does it fit?</small></h2><div class="timeline-drag-row"><button type="button" data-drag class="timeline-drag" aria-label="Drag song to a timeline gap">♫ <small>Tempk / Drag</small></button><button data-replay class="timeline-secondary" ${busy?'disabled':''}>▶ Pakartoti / Replay</button></div><div class="timeline-gaps">${gapMarkup(s)}</div><button data-place ${busy||gap<0?'disabled':''}>Patvirtinti / Confirm</button>`;
     find(scene,'.timeline-gaps').scrollTop = scroll;
   }
-  async function perform(which: 'select'|'replay'|'place', value?: string|number) {
-    if (!active() || busy || !state || !socket.connected) return;
+  async function perform(which: 'next'|'replay'|'place', value?: boolean|number) {
+    if (busy || !state || !socket.connected || (which === 'next' ? state.phase !== 'result' || own?.key !== state.key : !active())) return;
     busy = true; message.textContent = ''; render();
     let reply: TimelineReply;
     try {
       const key = state.key;
-      reply = which==='select' ? await socket.timeout(4000).emitWithAck('timeline:select',{key,card:String(value)})
+      reply = which==='next' ? await socket.timeout(4000).emitWithAck('timeline:next',{key,ready:Boolean(value)})
         : which==='replay' ? await socket.timeout(4000).emitWithAck('timeline:replay',{key})
         : await socket.timeout(4000).emitWithAck('timeline:place',{key,gap:Number(value)});
       if (!reply.ok) message.textContent = reply.message;
@@ -164,9 +167,10 @@ function mountPhone(app: HTMLElement,id: string) {
   }
   scene.addEventListener('click', event => {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
-    if (!b || b.disabled || !active()) return;
-    if (b.dataset.card) void perform('select',b.dataset.card);
-    else if (b.hasAttribute('data-replay')) void perform('replay');
+    if (!b || b.disabled) return;
+    if (b.dataset.ready !== undefined) { void perform('next', b.dataset.ready === 'true'); return; }
+    if (!active()) return;
+    if (b.hasAttribute('data-replay')) void perform('replay');
     else if (b.dataset.gap !== undefined) { gap = Number(b.dataset.gap); render(); find(scene,`[data-gap="${gap}"]`)?.focus({preventScroll:true}); }
     else if (b.hasAttribute('data-place') && gap>=0) void perform('place',gap);
   });
