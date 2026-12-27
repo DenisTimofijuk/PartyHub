@@ -14,8 +14,8 @@ export const racingViews = {
   mark: '<span class="race-mark" aria-hidden="true"></span>',
   summary: 'Get your drivers connected.',
   directory: {
-    title: 'Race rooms',
-    lead: 'Host a new race on this screen, or join an existing room.',
+    title: 'Micro Racing',
+    lead: 'Lenktyniauk valdydamas telefonu! / Race with your phone!',
   },
 };
 
@@ -23,36 +23,36 @@ function showRaceLobby(app: HTMLElement, id: string) {
   app.classList.add('lobby-page');
   document.title = 'Micro Racing Lobby · PartyHub';
   app.innerHTML = `
-    <nav class="room-nav"><a class="back" href="${RACING_PATH}">← Race rooms</a>
-      <button class="room-button end-room" type="button" data-end-room hidden>End room</button>
+    <nav class="room-nav"><a class="back" href="${RACING_PATH}">← Kambariai / Rooms</a>
+      <button class="room-button end-room" type="button" data-end-room hidden>Baigti / End room</button>
     </nav>
-    <div id="lobby-intro"><p class="eyebrow">Micro Racing · Room ${id.toUpperCase()}</p>
-    <h1>Drivers, check in.</h1>
-    <p class="lead">Scan to join, then tap Ready on each phone.</p>
+    <div id="lobby-intro"><p class="eyebrow">Micro Racing · Kambarys ${id.toUpperCase()}</p>
+    <h1>Lenktynininkai / Drivers</h1>
+    <p class="lead">Prisijunk telefonu ir pasiruošk. / Join and ready up.</p>
     <div class="race-settings">
-      <label for="race-laps">Laps</label>
+      <label for="race-laps">Ratai / Laps</label>
       <select id="race-laps" disabled>${Array.from({ length: MAX_LAPS }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select>
       <span id="race-readiness" class="muted" role="status"></span>
     </div></div>
     <section id="race-panel" hidden>
-      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p><button id="tv-fullscreen" type="button" hidden>Enter fullscreen</button><button class="room-button end-room" type="button" data-end-room hidden>End room</button></div>
+      <div class="race-header"><h1 id="race-title">Micro Racing</h1><p id="race-timer"></p><button id="tv-fullscreen" type="button" hidden>Visas ekranas / Fullscreen</button><button class="room-button end-room" type="button" data-end-room hidden>Baigti / End room</button></div>
       <div class="race-grid">
         <div class="track-stage">
           <canvas id="race-track" aria-label="Micro Racing track"></canvas>
           <div id="race-countdown" class="race-countdown" aria-hidden="true" hidden></div>
         </div>
-        <section class="panel standings"><h2>Standings</h2><ol id="race-order"></ol></section>
+        <section class="panel standings"><h2>Vietos / Standings</h2><ol id="race-order"></ol></section>
       </div>
     </section>
     <section class="race-actions" aria-label="Race controls">
-      <button type="button" id="race-lobby" hidden>Return to Lobby</button>
+      <button type="button" id="race-lobby" hidden>Į laukiamąjį / Lobby</button>
       <p class="status" id="wait-for-host" hidden>Waiting for the host to return to the lobby.</p>
       <p class="status" id="race-feedback" role="status"></p>
     </section>
     <div class="lobby-grid">
       <section class="panel">
-        <h2>Join with your phone</h2>
-        <div id="qr-area" class="qr-area"><p id="qr-status" role="status">Preparing join link…</p>
+        <h2>Prisijunk telefonu / Join</h2>
+        <div id="qr-area" class="qr-area"><p id="qr-status" role="status">Ruošiama nuoroda…</p>
           <img id="qr" alt="Scan to open the Micro Racing join page" hidden>
         </div>
         <a id="join-link" class="join-link" hidden></a>
@@ -89,7 +89,7 @@ function showRaceLobby(app: HTMLElement, id: string) {
       const badge = document.createElement('span');
       badge.className = 'readiness-badge';
       badge.classList.toggle('is-ready', state.phase === 'lobby' && ready);
-      badge.textContent = state.phase !== 'lobby' ? 'Connected' : ready ? 'Ready' : 'Not ready';
+      badge.textContent = state.phase !== 'lobby' ? 'Prisijungęs' : ready ? 'Pasiruošęs / Ready' : 'Nepasiruošęs / Not ready';
       row.append(name, badge);
       return row;
     }));
@@ -110,30 +110,30 @@ function showRacePlayer(app: HTMLElement, id: string) {
   document.title = 'Join Micro Racing · PartyHub';
   app.classList.add('player-page');
   app.innerHTML = `
-    <a class="back phone-room-back" href="${RACING_PATH}">← Switch room</a>
-    <p class="eyebrow">Micro Racing · Room ${id.toUpperCase()}</p>
-    <h1 id="player-title">Join the lobby</h1>
+    <a class="back phone-room-back" href="${RACING_PATH}">← Kambariai / Rooms</a>
+    <p class="eyebrow">Micro Racing · Kambarys ${id.toUpperCase()}</p>
+    <h1 id="player-title">Prisijunk / Join</h1>
     <section class="panel">
       ${joinForm('Turbo')}
       <div id="waiting" hidden><h2 id="driver"></h2>
         <p id="drive-hint" class="muted" role="status"></p>
-        <button id="driver-ready" type="button" hidden>Ready</button>
+        <button id="driver-ready" type="button" hidden>Pasiruošęs / Ready</button>
         <p id="ready-feedback" class="status" role="status" hidden></p>
         <div id="drive-controls" hidden>
           <div class="drive-axis">
-            <label for="drive-steer">Steering</label>
+            <label for="drive-steer">Vairas / Steering</label>
             <input id="drive-steer" type="range" min="-100" max="100" step="1" value="0">
-            <div class="axis-labels" aria-hidden="true"><span>Left</span><span>Right</span></div>
+            <div class="axis-labels" aria-hidden="true"><span>Kairė</span><span>Dešinė</span></div>
           </div>
           <div class="drive-axis pedal-axis">
-            <label for="drive-pedal">Accelerate / Brake</label>
-            <span class="muted axis-end" aria-hidden="true">Accelerate</span>
+            <label for="drive-pedal">Greitis / Speed</label>
+            <span class="muted axis-end" aria-hidden="true">Greitėti / Go</span>
             <input id="drive-pedal" type="range" min="-100" max="100" step="1" value="0" aria-orientation="vertical">
-            <span class="muted axis-end" aria-hidden="true">Brake</span>
+            <span class="muted axis-end" aria-hidden="true">Stabdyti / Brake</span>
           </div>
         </div>
       </div>
-      <p class="status" id="player-status" role="status">Connecting…</p>
+      <p class="status" id="player-status" role="status">Jungiamasi… / Connecting…</p>
     </section>`;
   const title = app.querySelector('#player-title')!;
   const driver = app.querySelector('#driver')!;
@@ -143,5 +143,5 @@ function showRacePlayer(app: HTMLElement, id: string) {
     driver.textContent = nickname;
     title.textContent = 'Micro Racing';
     drive.joined();
-  }, drive.offline, () => { title.textContent = 'Join the lobby'; });
+  }, drive.offline, () => { title.textContent = 'Prisijunk / Join'; });
 }

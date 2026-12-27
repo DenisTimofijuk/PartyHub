@@ -1,23 +1,24 @@
+import { quickStart } from '../../../client/quick-start.js';
 import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { libraryDisplayFont, librarySignFont, loadLibraryFonts } from '../../../client/library-fonts.js';
 import { countUp, startFireworks } from '../../../client/celebration/effects.js';
 import { createTurnHaptics } from '../../../client/turn-haptics.js';
-import { CLUE_LIMIT, GUESS_LIMIT, LANTERN_MINUTES, LANTERN_TEAMS, teamName, type LanternSettings, type LanternState, type LanternPrivate,
+import { CLUE_LIMIT, GUESS_LIMIT, LANTERN_MINUTES, LANTERN_TEAMS, type LanternSettings, type LanternState, type LanternPrivate,
   type LanternReply } from '../shared/lantern.js';
-import { clock, element, escape, flame, guesser, outcomeLabels, renderCards, reviewProgress, reviewVotes, nextVoteLabel, writersFor } from './lantern-view.js';
+import { localizedTeam, clock, element, escape, flame, guesser, outcomeLabels, renderCards, reviewProgress, reviewVotes, nextVoteLabel, writersFor } from './lantern-view.js';
 import { mountLanternBattle, renderTeams } from './lantern-battle.js';
 
 const game = 'clue-lantern';
 const path = '/clue-lantern';
 const rules = `<ol class="lantern-rules">
-  <li><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. With 2–4 people on a team, each writer sends two different one-word clues. With 5–8, each sends one. Matching clues share one envelope.</li>
-  <li><b>Review together.</b> Only writers see all clues. Group versions of the same word quietly. Approve the complete grouping to confirm the grey exclusions. Any edit resets approvals. There is no review timer. In Team Battle, the match clock keeps running; a solo writer skips review.</li>
-  <li><b>Show unique clues.</b> All duplicates are eliminated. The guesser sees every remaining clue at once. If none remain, skip guessing and score zero.</li>
-  <li><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A correct answer earns one point; a miss, pass, or timeout earns zero. Then see who wrote what. Everyone on your side votes on their phone before the next round. In Team Battle, most correct guesses before time runs out wins.</li>
+  <li><b lang="lt">Rašyk.</b> Visi, išskyrus spėjiką, mato slaptą žodį. Jei komandoje 2–4 žmonės, rašyk dvi skirtingas vieno žodžio užuominas, jei 5–8 – vieną. <br><b>Write in secret.</b> Everyone except the guesser gets the word in English and Lithuanian. With 2–4 people on a team, each writer sends two different one-word clues. With 5–8, each sends one. Matching clues share one envelope.</li>
+  <li><b lang="lt">Peržiūrėkite.</b> Sujunkite vienodas užuominas ir visi patvirtinkite grupes. Pakeitimai atšaukia patvirtinimus. Komandų kovos laikas nesustoja, vienas rašytojas peržiūrą praleidžia. <br><b>Review together.</b> Only writers see all clues. Group versions of the same word quietly. Approve the complete grouping to confirm the grey exclusions. Any edit resets approvals. There is no review timer. In Team Battle, the match clock keeps running; a solo writer skips review.</li>
+  <li><b lang="lt">Atverkite.</b> Visos pasikartojančios užuominos pašalinamos. Jei neliko nė vienos, taškų nėra. <br><b>Show unique clues.</b> All duplicates are eliminated. The guesser sees every remaining clue at once. If none remain, skip guessing and score zero.</li>
+  <li><b lang="lt">Spėk.</b> Vienas bandymas lietuviškai arba angliškai. Teisingai – 1 taškas. Visi balsuoja dėl kito raundo. Komandų kovoje laimi daugiau taškų surinkusi komanda. <br><b>Make one guess.</b> You get one final attempt. Your answer can be multiple words, in English or Lithuanian. Lithuanian accents are optional. A correct answer earns one point; a miss, pass, or timeout earns zero. Then see who wrote what. Everyone on your side votes on their phone before the next round. In Team Battle, most correct guesses before time runs out wins.</li>
 </ol>`;
 
-const end = '<button class="lantern-secondary" data-end-room type="button" hidden>End room</button>';
+const end = '<button class="lantern-secondary" data-end-room type="button" hidden>Baigti / End room</button>';
 
 function theme(app: HTMLElement, phone: boolean) {
   document.body.classList.add('lantern-room', 'lantern-loading');
@@ -42,13 +43,13 @@ function roundResult(round: NonNullable<LanternState['round']>, player?: string,
   const title = result.outcome === 'correct' && player ? `${escape(player)} got it!` : outcomeLabels[result.outcome];
   const answer = `<div class="lantern-answer">
     <p class="lantern-kicker">${title} · +${result.earned} ${result.earned === 1 ? 'point' : 'points'}</p>
-    <h2><span lang="en">${escape(result.target.en)}</span><span lang="lt">${escape(result.target.lt)}</span></h2>
-    <p>${result.guess !== null ? `Final guess: <b>${escape(result.guess)}</b>` : 'No final guess'}</p>
+    <h2><span lang="lt">${escape(result.target.lt)}</span><span lang="en">${escape(result.target.en)}</span></h2>
+    <p>${result.guess !== null ? `Spėjimas / Guess: <b>${escape(result.guess)}</b>` : 'Neatsakyta / No guess'}</p>
   </div>`;
   const clues = result.clues.length ? `<ul class="lantern-result-clues" aria-label="All clues and authors">${result.clues.map(clue => `<li ${clue.eliminated ? 'data-eliminated' : 'data-used'}>
     <strong>${escape(clue.text)}</strong>
     ${clue.clues.map(({ text, author }) => `<span>${escape(text)} · ${escape(author)}</span>`).join('')}
-    <small>${clue.eliminated ? 'Eliminated' : 'Shown to guesser'}${clue.manual ? ' · Grouped by writers' : clue.eliminated ? ' · Automatic duplicate' : ''}</small>
+    <small>${clue.eliminated ? 'Pašalinta / Eliminated' : 'Parodyta / Shown'}${clue.manual ? ' · Grouped by writers' : clue.eliminated ? ' · Automatic duplicate' : ''}</small>
   </li>`).join('')}</ul>` : '';
   if (player === undefined) return answer + action + clues;
   return `<div class="lantern-stage-play lantern-result-scene"><div class="lantern-pedestal">${flame}</div>
@@ -60,7 +61,7 @@ function matchResult(state: LanternState) {
   const match = state.match!;
   return `<div class="lantern-finale">
     ${flame}
-    <p class="lantern-kicker">Team results</p><h2>The final glow</h2>
+    <p class="lantern-kicker">Rezultatai / Results</p><h2>Galutinis rezultatas / Final score</h2>
     <p class="lantern-final-score"><strong data-final-score>${match.score}</strong> / ${match.rounds}</p>
     <p>${match.correct} of ${match.rounds} correct</p>
   </div>`;
@@ -75,28 +76,28 @@ function mountDisplay(app: HTMLElement, id: string) {
   document.title = 'Clue Lantern · PartyHub';
   app.innerHTML = `<header class="lantern-heading">
     <div><a class="lantern-brand" href="/">Party<span>Hub</span></a><h1>Clue Lantern</h1></div>
-    <div class="lantern-meta"><span class="lantern-room-code">Room ${id.toUpperCase()}</span><span class="lantern-battle-brand">✦ Team Battle ✦</span><strong id="lantern-clock" class="lantern-clock" aria-label="Time remaining" hidden></strong></div>
-    <div class="lantern-links"><a href="${path}">Rooms</a>${end}</div>
+    <div class="lantern-meta"><span class="lantern-room-code">Kambarys ${id.toUpperCase()}</span><span class="lantern-battle-brand">✦ Team Battle ✦</span><strong id="lantern-clock" class="lantern-clock" aria-label="Time remaining" hidden></strong></div>
+    <div class="lantern-links"><a href="${path}">Kambariai / Rooms</a>${end}</div>
   </header>
   <p id="lantern-display-message" class="lantern-notice" role="status"></p>
   <section id="lantern-lobby" class="lantern-lobby" hidden>
     <div class="lantern-panel lantern-lobby-main">
-      <div class="lantern-intro">${flame}<div><p class="lantern-script">Light the way. Find the word.</p><h2>One team. One secret word.</h2>${rules}</div></div>
+      <div class="lantern-intro">${flame}<div><p class="lantern-script">Atspėk žodį / Find the word</p><h2>Vienas slaptas žodis / One secret word</h2>${quickStart(game)}<details class="quick-help"><summary>Visos taisyklės / Full rules</summary>${rules}</details></div></div>
       <p class="lantern-kicker" id="lantern-count"></p><ul class="lantern-roster" id="lantern-lobby-roster"></ul>
       <div id="lantern-lobby-teams" class="lantern-lobby-teams" hidden></div>
       <div id="lantern-settings" hidden>
         <form id="lantern-options" aria-label="Match settings"></form>
-        <div class="lantern-lobby-actions"><button class="lantern-primary" id="lantern-start" type="button">Start game</button>
-          <div id="lantern-shuffle-wrap" hidden><span>Randomize teams</span>
+        <div class="lantern-lobby-actions"><button class="lantern-primary" id="lantern-start" type="button">Pradėti / Start</button>
+          <div id="lantern-shuffle-wrap" hidden><span>Maišyti komandas / Shuffle</span>
             <button type="button" class="lantern-primary" id="lantern-shuffle" aria-label="Randomize teams" title="Randomize teams">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c4 0 8 12 12 12h3m-4-4 4 4-4 4M3 18h3c4 0 8-12 12-12h3m-4-4 4 4-4 4"/></svg></button>
           </div></div>
       </div>
       <p id="lantern-host-hint" hidden></p>
     </div>
-    <aside class="lantern-panel lantern-qr"><h2>Join with your phone</h2>
+    <aside class="lantern-panel lantern-qr"><h2>Prisijunk telefonu / Join</h2>
       <img id="qr" width="320" height="320" alt="Scan to join Clue Lantern" hidden>
-      <p id="qr-status">Preparing join link…</p><a id="join-link" hidden></a>
+      <p id="qr-status">Ruošiama nuoroda…</p><a id="join-link" hidden></a>
     </aside>
   </section>
   <section id="lantern-stage" class="lantern-stage lantern-panel" hidden>
@@ -146,7 +147,7 @@ function mountDisplay(app: HTMLElement, id: string) {
       element(app, '#lantern-lobby-roster').innerHTML = roster.map(p => `<li>${escape(p.nickname)}</li>`).join('');
       settings.hidden = !host;
       const teamMode = state.settings.mode === 'battle';
-      element(app, '.lantern-intro h2').textContent = teamMode ? 'Two teams. One match clock.' : 'One team. One secret word.';
+      element(app, '.lantern-intro h2').textContent = teamMode ? 'Dvi komandos / Two teams' : 'Vienas slaptas žodis / One secret word';
       const teamBoard = element(app, '#lantern-lobby-teams');
       teamBoard.hidden = !teamMode;
       if (teamMode) teamBoard.innerHTML = renderTeams(roster);
@@ -157,12 +158,12 @@ function mountDisplay(app: HTMLElement, id: string) {
       if (optionsKey !== key) {
         optionsKey = key;
         const s = state.settings;
-        form.innerHTML = select('Mode', 'mode', ['cooperative', 'battle'], s.mode, value => value === 'battle' ? 'Team Battle' : 'Cooperative')
-          + (teamMode ? select('Match duration', 'minutes', LANTERN_MINUTES, s.minutes, n => `${n} min`)
-            : select('Turns per player', 'turns', [1, 2, 3], s.turns))
-          + select('Writing time', 'writing', [30, 45, 60], s.writing, n => `${n} s`)
-          + select('Guessing time', 'guessing', [30, 45, 60], s.guessing, n => `${n} s`)
-          + select('Difficulty', 'difficulty', ['easy', 'mixed', 'hard'], s.difficulty, v => v[0].toUpperCase() + v.slice(1));
+        form.innerHTML = select('Režimas / Mode', 'mode', ['cooperative', 'battle'], s.mode, value => value === 'battle' ? 'Komandų kova / Team Battle' : 'Bendras / Co-op')
+          + (teamMode ? select('Trukmė / Duration', 'minutes', LANTERN_MINUTES, s.minutes, n => `${n} min`)
+            : select('Ėjimai žaidėjui / Turns', 'turns', [1, 2, 3], s.turns))
+          + select('Rašymo laikas / Writing', 'writing', [30, 45, 60], s.writing, n => `${n} s`)
+          + select('Spėjimo laikas / Guessing', 'guessing', [30, 45, 60], s.guessing, n => `${n} s`)
+          + select('Lygis / Difficulty', 'difficulty', ['easy', 'mixed', 'hard'], s.difficulty, v => ({ easy: "Lengvas / Easy", mixed: "Mišrus / Mixed", hard: "Sunkus / Hard" })[v]);
       }
       const valid = teamMode ? roster.every(player => player.team) &&
         LANTERN_TEAMS.every(team => roster.filter(player => player.team === team).length >= 2) : roster.length >= 3;
@@ -173,13 +174,13 @@ function mountDisplay(app: HTMLElement, id: string) {
       hint.textContent = valid ? 'Waiting for the host to start.' : teamMode
         ? 'Assign everyone to a team, with at least two on each.' : 'At least three players are needed.';
     }
-    element(app, '#lantern-round').textContent = round ? `Round ${round.number} / ${match!.rounds}`
-      : phase === 'finished' ? 'Match complete' : '';
-    element(app, '#lantern-score').textContent = match ? `Team score · ${score(state)}` : '';
+    element(app, '#lantern-round').textContent = round ? `Raundas ${round.number} / ${match!.rounds}`
+      : phase === 'finished' ? 'Žaidimas baigtas / Finished' : '';
+    element(app, '#lantern-score').textContent = match ? `Taškai / Score · ${score(state)}` : '';
     const votes = element(app, '#lantern-vote-status');
     votes.hidden = !round?.next;
     votes.textContent = round?.next ? nextVoteLabel(round.next, round.number === match?.rounds) : '';
-    const action = host && phase === 'review' ? 'Finish review…' : host && phase === 'finished' ? 'Play again|Return to lobby' : '';
+    const action = host && phase === 'review' ? 'Baigti peržiūrą / Finish review' : host && phase === 'finished' ? 'Dar kartą / Replay|Į laukiamąjį / Lobby' : '';
     if (controlsKey !== action) {
       controlsKey = action;
       controls.innerHTML = action ? action.split('|').map((label, index) =>
@@ -198,32 +199,32 @@ function mountDisplay(app: HTMLElement, id: string) {
       const ready = writers.filter(p => p.submitted).length;
       scene.innerHTML = `<div class="lantern-stage-play lantern-writing" style="--lantern-progress:${ready / writers.length}">
         <div class="lantern-pedestal">${flame}</div><div class="lantern-scene-copy">
-          <p class="lantern-kicker">Clue writing</p><h2>${escape(guess?.nickname ?? '')} will guess</h2>
+          <p class="lantern-kicker">Rašomos užuominos / Writing</p><h2>${escape(guess?.nickname ?? '')} – spėjikas / guesser</h2>
           <ul class="lantern-envelopes" aria-label="Writer progress">${writers.map(p => `<li ${p.submitted ? 'data-sealed' : ''}>
             <div class="lantern-envelope" aria-hidden="true"><span>✦</span></div>
-            <strong>${escape(p.nickname)}</strong><small>${p.submitted ? 'Submitted' : p.online ? 'Writing' : 'Offline'}</small>
+            <strong>${escape(p.nickname)}</strong><small>${p.submitted ? 'Pateikta' : p.online ? 'Rašo' : 'Atsijungęs'}</small>
           </li>`).join('')}</ul>
           <p class="lantern-progress-text">${ready} of ${writers.length} writers submitted${guess?.online ? '' : ' · Guesser offline'}</p>
         </div></div>`;
     } else if (phase === 'review') {
       scene.innerHTML = `<div class="lantern-stage-play lantern-review-scene">
         <div class="lantern-pedestal">${flame}</div><div class="lantern-scene-copy">
-          <p class="lantern-kicker">Clue review</p><h2>Reviewing clues</h2>
-          <p class="lantern-footnote">Writers are checking their associations on their phones.</p>
+          <p class="lantern-kicker">Peržiūra / Review</p><h2>Tikrinamos užuominos / Reviewing</h2>
+          <p class="lantern-footnote">Rašytojai tikrina užuominas / Writers review.</p>
           <ul class="lantern-envelopes" aria-label="Writer readiness">${writersFor(state).map(player => `
             <li ${player.approved ? 'data-sealed' : ''}>
               <div class="lantern-envelope" aria-hidden="true"><span>${player.approved ? '✓' : '✦'}</span></div>
-              <strong>${escape(player.nickname)}</strong><small>${!player.online ? 'Offline' : player.approved ? 'Approved' : 'Reviewing'}</small>
+              <strong>${escape(player.nickname)}</strong><small>${!player.online ? 'Atsijungęs' : player.approved ? 'Patvirtino' : 'Tikrina'}</small>
             </li>`).join('')}</ul>
           <p class="lantern-progress-text" role="status">${reviewProgress(state)}</p>
         </div></div>`;
     } else if (phase === 'guessing' && round) {
       scene.innerHTML = `<div class="lantern-stage-play lantern-guess-scene"><div class="lantern-pedestal">${flame}</div>
-        <div class="lantern-scene-copy"><p class="lantern-kicker">Clues in the light</p>
-        <h2>${escape(guess?.nickname ?? '')}, what’s the word?</h2>
+        <div class="lantern-scene-copy"><p class="lantern-kicker">Užuominos / Clues</p>
+        <h2>${escape(guess?.nickname ?? '')}, koks žodis? / What’s the word?</h2>
         <div class="lantern-rail">${renderCards(round.cards)}</div>
         <p class="lantern-progress-text">${round.cards.length} unique ${round.cards.length === 1 ? 'clue' : 'clues'}${guess?.online ? '' : ' · Guesser offline'}</p>
-        <p class="lantern-footnote">Enter your final guess on your phone.</p></div></div>`;
+        <p class="lantern-footnote">Spėk telefone / Guess on your phone.</p></div></div>`;
     } else if (phase === 'result' && round) scene.innerHTML = roundResult(round, guess?.nickname ?? '');
     else if (phase === 'finished' && match) {
       scene.innerHTML = matchResult(state);
@@ -271,7 +272,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     else {
       const team = action === 'red' ? 'red' : 'blue';
       const key = state.battle.teams[team]?.round?.key;
-      if (key !== undefined && window.confirm(`Finish ${teamName(team)} team’s review with the current groups?`)) {
+      if (key !== undefined && window.confirm(`Finish ${localizedTeam(team)}’s review with the current groups?`)) {
         void send(() => socket.timeout(4000).emitWithAck('lantern:review-finish', { key }));
       }
     }
@@ -300,8 +301,8 @@ function mountDisplay(app: HTMLElement, id: string) {
 
 function mountPhone(app: HTMLElement, id: string) {
   document.title = 'Clue Lantern · PartyHub';
-  app.innerHTML = `<nav class="room-nav"><a class="back" href="${path}/join">← Switch room</a></nav>
-    <p class="eyebrow">Room ${id.toUpperCase()}</p><h1>Clue Lantern</h1><div class="lantern-phone-emblem" aria-hidden="true">${flame}</div>
+  app.innerHTML = `<nav class="room-nav"><a class="back" href="${path}/join">← Kambariai / Rooms</a></nav>
+    <p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Clue Lantern</h1><div class="lantern-phone-emblem" aria-hidden="true">${flame}</div>
     ${joinForm('Aistė')}
     <p class="status" id="player-status" role="status"></p>
     <div id="waiting" hidden>
@@ -315,7 +316,7 @@ function mountPhone(app: HTMLElement, id: string) {
         <span class="edge-glow-sweep" aria-hidden="true"></span>
         <div id="lantern-phone-view"></div><p class="lantern-notice" id="lantern-error" role="status"></p>
       </section>
-      <details class="lantern-phone-rules"><summary>How to play</summary>${rules}</details>
+      <details class="lantern-phone-rules"><summary>Kaip žaisti / How to play</summary>${quickStart(game)}<details><summary>Visos taisyklės / Full rules</summary>${rules}</details></details>
     </div>`;
   theme(app, true);
   const socket = connectRoom(game, id, true);
@@ -346,13 +347,13 @@ function mountPhone(app: HTMLElement, id: string) {
     }
     panel.toggleAttribute('data-edge-glow', actionable);
     element(app, '#lantern-phone-round').textContent = round
-      ? `Round ${round.number}${state.match ? ` / ${state.match.rounds}` : ''}${battle && mine ? (mine.role === 'writer' ? ' · Writer' : ' · Guesser') : ''}`
-      : phase === 'finished' ? 'Match complete' : phase === 'waiting' ? 'Between rounds' : 'In lobby';
+      ? `Raundas ${round.number}${state.match ? ` / ${state.match.rounds}` : ''}${battle && mine ? (mine.role === 'writer' ? ' · Rašytojas' : ' · Spėjikas') : ''}`
+      : phase === 'finished' ? 'Žaidimas baigtas / Finished' : phase === 'waiting' ? 'Tarp raundų' : 'Laukiama / Lobby';
     battleStatus.hidden = !battle || !team;
     if (battle && team) {
       battleStatus.dataset.team = team;
-      element(battleStatus, '[data-phone-team]').textContent = `${teamName(team)} team`;
-      element(battleStatus, '[data-phone-score]').textContent = `Score ${battle.scores[team]}`;
+      element(battleStatus, '[data-phone-team]').textContent = `${localizedTeam(team)}`;
+      element(battleStatus, '[data-phone-score]').textContent = `Taškai ${battle.scores[team]}`;
       element(battleStatus, '.lantern-phone-match-time').hidden = battle.deadline === null;
     }
 
@@ -364,42 +365,42 @@ function mountPhone(app: HTMLElement, id: string) {
       error.textContent = '';
       if (isWriting && mine?.target) {
         const { en, lt } = mine.target;
-        view.innerHTML = `<p class="lantern-kicker">Secret word · Slaptas žodis</p>
-          <h2 class="lantern-target"><span lang="en">${escape(en)}</span><span lang="lt">${escape(lt)}</span></h2>
-          ${hasClues ? `<p><b>Sealed:</b> ${mine.submitted!.map(escape).join(' · ')}</p><p>Watch the shared screen.</p>`
+        view.innerHTML = `<p class="lantern-kicker">✎ Rašytojas / Writer</p>
+          <h2 class="lantern-target"><span lang="lt">${escape(lt)}</span><span lang="en">${escape(en)}</span></h2>
+          ${hasClues ? `<p><b>Pateikta / Sent:</b> ${mine.submitted!.map(escape).join(' · ')}</p><p>Žiūrėk į TV / Watch TV.</p>`
           : `<form data-clues>
-            ${mine.slots === 2 ? '<p class="lantern-footnote" id="lantern-clue-hint">Write two different clues, one word in each field.</p>' : ''}
-            ${Array.from({ length: mine.slots! }, (_, i) => `<label>Clue ${mine.slots === 1 ? '' : i + 1}<input name="clue" ${mine.slots === 2 ? 'aria-describedby="lantern-clue-hint"' : ''} maxlength="${CLUE_LIMIT}" placeholder="One word" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>`).join('')}
-            <button type="submit" class="lantern-primary">Send ${mine.slots === 1 ? 'clue' : 'clues'}</button>
+            <p class="lantern-footnote" id="lantern-clue-hint">${mine.slots === 2 ? 'Du skirtingi žodžiai / Two different words' : 'Vienas žodis / One word'}</p>
+            ${Array.from({ length: mine.slots! }, (_, i) => `<label>Užuomina ${mine.slots === 1 ? '' : i + 1}<input name="clue" aria-describedby="lantern-clue-hint" maxlength="${CLUE_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>`).join('')}
+            <button type="submit" class="lantern-primary">Siųsti / Send</button>
           </form>`}`;
       } else if (review && mine?.target) {
-        view.innerHTML = `<p class="lantern-kicker">Clue review · Užuominų peržiūra</p>
-          <h2 class="lantern-target"><span lang="en">${escape(mine.target.en)}</span><span lang="lt">${escape(mine.target.lt)}</span></h2>
-          <p>Approve the complete grouping to confirm all grey exclusions. Don’t say the clues aloud.</p>
-          <details class="lantern-review-help"><summary>What counts as a duplicate?</summary>
-            <p>Group singular and plural forms, other grammatical forms, word families, spelling variations and direct translations. Leave words that are only related separate. Editing groups resets everyone’s approval.</p>
+        view.innerHTML = `<p class="lantern-kicker">Peržiūra / Review</p>
+          <h2 class="lantern-target"><span lang="lt">${escape(mine.target.lt)}</span><span lang="en">${escape(mine.target.en)}</span></h2>
+          <p>Pasirink pasikartojančias kortas → sujunk → patvirtink. / Select duplicates → group → approve.</p>
+          <details class="lantern-review-help"><summary>Kas kartojasi? / Duplicates?</summary>
+            <p>Sujunk to paties žodžio formas, šaknies žodžius, rašybos variantus ir vertimus. Tik susijusių žodžių nejunk. Pakeitimai atšaukia visus patvirtinimus. / Group forms, word families, spellings and translations; not merely related words. Edits reset approvals.</p>
           </details>
           <ul class="lantern-review-groups" aria-label="Clues to review" data-review-groups></ul>
           <div class="lantern-review-actions">
-            <button type="button" class="lantern-secondary" data-review-merge>Group as duplicates</button>
-            <button type="button" class="lantern-secondary" data-review-split hidden>Separate group</button>
+            <button type="button" class="lantern-secondary" data-review-merge>Sujungti / Group</button>
+            <button type="button" class="lantern-secondary" data-review-split hidden>Atskirti / Separate</button>
           </div>
           <button type="button" class="lantern-primary lantern-vote-button" data-review-approve></button>`;
       } else if (phase === 'review') {
-        view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'Get ready to guess!' : 'Reviewing clues'}</h2>
-          <p>${mine?.role === 'guesser' ? 'Your teammates are reviewing their clues.' : 'Only the writers can review the clues.'}</p>`;
+        view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'Ruoškis spėti! / Get ready!' : 'Užuominų peržiūra / Review'}</h2>
+          <p>${mine?.role === 'guesser' ? 'Lauk, kol bus patvirtintos užuominos. / Wait for approval.' : 'Tik rašytojai peržiūri. / Writers only.'}</p>`;
       } else if (isGuessing) {
-        view.innerHTML = `<p class="lantern-kicker">Your guess · Tavo spėjimas</p><h2>Find the word</h2>
-          <p>One final guess</p>${renderCards(round!.cards, true)}
-          <form data-guess><label>Your answer <span>EN / LT</span><input name="guess" aria-describedby="lantern-guess-hint" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-            <p class="lantern-footnote" id="lantern-guess-hint">Multiple words are OK. Lithuanian accents are optional.</p>
-            <button class="lantern-primary" type="submit">Guess</button>
+        view.innerHTML = `<p class="lantern-kicker">Spėjikas / Guesser</p><h2>Atspėk žodį / Guess</h2>
+          <p>Vienas bandymas / One attempt</p>${renderCards(round!.cards, true)}
+          <form data-guess><label>Atsakymas / Answer <span>LT / EN</span><input name="guess" aria-describedby="lantern-guess-hint" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+            <p class="lantern-footnote" id="lantern-guess-hint">LT / EN; galima be lietuviškų raidžių.</p>
+            <button class="lantern-primary" type="submit">Spėti / Guess</button>
           </form><div class="lantern-guess-actions">
-            <button class="lantern-secondary" data-pass type="button">Give up</button></div>`;
+            <button class="lantern-secondary" data-pass type="button">Pasiduoti / Pass</button></div>`;
       } else if (phase === 'writing') {
-        view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'You’re the guesser' : 'Waiting for your role…'}</h2><p>Watch the lantern while the clues are sealed.</p>`;
+        view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'Tu spėjikas / Guesser' : 'Lauk / Wait'}</h2><p>Lauk užuominų / Wait for clues.</p>`;
       } else if (phase === 'guessing' && round) {
-        view.innerHTML = `<h2>Clues are open</h2><p>Watch the shared screen while your teammate guesses.</p>${renderCards(round.cards, true)}`;
+        view.innerHTML = `<h2>Užuominos atvertos / Clues</h2><p>Lauk spėjimo / Wait for guess.</p>${renderCards(round.cards, true)}`;
       } else if (phase === 'result' && round) {
         view.innerHTML = roundResult(round, undefined, `<div class="lantern-result-voting">
           <button type="button" class="lantern-primary lantern-vote-button" data-next-vote></button>
@@ -407,24 +408,24 @@ function mountPhone(app: HTMLElement, id: string) {
           + (battle ? '' : `<p>Team score: <b>${score(state)}</b></p>`);
       } else if (phase === 'finished' && battle) {
         const { red, blue } = battle.scores;
-        view.innerHTML = `${flame}<h2>${red === blue ? 'It’s a tie!' : red > blue ? 'Red wins!' : 'Blue wins!'}</h2>
-          <p>Red <b>${red}</b> · Blue <b>${blue}</b></p><p>The host can replay without anyone rejoining.</p>`;
+        view.innerHTML = `${flame}<h2>${red === blue ? 'Lygiosios / Tie' : red > blue ? 'Raudoni laimėjo! / Red wins!' : 'Mėlyni laimėjo! / Blue wins!'}</h2>
+          <p>Raudoni <b>${red}</b> · Mėlyni <b>${blue}</b></p><p>Galima žaisti dar kartą / Replay available.</p>`;
       } else if (phase === 'finished') view.innerHTML = matchResult(state);
-      else if (phase === 'waiting') view.innerHTML = `${flame}<h2>Waiting for teammates</h2><p>At least two connected teammates are needed. The match clock keeps running.</p>`;
+      else if (phase === 'waiting') view.innerHTML = `${flame}<h2>Laukiama komandos / Waiting</h2><p>Reikia 2 komandos narių. Laikas nesustoja. / Need 2 teammates.</p>`;
       else if (phase === 'lobby' && state.settings.mode === 'battle') {
-        view.innerHTML = `<p class="lantern-kicker">Team Battle · <span data-lantern-phone-duration></span></p><h2>Choose your team</h2>
-          <p>Pick a side, then wait for the host. Your team stays fixed during the match.</p>
-          <div class="lantern-team-buttons">${LANTERN_TEAMS.map(color => `<button data-join-team="${color}" data-team="${color}" aria-pressed="${color === team}" type="button">${color === team ? '✓ ' : 'Join '}${teamName(color)}</button>`).join('')}</div>
+        view.innerHTML = `<p class="lantern-kicker">Team Battle · <span data-lantern-phone-duration></span></p><h2>Pasirink komandą / Team</h2>
+          <p>Pasirink komandą / Choose a team.</p>
+          <div class="lantern-team-buttons">${LANTERN_TEAMS.map(color => `<button data-join-team="${color}" data-team="${color}" aria-pressed="${color === team}" type="button">${color === team ? '✓ ' : ''}${localizedTeam(color)}</button>`).join('')}</div>
           <p data-lantern-phone-roster></p>`;
       }
-      else view.innerHTML = `${flame}<h2>Ready to play</h2><p>Read the rules below or watch the shared screen. The host starts the game.</p>`;
+      else view.innerHTML = `${flame}<h2>Pasiruošta / Ready</h2><p>Lauk žaidimo pradžios / Wait for start.</p>`;
     }
 
     for (const button of view.querySelectorAll('button')) button.disabled = busy;
     if (phase === 'lobby' && state.settings.mode === 'battle') {
       element(view, '[data-lantern-phone-duration]').textContent = `${state.settings.minutes} min`;
       element(view, '[data-lantern-phone-roster]').textContent = LANTERN_TEAMS.map(color =>
-        `${teamName(color)} ${state!.roster.filter(player => player.team === color).length}`).join(' · ');
+        `${localizedTeam(color)} ${state!.roster.filter(player => player.team === color).length}`).join(' · ');
     }
     if (phase === 'result' && round?.next) {
       const button = element(view, '[data-next-vote]');
@@ -440,7 +441,7 @@ function mountPhone(app: HTMLElement, id: string) {
         element(view, '[data-review-groups]').innerHTML = review.groups.map(group => `<li>
           <button type="button" class="lantern-review-clue" aria-pressed="false" data-group-id="${group.id}" ${group.repeated ? 'data-eliminated' : ''} ${busy ? 'disabled' : ''}>
             <strong>${group.words.map(escape).join(' / ')}</strong>
-            <small>${group.manual ? 'Eliminated · Grouped by writers' : group.repeated ? 'Eliminated · Automatic duplicate' : 'Unique'}</small>
+            <small>${group.manual ? 'Pašalinta / Eliminated' : group.repeated ? 'Pašalinta / Duplicate' : 'Unikali / Unique'}</small>
           </button></li>`).join('');
       }
       for (const tile of view.querySelectorAll<HTMLButtonElement>('[data-group-id]')) {
@@ -452,7 +453,7 @@ function mountPhone(app: HTMLElement, id: string) {
       const { approved, total } = reviewVotes(state);
       const button = element(view, '[data-review-approve]');
       button.setAttribute('aria-pressed', String(review.approved));
-      button.textContent = `${review.approved ? '✓ Approved' : 'Approve grouping'} (${approved}/${total})${review.approved ? ' · Undo' : ''}`;
+      button.textContent = `${review.approved ? '✓ Patvirtinta' : 'Patvirtinti / Approve'} (${approved}/${total})${review.approved ? ' · Undo' : ''}`;
     }
   }
 
@@ -553,5 +554,5 @@ function mountPhone(app: HTMLElement, id: string) {
 export const lanternViews = {
   display: mountDisplay,
   player: mountPhone,
-  directory: { title: 'Clue Lantern rooms', lead: 'Light the way. Find the word. Play cooperatively with 3–8, or race another team with 4–8.' },
+  directory: { title: 'Clue Lantern', lead: 'Užuominomis atspėk žodį. / Guess the word from clues.' },
 };

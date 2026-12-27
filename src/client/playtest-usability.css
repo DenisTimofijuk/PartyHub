@@ -1,0 +1,58 @@
+.quick-help { margin: .5rem 0; color: inherit; }
+.quick-help summary { cursor: pointer; min-height: 44px; padding: .65rem .3rem; font-weight: 850; }
+.quick-help summary small { font-size: .78em; font-weight: 600; opacity: .8; }
+.quick-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .45rem; list-style: none; padding: 0; margin: .5rem 0; }
+.quick-steps li { min-width: 0; padding: .5rem; border: 1px solid #d5a66650; background: #29173d; color: #fff7ea; border-radius: .65rem; text-align: center; }
+.quick-steps strong, .quick-steps small { display: block; line-height: 1.25; }
+.quick-steps small { font-size: .78em; color: #e0cadb; margin-top: .2rem; }
+.quick-visual { display: grid; place-content: center; min-height: 3rem; font-size: 1.15rem; font-weight: 900; color: #ffda83; margin-bottom: .35rem; }
+.quick-visual svg { width: 100%; max-height: 7rem; background: #fff9ee; border-radius: .4rem; }
+.quick-steps:has(svg) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.sound-role { display: flex; align-items: center; gap: .5rem; padding: .4rem .55rem; margin: 0 0 .4rem; border: 1px solid #67ccbc70; background: #16483d; border-radius: .6rem; }
+.sound-role[data-secret] { background: #582c40; border-color: #f39f8577; }
+.sound-role strong { display: block; font-size: 1.1rem; }
+.sound-role small { display: block; opacity: .85; font-size: .78rem; }
+.sound-role-icon { font-size: 1.45rem; }
+@media (max-width: 36rem) {
+  body.partyhub-phone:not(.room-entry) #app { width: calc(100% - .5rem); max-width: none; padding: .3rem 0 .8rem; }
+  body.partyhub-phone:not(.room-entry) #app > .panel,
+  body.partyhub-phone:not(.room-entry) #app #lantern-console,
+  body.partyhub-phone:not(.room-entry) #app #sound-phone-panel { padding: .45rem; }
+  body.partyhub-phone:not(.room-entry) #app > h1 { margin-block: .2rem .45rem; font-size: clamp(1.3rem, 6vw, 2rem); }
+  body.partyhub-phone:not(.room-entry) #app > .eyebrow { font-size: .65rem; }
+  body.partyhub-phone:not(.room-entry) #app .back { margin-bottom: .25rem; }
+  body.partyhub-phone:not(.room-entry) #app .quick-steps { grid-template-columns: 1fr; }
+  body.partyhub-phone:not(.room-entry) #app .quick-visual svg { max-height: 8rem; }
+  body.partyhub-phone:not(.room-entry) #app .pictures-board[data-picture-images] { margin-inline: 0; }
+  body.partyhub-phone:not(.room-entry) #app .lantern-phone-emblem { display: none; }
+  body.partyhub-phone:not(.room-entry) #app.lantern-phone h1 { width: auto; }
+  .partyhub-phone.phone-driving .quick-help { display: none; }
+}
+#sketch-target small, #sketch-component small { display: block; font-size: .73em; font-weight: 650; color: #dec6d8; margin-top: .12em; }
+#sketch-target, #sketch-component { overflow-wrap: anywhere; }
+.sound-phone .sound-role small, .sound-phone .sound-helper small { font-size: .78rem; }
+.sketch-display .lead:has(.quick-steps) { max-width: 46rem; }
+
+.library-description small { display: block; font-size: .73em; color: #dec6d8; }
+.library-browse .library-browse-label { font-size: 1em; line-height: 1; text-align: center; }
+.library-browse-label small { display: block; font-size: .58em; margin-top: .13em; }
+.quick-example { font-size: .75rem; font-weight: 850; color: #e8c89b; margin: .25rem 0 0; }
+.quick-example small { font-size: .9em; font-weight: 600; }
+.quick-visual:has(svg) { display: block; min-width: 0; }
+@media (max-width: 36rem) {
+  body.partyhub-phone:not(.room-entry) > .site-header { display: none; }
+  body.partyhub-phone:not(.room-entry) #app .room-nav { align-items: center; gap: .3rem; }
+  body.partyhub-phone:not(.room-entry) #app .picture-rules-button { padding-inline: .5rem; gap: .25rem; }
+  body.partyhub-phone:not(.room-entry) #app .picture-rules-button small,
+  body.partyhub-phone:not(.room-entry) #app .back small { font-size: .72em; }
+  body.partyhub-phone:not(.room-entry) #app .sound-scene-center { padding: .3rem 0; }
+  body.partyhub-phone:not(.room-entry) #app .sound-scene-center .sound-emblem { width: 4.5rem; padding: .75rem; }
+  body.partyhub-phone:not(.room-entry) #app .sound-phone-meta { margin-block: .2rem; }
+  body.partyhub-phone:not(.room-entry) #app .sketch-tip { line-height: 1.25; }
+}
+
+@media (max-width: 36rem) {
+  body.partyhub-phone:not(.room-entry) #app #player-status:not(.entry-error) { margin-block: .15rem; font-size: .79rem; }
+  body.partyhub-phone:not(.room-entry) #app .lantern-phone-meta { margin-bottom: .3rem; }
+  body.partyhub-phone:not(.room-entry) #app .sound-role { margin-bottom: .2rem; }
+}

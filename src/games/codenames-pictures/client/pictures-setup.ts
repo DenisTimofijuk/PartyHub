@@ -2,19 +2,19 @@ import { shuffleIcon } from '../../../client/shuffle-icon.js';
 import { PICTURE_CARD_COUNT, PICTURE_MIN_PLAYERS, PICTURE_TEAMS, picturesReady, type PictureSetup } from '../shared/codenames-pictures.js';
 import type { connectRoom } from '../../../client/rooms.js';
 
-export const teamName = { red: 'Red', blue: 'Blue' } as const;
+export const teamName = { red: 'Raudoni / Red', blue: 'Mėlyni / Blue' } as const;
 
 export const setupPanel = `
   <div class="picture-setup">
     <p id="picture-readiness" class="muted" role="status">Waiting for team setup…</p>
     <div class="picture-setup-actions">
       <div class="picture-randomize room-shuffle" hidden>
-        <span id="picture-randomize-label">Randomize Teams &amp; Spymasters</span>
+        <span id="picture-randomize-label">Maišyti / Shuffle</span>
         <button id="picture-randomize" class="room-button" type="button" aria-labelledby="picture-randomize-label" disabled>
           ${shuffleIcon}
         </button>
       </div>
-      <button id="picture-start" class="room-button" type="button" disabled hidden>Start Game</button>
+      <button id="picture-start" class="room-button" type="button" disabled hidden>Pradėti / Start</button>
     </div>
     <p id="picture-deck-status" class="muted" hidden></p>
     <p id="picture-setup-feedback" class="status" role="status" hidden></p>
@@ -60,12 +60,12 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
     deckStatus.textContent = !setup || deckStatus.hidden ? '' : `Using numbered cards: ${setup.pictureCount}/${PICTURE_CARD_COUNT} pictures available.`;
     app.querySelector('#picture-readiness')!.textContent = !setup ? 'Waiting for team setup…'
       : setup.phase === 'playing' ? 'Game started. Teams and roles are locked.'
-      : picturesReady(setup) ? 'Both teams are ready.'
-      : 'Each team needs a connected spymaster and at least one connected operative.';
+      : picturesReady(setup) ? 'Komandos pasiruošusios / Ready'
+      : 'Kiekvienai komandai reikia vado ir agento. / Each team needs a leader and operative.';
     for (const team of PICTURE_TEAMS) {
       const current = setup?.[team];
       app.querySelector(`#picture-status-${team}`)!.textContent = !current || setup.phase === 'playing' ? ''
-        : current.ready ? 'Ready' : 'Not ready';
+        : current.ready ? 'Pasiruošta / Ready' : 'Nepasiruošta / Not ready';
       const list = app.querySelector(`#picture-roster-${team}`)!;
       list.replaceChildren(...(current?.players.map(player => {
         const row = document.createElement('li');
@@ -73,12 +73,12 @@ export function mountPicturesSetup(app: HTMLElement, socket: ReturnType<typeof c
         name.textContent = player.nickname;
         const label = document.createElement('span');
         label.className = 'readiness-badge';
-        const role = player.role === 'operative' ? 'Operative' : 'Spymaster';
+        const role = player.role === 'operative' ? 'Agentas / Operative' : 'Vadas / Spymaster';
         label.textContent = role;
         const presence = document.createElement('span');
         presence.className = 'picture-presence';
         presence.dataset.connected = String(player.connected);
-        presence.textContent = player.connected ? 'Connected' : 'Offline';
+        presence.textContent = player.connected ? 'Prisijungęs' : 'Atsijungęs / Offline';
         row.append(name, label, presence);
         return row;
       }) ?? []));

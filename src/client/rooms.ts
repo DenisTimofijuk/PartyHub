@@ -36,18 +36,18 @@ export interface DirectoryView {
 
 export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, lead, actions }: DirectoryView) {
   const { name, api, hostPrefix } = ROOM_GAMES[game];
-  const back = '<a class="back" href="/">← All games</a>';
+  const back = '<a class="back" href="/">← Visi žaidimai / All games</a>';
   document.title = `${title} · PartyHub`;
   app.innerHTML = `
     <nav class="room-nav">${back}${actions?.markup ?? ''}</nav>
     <p class="eyebrow">${name}</p>
     <h1>${title}</h1>
     <p class="lead">${lead}</p>
-    <button class="room-button entry-primary" type="button" id="create-room">Host room</button>
+    <button class="room-button entry-primary" type="button" id="create-room">Kurti kambarį / Host room</button>
     <p id="directory-message" class="status" role="status"></p>
     <section class="panel room-directory" aria-label="Hosted rooms">
-      <h2>Hosted rooms</h2>
-      <ul class="roster" id="room-list"><li>Loading rooms…</li></ul>
+      <h2>Kambariai / Rooms</h2>
+      <ul class="roster" id="room-list"><li>Kraunama… / Loading…</li></ul>
     </section>`;
   actions?.mount(app);
   mountRoomEntry(app, game, 'Loading rooms…');
@@ -77,14 +77,14 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
         const row = document.createElement('li');
         row.className = 'room-row';
         const label = document.createElement('strong');
-        label.textContent = `Room ${room.id.toUpperCase()} · ${room.players} connected`;
+        label.textContent = `Kambarys ${room.id.toUpperCase()} · ${room.players} žaid.`;
         const display = document.createElement('a');
         display.href = roomPath(game, room.id);
-        display.textContent = 'Open display';
+        display.textContent = 'Ekranas / Display';
         display.className = 'entry-secondary';
         const phone = document.createElement('a');
         phone.href = roomPath(game, room.id, true);
-        phone.textContent = 'Join as player';
+        phone.textContent = 'Prisijungti / Join';
         phone.className = 'entry-secondary';
         const links = document.createElement('div');
         links.className = 'entry-room-actions';
@@ -94,7 +94,7 @@ export function mountRoomDirectory(app: HTMLElement, game: RoomGame, { title, le
       }));
       if (!rooms.length) {
         const empty = document.createElement('li');
-        empty.textContent = 'No rooms yet.';
+        empty.textContent = 'Kambarių nėra / No rooms yet';
         list.append(empty);
       }
     } catch {
@@ -175,7 +175,7 @@ export function mountEndRoom(app: HTMLElement, socket: ReturnType<typeof connect
   socket.on('room:role', host => { isHost = host; updateEndButtons(); });
   socket.on('disconnect', updateEndButtons);
   endButtons.forEach(button => button.addEventListener('click', async () => {
-    if (ending || !socket.connected || !isHost || !window.confirm('End this room and disconnect everyone in it?')) return;
+    if (ending || !socket.connected || !isHost || !window.confirm('Uždaryti kambarį ir atjungti visus? / End room and disconnect everyone?')) return;
     ending = true;
     updateEndButtons();
     try {

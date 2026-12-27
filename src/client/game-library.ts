@@ -4,24 +4,24 @@ import './game-library.css';
 
 const details: Record<RoomGame, { description: string; players: string; style: string; genre: string }> = {
   'micro-racing': {
-    description: 'Steer with your phone and race to the finish!',
-    players: '1–8 players', style: 'Fast-paced', genre: 'Racing',
+    description: 'Lenktyniauk valdydamas telefonu! / Race with your phone!',
+    players: '1–8 žaid.', style: 'Greitas / Fast', genre: 'Lenktynės / Racing',
   },
   'codenames-pictures': {
-    description: 'Give clever clues and lead your team to the right pictures.',
-    players: '4+ players', style: 'Two teams', genre: 'Deduction',
+    description: 'Užuominomis raskite savo kortas. / Find your team’s cards.',
+    players: '4+ žaid.', style: '2 komandos', genre: 'Dedukcija / Deduction',
   },
   'split-sketch': {
-    description: 'Draw a piece on your phone. Can your guesser name the picture?',
-    players: '2–8 players', style: 'Co-op or Team Battle', genre: 'Drawing',
+    description: 'Nupiešk dalį, atspėk visumą. / Draw a part, guess the whole.',
+    players: '2–8 žaid.', style: 'Kartu / Teams', genre: 'Piešimas / Drawing',
   },
   'sound-sabotage': {
-    description: 'Listen carefully. One player is secretly misleading your team!',
-    players: '2–8 players', style: 'Hidden role', genre: 'Sound guessing',
+    description: 'Klausyk, atspėk vietą. / Listen and guess the place.',
+    players: '2–8 žaid.', style: 'Slaptas vaidmuo', genre: 'Garsai / Sounds',
   },
   'clue-lantern': {
-    description: 'Give unique clues and guess the word before the lantern goes dark!',
-    players: '3–8 players', style: 'Cooperative or Team Battle', genre: 'Word game',
+    description: 'Duok užuominų, atspėk žodį. / Give clues, guess the word.',
+    players: '3–8 žaid.', style: 'Kartu / Teams', genre: 'Žodžiai / Words',
   },
 };
 
@@ -36,6 +36,10 @@ const icon = (name: keyof typeof icons) =>
 const cover = (id: RoomGame) => `/game-covers/${id}.webp`;
 
 // Let CSS reserve each slot from the full catalog, including when text wraps or fonts fall back.
+const descriptionMarkup = (value: string) => {
+  const [lt, en] = value.split(" / ");
+  return `<span lang="lt">${lt}</span><small lang="en">${en}</small>`;
+};
 const copySlot = (value: (id: RoomGame) => string) =>
   `<span data-library-current></span>${roomGames.map(id => `<span class="library-copy-sizer" aria-hidden="true">${value(id)}</span>`).join('')}`;
 
@@ -46,7 +50,7 @@ export function mountGameLibrary(app: HTMLElement) {
     <p class="library-loading" role="status">Loading Game Library…</p>
     <header class="library-sign">
       <h1 class="library-brand"><i aria-hidden="true"></i>Party<span>Hub</span><i aria-hidden="true"></i></h1>
-      <p>Multiplayer party games</p>
+      <p>Vakarėlių žaidimai / Party games</p>
     </header>
     <div class="library-lights" aria-hidden="true"></div>
     <section class="library-preview" aria-label="Selected game">
@@ -54,12 +58,12 @@ export function mountGameLibrary(app: HTMLElement) {
       <div class="library-game-info">
         <div class="library-copy" aria-live="polite">
           <h2 class="library-title">${copySlot(id => ROOM_GAMES[id].name)}</h2>
-          <p class="library-description">${copySlot(id => details[id].description)}</p>
+          <p class="library-description">${copySlot(id => descriptionMarkup(details[id].description))}</p>
         </div>
         <ul class="library-meta">
           ${(['players', 'style', 'genre'] as const).map(key => `<li>${icon(key)}<span data-meta="${key}">${copySlot(id => details[id][key])}</span></li>`).join('')}
         </ul>
-        <a class="library-browse">Browse rooms <span aria-hidden="true">›</span></a>
+        <a class="library-browse"><span class="library-browse-label">Kambariai <small lang="en">Browse rooms</small></span><span aria-hidden="true">›</span></a>
       </div>
     </section>
     <section class="library-collection" aria-labelledby="library-label">
@@ -103,10 +107,10 @@ export function mountGameLibrary(app: HTMLElement) {
     boxes[selected].setAttribute('data-edge-glow', '');
     boxes[selected].tabIndex = 0;
     title.textContent = game.name;
-    description.textContent = details[id].description;
+    description.innerHTML = descriptionMarkup(details[id].description);
     image.src = cover(id);
     browse.href = game.path;
-    browse.setAttribute('aria-label', `Browse rooms for ${game.name}`);
+    browse.setAttribute('aria-label', `Kambariai / Browse rooms: ${game.name}`);
     for (const item of meta) {
       item.querySelector('[data-library-current]')!.textContent = details[id][item.dataset.meta as 'players' | 'style' | 'genre'];
     }

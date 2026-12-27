@@ -1,15 +1,15 @@
 import type { PictureCell, PictureKey } from '../shared/codenames-pictures.js';
 
 export const cellLabels: Record<PictureCell, { symbol: string; name: string }> = {
-  red: { symbol: 'R', name: 'Red' },
-  blue: { symbol: 'B', name: 'Blue' },
-  neutral: { symbol: 'N', name: 'Neutral' },
-  assassin: { symbol: 'X', name: 'Assassin' },
+  red: { symbol: 'R', name: 'Raudona / Red' },
+  blue: { symbol: 'B', name: 'Mėlyna / Blue' },
+  neutral: { symbol: 'N', name: 'Neutrali / Neutral' },
+  assassin: { symbol: 'X', name: 'Žudikas / Assassin' },
 };
 
 export const keyPanel = `
   <section class="picture-key" id="picture-key" aria-labelledby="picture-key-title" hidden>
-    <h2 id="picture-key-title">Private spymaster key</h2>
+    <h2 id="picture-key-title">Slaptas raktas / Private key</h2>
     <p class="picture-key-legend muted">
       ${Object.values(cellLabels).map(({ symbol, name }) => `<span><strong>${symbol}</strong> ${name}</span>`).join('')}
     </p>

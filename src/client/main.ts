@@ -17,6 +17,8 @@ import '../games/split-sketch/client/style.css';
 import '../games/split-sketch/client/sketch-studio.css';
 import './library-theme.css';
 import './room-entry.css';
+import './playtest-usability.css';
+import { quickStartHelp } from './quick-start.js';
 
 type RoomView = (app: HTMLElement, id: string) => void;
 const views: Record<RoomGame, {
@@ -38,9 +40,12 @@ const directory = readDirectoryPath(path);
 
 if (room) {
   const game = views[room.game];
+  if (room.phone) document.body.classList.add('partyhub-phone');
   (room.phone ? game.player : game.display)(app, room.id);
+  if (room.phone && room.game !== 'clue-lantern' && room.game !== 'codenames-pictures') app.insertAdjacentHTML('beforeend', quickStartHelp(room.game));
 } else if (directory) {
   mountRoomDirectory(app, directory, views[directory].directory);
+  if (directory !== 'codenames-pictures') app.insertAdjacentHTML('beforeend', quickStartHelp(directory));
 } else {
   mountGameLibrary(app);
 }

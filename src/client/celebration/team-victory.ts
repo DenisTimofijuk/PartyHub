@@ -22,7 +22,7 @@ export function mountTeamVictory(stage: HTMLElement, gameName: string, useLibrar
   stage.classList.add('team-victory');
   stage.innerHTML = `
     <canvas class="victory-fireworks" aria-hidden="true" hidden></canvas>
-    <p class="victory-time" aria-hidden="true">TIME’S UP!</p>
+    <p class="victory-time" aria-hidden="true">LAIKAS BAIGĖSI!</p>
     <div class="victory-content">
       <header class="victory-heading">
         <div class="victory-prize" aria-hidden="true">
@@ -30,7 +30,7 @@ export function mountTeamVictory(stage: HTMLElement, gameName: string, useLibrar
           <img class="celebration-trophy" src="${trophy}" alt="" width="220" height="202">
           <span class="victory-sparkle"></span>
         </div>
-        <p class="victory-kicker"><span class="victory-game-name"></span> <span>·</span> Team Battle</p>
+        <p class="victory-kicker"><span class="victory-game-name"></span> <span>·</span> Komandų kova</p>
         <h2 id="victory-title" aria-live="polite"></h2>
         <svg class="victory-underline" viewBox="0 0 360 28" aria-hidden="true">
           <path d="M7 6Q179 36 353 6" fill="none" stroke="#dc882b" stroke-width="8" stroke-linecap="round"/>
@@ -43,9 +43,9 @@ export function mountTeamVictory(stage: HTMLElement, gameName: string, useLibrar
           ${teams.map(team => `<section class="victory-card edge-glow" data-team="${team}" aria-labelledby="victory-${team}">
             <span class="edge-glow-sweep" aria-hidden="true"></span>
             <div class="victory-rank"><span class="celebration-ribbon"></span></div>
-            <h3 id="victory-${team}">Team ${team === 'red' ? 'Red' : 'Blue'}</h3>
+            <h3 id="victory-${team}">${team === 'red' ? 'Raudoni / Red' : 'Mėlyni / Blue'}</h3>
             <p class="victory-points"><span aria-hidden="true"></span><span class="victory-final-score"></span></p>
-            <p class="victory-unit">Correct guesses</p>
+            <p class="victory-unit">Teisingi spėjimai / Correct</p>
             <ul class="victory-names" aria-label="Players"></ul>
           </section>`).join('')}
         </div>
@@ -126,14 +126,14 @@ export function mountTeamVictory(stage: HTMLElement, gameName: string, useLibrar
     winner = final.scores.red === final.scores.blue ? 'tie' : final.scores.red > final.scores.blue ? 'red' : 'blue';
     stage.dataset.winner = winner;
     stage.classList.toggle('victory-font-ready', fontReady);
-    title.textContent = winner === 'tie' ? 'IT’S A TIE!' : winner === 'red' ? 'RED WINS!' : 'BLUE WINS!';
+    title.textContent = winner === 'tie' ? 'LYGIOSIOS!' : winner === 'red' ? 'RAUDONI LAIMĖJO!' : 'MĖLYNI LAIMĖJO!';
     const intro = playing === final.key && !motion.matches;
     for (const { team, card, rank, ribbon, points, finalScore, names } of cards) {
       const highlighted = winner === 'tie' || winner === team;
       card.classList.toggle('victory-highlight', highlighted);
       card.removeAttribute('data-edge-glow');
       rank.hidden = !highlighted;
-      ribbon.textContent = winner === 'tie' ? 'Tied' : 'Winner';
+      ribbon.textContent = winner === 'tie' ? 'Lygiosios' : 'Laimėtojai';
       const score = final.scores[team];
       finalScore.textContent = String(score);
       if (intro) stopScores.push(countUp(points, score, 910, 770));

@@ -31,12 +31,12 @@ export function playPanel(phone = false) {
     <p class="muted picture-consensus" hidden></p>
     <p class="picture-countdown" role="status" hidden></p>
     ${phone ? `<form class="picture-clue-form" hidden>
-      <label>Clue word <input name="word" placeholder="One word" maxlength="40" autocomplete="off" required></label>
-      <label>Count <input name="count" type="number" inputmode="numeric" min="1" max="8" value="1" required></label>
-      <button type="submit">Give clue</button>
+      <label>Užuomina / Clue <input name="word" placeholder="Vienas žodis" maxlength="40" autocomplete="off" required></label>
+      <label>Kiekis <input name="count" type="number" inputmode="numeric" min="1" max="8" value="1" required></label>
+      <button type="submit">Pateikti / Give clue</button>
     </form>
-    <button class="room-button picture-end-turn" type="button" aria-pressed="false" hidden>End turn</button>`
-      : '<button class="room-button picture-return" type="button" hidden>Return to Lobby</button>'}
+    <button class="room-button picture-end-turn" type="button" aria-pressed="false" hidden>Baigti ėjimą / End turn</button>`
+      : '<button class="room-button picture-return" type="button" hidden>Į laukiamąjį / Lobby</button>'}
     <p class="status picture-play-feedback" role="status" hidden></p>
   </section>`;
 }
@@ -91,7 +91,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
     }
     if (actionStatus) {
       // Use the same eligibility as the clue form and card controls, not just team colour.
-      const action = editableClue() ? 'Your turn to give a clue.' : editableVote() ? 'Your turn to guess.' : '';
+      const action = editableClue() ? 'Tavo eilė: duok užuominą / Give a clue' : editableVote() ? 'Tavo eilė: spėk / Guess' : '';
       playerPanel?.toggleAttribute('data-edge-glow', Boolean(action));
       if (state && player) haptics?.update(`${state.roundId}:${state.turn}:${state.stage}`, Boolean(action));
       if (actionStatus.textContent !== action) actionStatus.textContent = action;
@@ -174,17 +174,17 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) if (element) element.textContent = '';
       return;
     }
-    if (red) red.textContent = `Red agents: ${state.remainingAgents.red}`;
-    if (blue) blue.textContent = `Blue agents: ${state.remainingAgents.blue}`;
+    if (red) red.textContent = `Raudoni / Red: ${state.remainingAgents.red}`;
+    if (blue) blue.textContent = `Mėlyni / Blue: ${state.remainingAgents.blue}`;
     guesses.hidden = state.stage !== 'guess';
-    guesses.textContent = `Guesses left: ${state.guessesLeft}`;
+    guesses.textContent = `Liko spėjimų: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];
     if (turn) {
       turn.hidden = Boolean(state.result);
-      turn.textContent = state.stage === 'clue' ? `${team} to give a clue` : `${team} to guess`;
+      turn.textContent = state.stage === 'clue' ? `${team}: užuomina` : `${team}: spėja`;
     }
     result.hidden = !state.result;
-    winner.textContent = state.result ? `${teamName[state.result.winner]} wins!` : '';
+    winner.textContent = state.result ? `${teamName[state.result.winner]} laimėjo! / Wins!` : '';
     reason.textContent = state.result?.reason === 'agents' ? 'All their agents were found.'
       : state.result?.reason === 'assassin' ? `${team} revealed the assassin.` : '';
     clue.hidden = !state.clue || Boolean(state.result);

@@ -1,3 +1,4 @@
+import type { LanternTeam } from '../shared/lantern.js';
 import type { LanternState } from '../shared/lantern.js';
 
 export const flame = `<picture>
@@ -52,9 +53,11 @@ export function reviewVotes(state: Pick<LanternState, 'roster' | 'round'>) {
 }
 export function reviewProgress(state: Pick<LanternState, 'roster' | 'round'>) {
   const { approved, total } = reviewVotes(state);
-  return total ? `${approved} of ${total} writers approved` : 'No writers connected';
+  return total ? `${approved}/${total} patvirtino / approved` : 'Nėra rašytojų / No writers';
 }
 export function nextVoteLabel(next: { ready: number; total: number }, final = false) {
-  return `${final ? 'Final results' : 'Next round'} (${next.ready}/${next.total} ready)`;
+  return `${final ? 'Rezultatai / Results' : 'Kitas raundas / Next round'} (${next.ready}/${next.total} pasiruošę)`;
 }
-export const outcomeLabels = { correct: 'Word found!', wrong: 'Not this time', pass: 'Passed', timeout: 'Time’s up', empty: 'No clues submitted', 'all-eliminated': 'All clues eliminated' };
+export const outcomeLabels = { correct: 'Atspėta! / Correct!', wrong: 'Nepavyko / Wrong', pass: 'Praleista / Passed', timeout: 'Laikas baigėsi / Time’s up', empty: 'Nėra užuominų / No clues', 'all-eliminated': 'Visos pašalintos / All eliminated' };
+
+export const localizedTeam = (team: LanternTeam) => team === 'red' ? 'Raudoni / Red' : 'Mėlyni / Blue';
