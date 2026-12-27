@@ -3,6 +3,7 @@ import { loadLibraryFonts, libraryDisplayFont, librarySignFont } from './library
 import './game-library.css';
 
 const details: Record<RoomGame, { description: string; players: string; style: string; genre: string }> = {
+  'music-timeline': { description: 'Klausyk ir rask dainos vietą laike. / Place songs in time.', players: '2–8 žaid.', style: 'Eilėmis / Turns', genre: 'Muzika / Music' },
   'micro-racing': {
     description: 'Lenktyniauk valdydamas telefonu! / Race with your phone!',
     players: '1–8 žaid.', style: 'Greitas / Fast', genre: 'Lenktynės / Racing',

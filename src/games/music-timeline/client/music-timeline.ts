@@ -1,0 +1,206 @@
+import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
+import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
+import { loadLibraryFonts, libraryDisplayFont } from '../../../client/library-fonts.js';
+import { quickStart } from '../../../client/quick-start.js';
+import { createTurnHaptics } from '../../../client/turn-haptics.js';
+import { startFireworks } from '../../../client/celebration/effects.js';
+import trophy from '../../../client/celebration/trophy.svg?url';
+import { timelineHandSize, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
+
+const game = 'music-timeline';
+const path = '/music-timeline';
+const esc = (v: string) => v.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+const find = <T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string) => parent.querySelector<T>(selector)!;
+function theme(app: HTMLElement) {
+  document.body.classList.add('timeline-room', 'timeline-loading');
+  const label = document.createElement('p'); label.className = 'timeline-loader'; label.textContent = 'Kraunama… / Loading…'; app.before(label);
+  void loadLibraryFonts(libraryDisplayFont).then(([ready]) => {
+    document.body.classList.toggle('timeline-fallback', !ready); document.body.classList.remove('timeline-loading'); label.remove();
+  });
+}
+function clock(node: HTMLElement) {
+  let timer: number | undefined;
+  const clear = () => { window.clearInterval(timer); node.textContent = ''; };
+  window.addEventListener('pagehide', clear);
+  return (state?: TimelineState) => {
+    clear(); if (!state || state.deadline === null || state.phase !== 'turn') return;
+    const start = performance.now(), remaining = state.deadline - state.serverNow;
+    const tick = () => {
+      const sec = Math.max(0, Math.ceil((remaining - (performance.now() - start))/1000));
+      node.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2,'0')}`;
+    };
+    tick(); timer = window.setInterval(tick, 200);
+  };
+}
+const art = (song: TimelineSong) => song.cover ? `<img alt="" src="${esc(song.cover)}" width="100" height="100">` : '<span class="timeline-record" aria-hidden="true">♫</span>';
+function songCard(song: TimelineSong, extra = '') {
+  return `<article class="timeline-song ${extra}" data-song="${esc(song.id)}">${art(song)}<strong class="timeline-year">${song.year}</strong><b>${esc(song.title)}</b><small>${esc(song.artist)}</small></article>`;
+}
+const outcomes = {correct:'Teisingai! / Correct!', wrong:'Ne visai! / Wrong placement', timeout:'Laikas baigėsi / Time’s up'};
+function resultMarkup(state: TimelineState) {
+  const r = state.result;
+  return r ? `<div class="timeline-reveal" data-outcome="${r.outcome}">${art(r.song)}<div><p>${outcomes[r.outcome]} · ${esc(r.nickname)}</p><h2>${esc(r.song.title)}</h2><p>${esc(r.song.artist)} · <b>${r.song.year}</b></p></div></div>` : '';
+}
+function mountDisplay(app: HTMLElement, id: string) {
+  app.classList.add('timeline-app','timeline-tv');
+  document.title = 'Music Timeline · PartyHub';
+  app.innerHTML = `<header class="timeline-header"><div><a href="/">Party<strong>Hub</strong></a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1></div><div class="timeline-turn"><strong id="timeline-active"></strong><strong id="timeline-clock"></strong></div><nav><a href="${path}">Kambariai / Rooms</a><button type="button" class="timeline-secondary" data-end-room hidden>Baigti / End room</button></nav></header>
+  <p id="timeline-message" role="status"></p><div class="timeline-main"><section class="timeline-stage"><div id="timeline-scene"></div><div id="timeline-actions"></div><button id="timeline-unlock" hidden>🔊 Įjungti garsą / Enable audio</button></section>
+  <aside class="timeline-aside"><section id="timeline-join"><h2>Prisijunk telefonu / Join</h2><img id="qr" hidden width="280" height="280" alt="Join QR"><p id="qr-status">Ruošiama nuoroda…</p><a id="join-link" hidden></a></section><section><h2>Žaidėjai / Players</h2><ul id="timeline-roster"></ul></section></aside></div>`;
+  theme(app);
+  const socket = connectRoom(game,id); mountEndRoom(app,socket); void showJoinLink(game,id);
+  const scene = find(app,'#timeline-scene'), actions = find(app,'#timeline-actions'), message = find(app,'#timeline-message');
+  const unlock = find<HTMLButtonElement>(app,'#timeline-unlock');
+  const setClock = clock(find(app,'#timeline-clock'));
+  let state: TimelineState | undefined, host = false, rendered = '', stopEffects: (() => void) | undefined, celebrated = -1;
+  let audioKey = '', audio = new Audio(); audio.preload = 'none';
+  function stopAudio() { audio.pause(); audio.removeAttribute('src'); audio.load(); audioKey = ''; unlock.hidden = true; }
+  async function play() {
+    try { await audio.play(); unlock.hidden = true; }
+    catch { if (audioKey) { unlock.hidden = false; message.textContent = 'Paspauskite garso mygtuką / Enable audio on this TV'; } }
+  }
+  audio.addEventListener('error', () => { if (audioKey) { unlock.hidden = false; message.textContent = 'Nepavyko paleisti dainos / Could not play this file'; } });
+  unlock.onclick = () => { if (audioKey) void play(); };
+  function render() {
+    if (!state) return;
+    const s = state, lobby = s.phase === 'lobby', active = s.roster.find(p => p.id === s.active);
+    app.toggleAttribute('data-playing', !lobby);
+    find(app,'#timeline-join').hidden = !lobby;
+    find(app,'#timeline-active').textContent = lobby ? '' : s.phase === 'waiting' ? 'Laukiama / Waiting' : s.phase === 'finished' ? 'Finišas / Finished' : active?.nickname ?? '';
+    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && s.phase === 'turn' ? 'data-active' : ''}><span>${p.online ? '●' : '○'} ${esc(p.nickname)}</span>${!lobby ? `<strong>${s.finalists.includes(p.id) ? p.remaining + ' ♫' : '–'}</strong>` : ''}</li>`).join('');
+    actions.innerHTML = !host ? '' : lobby ? `<button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineHandSize(s.roster.length) + 2 ? 'disabled' : ''}>Pradėti / Start game</button>` : '<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>';
+    const renderKey = JSON.stringify([s.key,s.phase,s.selected,s.cards,s.result,s.winners,s.available,s.issue]);
+    if (renderKey === rendered) return;
+    rendered = renderKey; stopEffects?.(); stopEffects = undefined;
+    if (lobby) {
+      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · 90s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 kortos / cards</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
+    }
+    if (s.phase === 'finished') {
+      const names = s.roster.filter(p => s.winners.includes(p.id)).map(p => esc(p.nickname)).join(' · ');
+      scene.innerHTML = `<div class="timeline-final"><canvas aria-hidden="true" hidden></canvas><img src="${trophy}" alt=""><h2>${s.winners.length > 1 ? 'Lygiosios / Tie' : 'Laimėtojas / Winner'}</h2><strong>${names}</strong>${resultMarkup(s)}</div>`;
+      if (celebrated !== s.key && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        celebrated = s.key; const stop = startFireworks(find<HTMLCanvasElement>(scene,'canvas'), ['#ffd86a','#70e7d4','#df8fe8'],100,true);
+        const t = window.setTimeout(stop,5500); stopEffects = () => { clearTimeout(t); stop(); };
+      }
+      return;
+    }
+    const before = scene.querySelector<HTMLElement>('.timeline-board')?.scrollTop ?? 0;
+    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s) : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.selected ? 'Klausykitės / Listen' : 'Pasirink dainą / Choose a song'}</h2><p>${esc(active?.nickname ?? '')} · ${s.selected ? 'Rask vietą laike / Find its place' : 'Telefonas / Phone'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,s.cards.length))}">${s.cards.map(c => songCard(c,c.id === s.result?.song.id ? 'timeline-latest' : '')).join('')}</div>`;
+    const board = find(scene,'.timeline-board'); board.scrollTop = before;
+    const latest = board.querySelector<HTMLElement>('.timeline-latest'); if (latest) board.scrollTop = Math.max(0, latest.offsetTop - board.clientHeight / 2);
+  }
+  socket.on('connect',() => socket.emit('lobby:watch'));
+  socket.on('room:role', value => { host = value; render(); });
+  socket.on('timeline:state', value => { state = value; setClock(value); render(); });
+  socket.on('timeline:audio', value => {
+    if (!value) { stopAudio(); return; }
+    if (!host) return;
+    const token = value.key + ':' + value.playback; if (token === audioKey) return;
+    stopAudio(); audioKey = token; audio.src = value.url; void play();
+  });
+  socket.on('disconnect',() => { stopAudio(); setClock(); message.textContent = 'Jungiamasi iš naujo… / Reconnecting…'; });
+  socket.on('connect',() => { message.textContent = ''; });
+  actions.onclick = async event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
+    if (!button || button.disabled || !socket.connected) return;
+    if (button.dataset.action === 'lobby' && state?.phase !== 'finished' && !confirm('Nutraukti žaidimą? / End this game?')) return;
+    button.disabled = true;
+    try {
+      const reply = await socket.timeout(4000).emitWithAck(button.dataset.action === 'start' ? 'timeline:start' : 'timeline:lobby');
+      message.textContent = reply.ok ? '' : reply.message;
+    } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
+    finally { button.disabled = false; }
+  };
+  window.addEventListener('pagehide',() => { stopAudio(); stopEffects?.(); });
+}
+function mountPhone(app: HTMLElement,id: string) {
+  app.classList.add('timeline-app','timeline-phone'); document.title = 'Music Timeline · PartyHub';
+  app.innerHTML = `<a class="back" href="${path}">← Kambariai / Rooms</a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1><p id="player-status" role="status"></p>${joinForm('Melomanas')}<section id="waiting" hidden><div class="timeline-phone-meta"><strong id="timeline-name"></strong><strong id="timeline-phone-clock"></strong></div><div class="timeline-phone-panel edge-glow"><span class="edge-glow-sweep" aria-hidden="true"></span><div id="timeline-console"></div><p id="timeline-error" role="status"></p></div></section>`;
+  theme(app);
+  const socket = connectRoom(game,id,true), scene = find(app,'#timeline-console'), panel = find(app,'.timeline-phone-panel'), message = find(app,'#timeline-error');
+  const setClock = clock(find(app,'#timeline-phone-clock')), cues = createTurnHaptics();
+  let joined = false, state: TimelineState | undefined, own: TimelinePrivate | null = null, rendered = '', busy = false, gap = -1, lastKey = -1;
+  function active() { return joined && state?.phase === 'turn' && own?.key === state.key && own.active; }
+  function gapMarkup(s: TimelineState) {
+    return Array.from({length:s.cards.length+1}, (_,i) => {
+      const left = s.cards[i-1]?.year, right = s.cards[i]?.year;
+      return `<button type="button" class="timeline-gap" data-gap="${i}" aria-pressed="${gap === i}"><span>${left ?? '←'} &nbsp; + &nbsp; ${right ?? '→'}</span><small>${i===0 ? 'Prieš / Before' : i===s.cards.length ? 'Po / After' : 'Tarp / Between'}</small></button>${i<s.cards.length ? `<div class="timeline-phone-song"><b>${right}</b> ${esc(s.cards[i].title)}<small>${esc(s.cards[i].artist)}</small></div>` : ''}`;
+    }).join('');
+  }
+  function render() {
+    if (!joined || !state) return;
+    const s = state, canAct = Boolean(active());
+    if (lastKey !== s.key) { lastKey = s.key; gap = -1; message.textContent = ''; busy = false; }
+    cues.update(String(s.key) + s.phase,canAct);
+    panel.toggleAttribute('data-edge-glow',canAct);
+    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,own,busy,gap]);
+    if (key === rendered) return;
+    rendered = key;
+    if (s.phase === 'lobby') { scene.innerHTML = '<h2>Laukiame pradžios / Waiting to start</h2>' + quickStart(game); return; }
+    if (s.phase === 'finished') { scene.innerHTML = `<h2>Žaidimas baigtas / Game over</h2><p>🏆 ${s.roster.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.nickname)).join(' · ')}</p>${resultMarkup(s)}`; return; }
+    if (s.phase === 'result') { scene.innerHTML = resultMarkup(s); return; }
+    if (!own || own.key !== s.key || !canAct) {
+      scene.innerHTML = `<h2>${s.phase === 'waiting' ? 'Laukiame žaidėjų / Waiting' : 'Ne tavo eilė / Wait your turn'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>${own ? `<p>${own.hand.length} ♫ kortos / cards</p>` : ''}`; return;
+    }
+    if (!own.selected) {
+      scene.innerHTML = `<h2>Tavo eilė! <small>Your turn</small></h2><p>Pasirink dainą / Pick a song</p><div class="timeline-hand">${own.hand.map((c,i)=>`<button data-card="${esc(c)}" ${busy?'disabled':''}><span>♫</span>${i+1}</button>`).join('')}</div>`; return;
+    }
+    const scroll = scene.querySelector('.timeline-gaps')?.scrollTop ?? 0;
+    scene.innerHTML = `<h2>Kur ši daina? <small>Where does it fit?</small></h2><div class="timeline-drag-row"><button type="button" data-drag class="timeline-drag" aria-label="Drag song to a timeline gap">♫ <small>Tempk / Drag</small></button><button data-replay class="timeline-secondary" ${busy?'disabled':''}>▶ Pakartoti / Replay</button></div><div class="timeline-gaps">${gapMarkup(s)}</div><button data-place ${busy||gap<0?'disabled':''}>Patvirtinti / Confirm</button>`;
+    find(scene,'.timeline-gaps').scrollTop = scroll;
+  }
+  async function perform(which: 'select'|'replay'|'place', value?: string|number) {
+    if (!active() || busy || !state || !socket.connected) return;
+    busy = true; message.textContent = ''; render();
+    let reply: TimelineReply;
+    try {
+      const key = state.key;
+      reply = which==='select' ? await socket.timeout(4000).emitWithAck('timeline:select',{key,card:String(value)})
+        : which==='replay' ? await socket.timeout(4000).emitWithAck('timeline:replay',{key})
+        : await socket.timeout(4000).emitWithAck('timeline:place',{key,gap:Number(value)});
+      if (!reply.ok) message.textContent = reply.message;
+    } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
+    finally { busy = false; render(); }
+  }
+  scene.addEventListener('click', event => {
+    const b = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!b || b.disabled || !active()) return;
+    if (b.dataset.card) void perform('select',b.dataset.card);
+    else if (b.hasAttribute('data-replay')) void perform('replay');
+    else if (b.dataset.gap !== undefined) { gap = Number(b.dataset.gap); render(); find(scene,`[data-gap="${gap}"]`)?.focus({preventScroll:true}); }
+    else if (b.hasAttribute('data-place') && gap>=0) void perform('place',gap);
+  });
+  // Actual card follows pointer, valid drop zones illuminate; tap/keyboard remains equivalent.
+  let drag: { id: number; ghost: HTMLElement; key: number } | null = null;
+  let target: HTMLElement | null = null;
+  function endDrag(event?: PointerEvent, drop = false) {
+    if (!drag || (event && drag.id !== event.pointerId)) return;
+    const chosen = drop && drag.key === state?.key && target?.dataset.gap !== undefined ? Number(target.dataset.gap) : -1;
+    drag.ghost.remove(); target?.classList.remove('timeline-drop-target'); target = null; drag = null;
+    if (chosen>=0 && active()) { gap=chosen; render(); }
+  }
+  scene.addEventListener('pointerdown', event => {
+    const source = (event.target as Element).closest<HTMLElement>('[data-drag]');
+    if (!source || !active() || busy || drag || event.button!==0) return;
+    event.preventDefault(); const ghost = source.cloneNode(true) as HTMLElement; ghost.classList.add('timeline-ghost'); ghost.style.left=event.clientX+'px'; ghost.style.top=event.clientY+'px'; document.body.append(ghost);
+    drag={id:event.pointerId,ghost,key:state!.key}; source.setPointerCapture(event.pointerId);
+  });
+  scene.addEventListener('pointermove', event => {
+    if(!drag||drag.id!==event.pointerId) return;
+    drag.ghost.style.left=event.clientX+'px'; drag.ghost.style.top=event.clientY+'px';
+    const list=scene.querySelector<HTMLElement>('.timeline-gaps'), bounds=list?.getBoundingClientRect();
+    if(list&&bounds&&event.clientY>bounds.bottom-24&&event.clientY<bounds.bottom+35) list.scrollTop+=14;
+    if(list&&bounds&&event.clientY<bounds.top+24&&event.clientY>bounds.top-35) list.scrollTop-=14;
+    target?.classList.remove('timeline-drop-target');
+    target=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-gap]')??null;
+    target?.classList.add('timeline-drop-target');
+  });
+  scene.addEventListener('pointerup', e=>endDrag(e,true)); scene.addEventListener('pointercancel', e=>endDrag(e)); scene.addEventListener('lostpointercapture', e=>endDrag(e));
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) endDrag(); }); window.addEventListener('blur',()=>endDrag()); window.addEventListener('pagehide',()=>endDrag());
+  function reset() { endDrag(); joined=false; own=null; state=undefined; rendered=''; busy=false; lastKey=-1; cues.reset(); setClock(); panel.removeAttribute('data-edge-glow'); scene.replaceChildren(); }
+  mountPlayerJoin(game,id,socket,name=>{joined=true; find(app,'#timeline-name').textContent=name; render();},reset,reset);
+  socket.on('connect',()=>socket.emit('lobby:watch'));
+  socket.on('timeline:state',value=>{ if(value.key!==state?.key||value.phase!==state?.phase) endDrag(); state=value; setClock(value); render(); });
+  socket.on('timeline:private',value=>{own=value; render();});
+}
+export const timelineViews = { display: mountDisplay, player: mountPhone, directory: { title: 'Music Timeline', lead: 'Klausyk dainų ir rask jų vietą laike. / Listen and place songs in time.' } };

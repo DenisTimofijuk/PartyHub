@@ -11,6 +11,7 @@ A self-hosted multiplayer party game platform for people in the same room. A sha
 | Split Sketch | 2–8 players take turns guessing. Everyone else draws a separate piece, and the shared screen reveals the combined picture. |
 | Clue Lantern | 3–8 players write secret clues. Duplicates are eliminated, and the guesser sees all unique clues at once. Play together or race another team. |
 | Sound Sabotage | 2–8 players (bots fill up to four) choose secret sounds while hidden saboteurs try to mislead the guesser. |
+| Music Timeline | 2–8 players listen to mystery songs, place them on one shared chronological timeline and race to empty their hands. |
 
 No app installation or guest accounts are required. Gameplay runs on a trusted LAN without internet access.
 
@@ -109,6 +110,18 @@ Selection music: [Thinking and Tinkering](https://fablefly-music.itch.io/thinkin
 
 The [content map](src/games/sound-sabotage/server/content/scenarios.json) references the 50 supplied MP3s. There is no runtime internet dependency. The owner supplied the audio and confirmed free use; individual redistributability has not been independently verified. Review the [collection notes](src/games/sound-sabotage/server/content/README.md) before publishing.
 
+### Music Timeline
+
+Use your own authorized MP3 and cover collection; the game runs offline and does not download audio. The starter catalogue covers 120 songs from 1950–2026. Setup:
+
+1. Create `local-assets/music-timeline/001-classic-pop-rock/` (or set `PARTYHUB_MUSIC_DIR` to an absolute directory containing that playlist subdirectory).
+2. Put your MP3s and optional JPEG covers in that subdirectory. The bundled CSV includes the owner’s actual MP3 filenames in column E (`audio_file`); no renaming is needed. Stable template filenames such as `mt001-001.mp3` also work as a fallback. If you change filenames again, copy your edited `001-classic-pop-rock.csv` into the same subdirectory. The bundled CSV supplies the original release year and metadata by stable song ID; the local CSV overrides filenames only.
+3. Restart PartyHub after changing the local collection. The lobby shows the count of available songs and any missing/invalid entries. Start requires at least one starter card, each player's hand, and one replacement card. Missing cover art uses a record icon; missing audio is excluded.
+
+Host the room on your TV and join with 2–8 phones. Hands follow the [original Timeline: Inventions rules](https://cdn.1j1ju.com/medias/26/27/c2-timeline-inventions-rulebook.pdf): 6 songs each for 2–3 players, 5 for 4–5, and 4 for 6–8. A revealed starter song defines the timeline. On your turn, choose one mystery card on your phone to play its recording on the host TV. Replay as needed; the 90-second turn clock keeps running. Drag the selected card onto a gap (or tap it), then confirm. A correct placement adds the song to the shared timeline, including equal years. A wrong or timed-out placement discards that song and deals a new one. With no song selected at timeout, the first card is replaced. At the end of a complete round, the only player with no songs wins; if several empty their hands, only those players draw one more and continue until one wins. If the unused deck runs out when a replacement is required, the fewest cards wins (ties share the result). Players can reconnect with their existing hands and active turn; offline players are skipped at turn boundaries and the room waits when fewer than two contenders are online. The host can return to the lobby and replay. The first player is randomized, rather than asking about ages. The host TV alone plays audio; if the browser blocks it, use **Enable audio**.
+
+For local Docker testing, `npm run docker:run` mounts the music root read-only when present. On TrueNAS, mount the host directory containing playlist subdirectories at `/app/local-assets/music-timeline` (read-only), or set the container's `PARTYHUB_MUSIC_DIR` to its mount target. Music and cover files are excluded from Git and published images. See [the catalogue](data/music-timeline/README.md) for recording/version notes.
+
 ## Publish to Docker Hub and install on TrueNAS
 
 Use a clean checkout of the owner-approved main commit. Confirm the target platform and that the version tag is unused; never replace an existing release with different content. Authenticate locally using Docker Hub's login flow (prefer an access token stored through Docker's credential mechanism):
@@ -118,7 +131,7 @@ docker login -u denistimofijuk
 npm run docker:publish
 ```
 
-`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for all five games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
+`docker:publish` builds the versioned image and runs `docker:smoke` in a temporary container without host ports or local artwork/rules mounts. The smoke check verifies room creation and page routes for all six games and a Socket.IO transport handshake. Publication proceeds only if those checks pass. The separate `docker:build`, `docker:smoke` and `docker:push` commands are also available; use them in that order. The build records the Git revision in the image label. Record the registry digest printed by the push. Tag uniqueness is the publisher's responsibility (enable immutable tags in Docker Hub if available).
 
 After a successful push, install the matching image in TrueNAS Custom App: repository `denistimofijuk/partyhub`, tag `0.1.0` for the first release (use the actual published version thereafter), container port `3000/TCP`, and an available host port, e.g. `3000`. No privileged access or mounts are required for numbered cards. Use the optional read-only mounts above for local artwork and the rulebook. For private images configure pull credentials in TrueNAS. Open the host's LAN IP and mapped port in the browser; set `PARTYHUB_JOIN_ORIGIN` only if needed. Publication and real-device acceptance are separate steps.
 

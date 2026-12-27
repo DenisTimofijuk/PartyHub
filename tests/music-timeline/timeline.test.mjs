@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fixture, signal, until, watch } from '../support/rooms.mjs';
+import { timelineHandSize } from '../../dist/server/games/music-timeline/shared/timeline.js';
+import { fitsYear } from '../../dist/server/games/music-timeline/server/timeline-room.js';
+import { parseCSV, loadTimelineContent } from '../../dist/server/games/music-timeline/server/timeline-content.js';
+
+test('original hand sizes, inclusive chronological placement and CSV quoting', () => {
+  assert.deepEqual([2,3,4,5,6,7,8].map(timelineHandSize),[6,6,5,5,4,4,4]);
+  const cards = [{year:1970},{year:1980},{year:1980}];
+  assert.ok(fitsYear(cards,1960,0)); assert.ok(fitsYear(cards,1975,1));
+  assert.ok(fitsYear(cards,1980,1)); assert.ok(fitsYear(cards,1980,2)); assert.ok(fitsYear(cards,1980,3));
+  assert.equal(fitsYear(cards,1960,2),false); assert.equal(fitsYear(cards,1980,4),false);
+  assert.deepEqual(parseCSV('\uFEFFid,title\r\n1,"A, ""B"""\r\n'),[['id','title'],['1','A, "B"']]);
+});
+test('local CSV overrides only audio filename; missing and traversal entries excluded', t => {
+  const root=mkdtempSync(join(tmpdir(),'timeline-content-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const dir=join(root,'001-classic-pop-rock'); mkdirSync(dir);
+  writeFileSync(join(dir,'local title.mp3'),'fixture');
+  writeFileSync(join(dir,'mt001-001.jpg'),'fixture');
+  writeFileSync(join(root,'outside.mp3'),'fixture');
+  writeFileSync(join(dir,'001-classic-pop-rock.csv'),'id,artist,title,release_year,audio_file,cover_file\nmt001-001,bogus,bogus,2000,local title.mp3,mt001-001.jpg\nmt001-002,bogus,bogus,2000,../outside.mp3,mt001-002.jpg\n');
+  const content=loadTimelineContent(root);
+  assert.equal(content.recordings.length,1); assert.equal(content.recordings[0].year,1950);
+  assert.equal(content.recordings[0].artist,'Nat King Cole'); assert.match(content.recordings[0].audio,/local title.mp3$/);
+  assert.equal(content.issue,'Trūksta / Missing: 119 · Netinkamos / Invalid: 0');
+});
+async function setup(t,n=2,{sameYear=false, turnMs=1200,resultMs=30,count=100}={}) {
+  const dir=mkdtempSync(join(tmpdir(),'timeline-fixture-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const audio=join(dir,'private.mp3'); writeFileSync(audio,Buffer.from('0123456789'));
+  const cover=join(dir,'private.jpg'); writeFileSync(cover,Buffer.from('cover'));
+  const recordings=Array.from({length:count},(_,i)=>({id:'secret-'+i,artist:'Artist '+i,title:'Title '+i,year:sameYear?1980:1900+i,audio,cover}));
+  const f=await fixture(t,'',undefined,undefined,undefined,undefined,undefined,undefined,{content:{recordings,issue:null},random:()=>.999999,turnMs,resultMs});
+  const room=await f.createRoom('/api/music-timeline-rooms');
+  const open=(host=false)=>f.client({auth:{game:'music-timeline',roomId:room.id,hostToken:host?room.hostToken:undefined}});
+  const host=await open(true), spectator=await open();
+  let state; host.on('timeline:state',s=>state=s);
+  await watch(host); await watch(spectator);
+  const clients=[]; const identities=[];
+  for(let i=0;i<n;i++){
+    const socket=await open(), member={socket,private:null};
+    socket.on('timeline:private',p=>member.private=p);
+    await watch(socket);
+    identities.push(await socket.timeout(1000).emitWithAck('player:join',{nickname:'P'+i})); clients.push(member);
+  }
+  const ack=(s,event,...args)=>s.timeout(1000).emitWithAck(event,...args);
+  async function begin(){
+    const next=until(host,'timeline:state',s=>s.phase==='turn');
+    assert.equal((await ack(host,'timeline:start')).ok,true); return next;
+  }
+  const active=()=>clients[Number(state.roster.find(p=>p.id===state.active).nickname.slice(1))];
+  const syncPrivate=async member=>{ if(member.private?.key===state.key&&member.private.active)return member.private; return until(member.socket,'timeline:private',p=>p?.key===state.key&&p.active); };
+  return {...f,room,host,spectator,open,clients,identities,ack,begin,active,syncPrivate,get state(){return state;}};
+}
+test('host-only start, private opaque hands, range playback, rejection of wrong player and stale actions, timeout replacement and reconnect', async t=>{
+  const f=await setup(t,2,{turnMs:550,resultMs:45});
+  let leaks=0; f.spectator.on('timeline:private',()=>leaks++); f.spectator.on('timeline:audio',()=>leaks++);
+  assert.equal((await f.ack(f.spectator,'timeline:start')).ok,false);
+  const s=await f.begin(), active=f.active(), own=await f.syncPrivate(active);
+  assert.equal(s.cards.length,1); assert.equal(s.roster.every(p=>p.remaining===6),true);
+  assert.equal(own.hand.length,6); assert.ok(own.hand.every(id=>!id.includes('secret')));
+  assert.equal(JSON.stringify(s).includes('private.mp3'),false); assert.equal(JSON.stringify(s).includes(own.hand[0]),false);
+  const other=f.clients.find(p=>p!==active);
+  assert.equal((await f.ack(other.socket,'timeline:select',{key:s.key,card:own.hand[0]})).ok,false);
+  const audio=until(f.host,'timeline:audio',Boolean);
+  assert.equal((await f.ack(active.socket,'timeline:select',{key:s.key,card:own.hand[0]})).ok,true);
+  const grant=await audio;
+  const response=await fetch(f.url+grant.url,{headers:{Range:'bytes=2-4'}});
+  assert.equal(response.status,206); assert.equal(await response.text(),'234');
+  assert.equal((await fetch(f.url+'/music-timeline/media/private.mp3')).status,404);
+  assert.equal((await f.ack(active.socket,'timeline:place',{key:s.key,gap:99})).ok,false);
+  const privateNext=signal(active.socket,'disconnect'); active.socket.disconnect(); await privateNext;
+  const index=f.clients.indexOf(active);
+  const resumed=await f.open(); active.socket=resumed;
+  resumed.on('timeline:private',p=>active.private=p); await watch(resumed);
+  assert.equal((await f.ack(resumed,'player:resume',{token:f.identities[index].token})).ok,true);
+  assert.equal(active.private.selected,own.hand[0]);
+  const resultPromise=until(f.host,'timeline:state',r=>r.phase==='result');
+  // Identity shuffle leaves initial song lower than all dealt cards: left of it is wrong.
+  assert.equal((await f.ack(resumed,'timeline:place',{key:s.key,gap:0})).ok,true);
+  const result=await resultPromise;
+  assert.equal(result.result.outcome,'wrong'); assert.equal(result.cards.length,1);
+  assert.equal(result.roster.find(p=>p.id===s.active).remaining,6);
+  assert.equal((await fetch(f.url+grant.url)).status,404);
+  const next=await until(f.host,'timeline:state',p=>p.phase==='turn'&&p.key!==s.key);
+  assert.equal((await f.ack(resumed,'timeline:place',{key:s.key,gap:1})).ok,false);
+  const expired=await until(f.host,'timeline:state',p=>p.phase==='result'&&p.key===next.key);
+  assert.equal(expired.result.outcome,'timeout');
+  assert.equal(expired.roster.find(p=>p.id===next.active).remaining,6);
+  assert.equal(leaks,0);
+  assert.equal((await f.ack(f.host,'timeline:lobby')).ok,true);
+  assert.equal(f.state.phase,'lobby'); assert.equal(f.state.cards.length,0);
+  assert.equal((await fetch(f.url+s.cards[0].cover)).status,404);
+});
+test('equal-turn end condition with one-card playoff, replay and fixed room isolation', async t=>{
+  const f=await setup(t,2,{sameYear:true,resultMs:8,turnMs:1000});
+  await f.begin();
+  const second=await f.createRoom('/api/music-timeline-rooms');
+  const other=await f.client({auth:{game:'music-timeline',roomId:second.id,hostToken:second.hostToken}});
+  const otherState=signal(other,'timeline:state'); await watch(other); assert.equal((await otherState).phase,'lobby');
+  let leaked=0; other.on('timeline:state',()=>leaked++);
+  for(let i=0;i<12;i++){
+    const s=f.state, active=f.active(), own=await f.syncPrivate(active);
+    assert.equal((await f.ack(active.socket,'timeline:select',{key:s.key,card:own.hand[0]})).ok,true);
+    const next=until(f.host,'timeline:state',p=>p.phase==='turn'&&p.key!==s.key);
+    assert.equal((await f.ack(active.socket,'timeline:place',{key:s.key,gap:0})).ok,true);
+    await next;
+  }
+  assert.equal(f.state.cards.length,13);
+  assert.deepEqual(f.state.roster.map(p=>p.remaining),[1,1]);
+  // One finalist succeeds and the other runs out of time.
+  let s=f.state, active=f.active(), own=await f.syncPrivate(active);
+  const winner=s.active;
+  await f.ack(active.socket,'timeline:select',{key:s.key,card:own.hand[0]});
+  const next=until(f.host,'timeline:state',p=>p.phase==='turn'&&p.key!==s.key);
+  await f.ack(active.socket,'timeline:place',{key:s.key,gap:0}); await next;
+  const final=await until(f.host,'timeline:state',p=>p.phase==='finished',2000);
+  assert.deepEqual(final.winners,[winner]); assert.equal(leaked,0);
+  await f.ack(f.host,'timeline:lobby'); const replay=await f.begin();
+  assert.equal(replay.cards.length,1); assert.deepEqual(replay.roster.map(p=>p.remaining),[6,6]);
+  const closed=signal(f.spectator,'room:closed');
+  await f.ack(f.host,'room:end'); await closed; assert.ok(other.connected);
+});
+test('eight players receive four cards and ninth is rejected',async t=>{
+  const f=await setup(t,8);
+  const ninth=await f.open(); assert.equal((await f.ack(ninth,'player:join',{nickname:'Ninth'})).ok,false);
+  const s=await f.begin(); assert.equal(s.roster.length,8); assert.ok(s.roster.every(p=>p.remaining===4));
+});

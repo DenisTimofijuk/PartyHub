@@ -5,6 +5,7 @@ RUN npm ci
 COPY tsconfig*.json vite.config.ts index.html ./
 COPY src ./src
 COPY public ./public
+COPY data/music-timeline/playlists ./data/music-timeline/playlists
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim

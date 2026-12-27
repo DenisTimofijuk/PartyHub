@@ -1,3 +1,5 @@
+import { attachTimelineRoom, type TimelineOptions } from '../games/music-timeline/server/timeline-room.js';
+import { createTimelineMedia, loadTimelineContent } from '../games/music-timeline/server/timeline-content.js';
 import { attachSoundRoom, type SoundTestOptions } from '../games/sound-sabotage/server/sound-room.js';
 import { loadSoundContent } from '../games/sound-sabotage/server/sound-content.js';
 import { attachLanternRoom, type LanternTestOptions } from '../games/clue-lantern/server/lantern-room.js';
@@ -28,7 +30,10 @@ export function createApp(
   sketchDurations?: SketchDurations,
   lanternOptions?: LanternTestOptions,
   soundOptions?: SoundTestOptions,
+  timelineOptions?: TimelineOptions,
 ) {
+  const timelineContent = timelineOptions?.content ?? loadTimelineContent();
+  const timelineMedia = createTimelineMedia();
   const sketchTargets = loadSketchTargets();
   const soundContent = loadSoundContent();
   const pictures = createPicturesAssets(rulebookFile, picturesDirectory);
@@ -60,6 +65,7 @@ export function createApp(
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
     if (path?.startsWith(ROOM_GAMES['codenames-pictures'].path + '/') && await pictures.serve(path, res, send)) return;
+    if (path && timelineMedia.serve(path, req, res)) return;
     if (path === '/config.json') {
       res.setHeader('Cache-Control', 'no-store');
       return send(200, 'application/json', JSON.stringify({ joinOrigin: override }));
@@ -88,6 +94,7 @@ export function createApp(
     allowRequest: (req, done) => done(null, allowedOrigin(req.headers.origin, req.headers.host)),
   });
   const rooms = createRooms(io, {
+    'music-timeline': (watchers, roster) => attachTimelineRoom(io, watchers, roster, timelineContent, timelineMedia, timelineOptions),
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
     'split-sketch': (watchers, roster) => attachSketchRounds(io, watchers, roster, sketchTargets, sketchDurations),
