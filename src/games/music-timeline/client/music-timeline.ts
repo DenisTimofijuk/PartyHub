@@ -1,4 +1,4 @@
-import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
+import { connectRoom, mountEndRoom, showJoinLink, savePlayerToken } from '../../../client/rooms.js';
 import { joinForm, mountPlayerJoin } from '../../../client/player-join.js';
 import { loadLibraryFonts, libraryDisplayFont } from '../../../client/library-fonts.js';
 import { quickStart } from '../../../client/quick-start.js';
@@ -6,7 +6,8 @@ import { createTurnHaptics } from '../../../client/turn-haptics.js';
 import { startFireworks } from '../../../client/celebration/effects.js';
 import trophy from '../../../client/celebration/trophy.svg?url';
 import { createTimelineAudio } from './timeline-audio.js';
-import { timelineTurnsPerPlayer, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
+import { createDisplayWakeLock } from './timeline-wake.js';
+import { timelineTurnsPerPlayer, TIMELINE_DURATIONS, type TimelineState, type TimelinePrivate, type TimelineSong, type TimelineReply } from '../shared/timeline.js';
 
 const game = 'music-timeline';
 const path = '/music-timeline';
@@ -24,7 +25,8 @@ function clock(node: HTMLElement, countdownNumber?: HTMLElement) {
   const clear = () => { window.clearInterval(timer); node.textContent = ''; };
   window.addEventListener('pagehide', clear);
   return (state?: TimelineState) => {
-    clear(); if (!state || state.deadline === null || !['turn','countdown','result'].includes(state.phase)) return;
+    clear(); if (state?.phase === 'paused' && state.remainingMs !== null) { const sec = Math.ceil(state.remainingMs / 1000); node.textContent = `⏸ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2,'0')}`; return; }
+    if (!state || state.deadline === null || !['turn','countdown','result'].includes(state.phase)) return;
     const start = performance.now(), remaining = state.deadline - state.serverNow;
     const tick = () => {
       const sec = Math.max(0, Math.ceil((remaining - (performance.now() - start))/1000));
@@ -51,6 +53,12 @@ function resultMarkup(state: TimelineState, animate = false) {
   return r ? `<div class="timeline-reveal" data-outcome="${r.outcome}" ${animate ? 'data-reward' : ''}>${art(r.song)}<div><p><span class="timeline-result-mark" aria-hidden="true">${r.outcome === 'correct' ? '✓' : '×'}</span> ${outcomes[r.outcome]} · ${esc(r.nickname)}</p><h2>${esc(r.song.title)}</h2><p>${esc(r.song.artist)} · <b>${r.song.year}</b></p></div></div>` : '';
 }
 const isFinalReveal = (s: TimelineState) => s.phase === 'result' && s.completedTurns === s.totalTurns;
+const masterName = (s: TimelineState) => s.roster.find(p => p.id === s.master)?.nickname ?? 'TV';
+const masterOnline = (s: TimelineState) => s.roster.some(p => p.id === s.master && p.online);
+const waitText = (s: TimelineState) => s.roster.some(p => p.id === s.active && !p.online)
+  ? `Laukiama / Waiting for: ${esc(s.roster.find(p => p.id === s.active)?.nickname ?? '')}`
+  : 'Laukiama žaidėjų / Waiting for players';
+const masterOptions = (s: TimelineState) => s.roster.filter(p=>p.online).map(p=>`<option value="${esc(p.id)}" ${p.id === s.master ? 'selected' : ''}>${esc(p.nickname)}</option>`).join('');
 const finalRevealText = 'Netrukus rezultatai… / Results shortly…';
 function matchProgress(s: TimelineState) {
   const left = s.totalTurns - s.completedTurns;
@@ -95,12 +103,14 @@ function mountDisplay(app: HTMLElement, id: string) {
   const countdown = find(app,'#timeline-countdown');
   const setClock = clock(find(app,'#timeline-clock'), find(app,'#timeline-countdown-number'));
   let state: TimelineState | undefined, host = false, rendered = '', stopEffects: (() => void) | undefined, celebrated = -1;
-  const player = createTimelineAudio(unlock, message);
+  const player = createTimelineAudio(unlock, message), wakeLock = createDisplayWakeLock();
   unlock.onclick = () => { void player.play(); };
   function render() {
     if (!state) return;
     const s = state, lobby = s.phase === 'lobby', active = s.roster.find(p => p.id === s.active);
     if (lobby || !host) player.stop();
+    player.setPaused(s.phase === 'paused');
+    wakeLock.setActive(!lobby);
     app.toggleAttribute('data-playing', !lobby);
     app.toggleAttribute('data-final', s.phase === 'finished');
     const roundInfo = find(app,'#timeline-round-progress');
@@ -110,16 +120,16 @@ function mountDisplay(app: HTMLElement, id: string) {
     find(app,'#timeline-join').hidden = !lobby;
     countdown.hidden = s.phase !== 'countdown';
     find(app,'#timeline-countdown-name').textContent = active?.nickname ?? '';
-    find(app,'#timeline-active').textContent = lobby ? '' : s.phase === 'waiting' ? 'Laukiama / Waiting' : s.phase === 'finished' ? 'Finišas / Finished' : active?.nickname ?? '';
-    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && (s.phase === 'turn' || s.phase === 'countdown') ? 'data-active' : ''}><span class="timeline-roster-name"><span class="timeline-presence" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${esc(p.nickname)}</span>${!lobby ? `<strong class="timeline-score-count">${p.score} ✓</strong>` : ''}</li>`).join('');
-    actions.innerHTML = !host ? '' : lobby ? `<button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineTurnsPerPlayer(s.roster.length) + 1 ? 'disabled' : ''}>Pradėti / Start game</button>` : '<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>';
-    const readiness = scene.querySelector('.timeline-readiness strong');
-    if (readiness) readiness.textContent = `${s.nextReady} / ${s.nextRequired}`;
-    const renderKey = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.available,s.issue,s.draftGap,s.summary]);
+    find(app,'#timeline-active').textContent = lobby ? '' : (s.phase === 'waiting' || s.phase === 'paused') ? 'Pauzė / Paused' : s.phase === 'finished' ? 'Finišas / Finished' : active?.nickname ?? '';
+    find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && ['turn','countdown','waiting','paused'].includes(s.phase) ? 'data-active' : ''}><span class="timeline-roster-name"><span class="timeline-presence" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${esc(p.nickname)}${p.id===s.master ? ' <small title="Game master">♛</small>' : ''}</span>${!lobby ? `<strong class="timeline-score-count">${p.score}</strong>` : ''}</li>`).join('');
+    const manageOpen = actions.querySelector('details')?.open;
+    actions.innerHTML = !host ? '' : lobby ? `<div class="timeline-settings"><label>Spėjimo laikas / Guess time<select id="timeline-duration">${TIMELINE_DURATIONS.map(n=>`<option value="${n}" ${n===s.guessSeconds?'selected':''}>${n} s</option>`).join('')}</select></label><label>Žaidimo vedėjas / Game master<select id="timeline-master" ${s.roster.length?'':'disabled'}>${masterOptions(s)}</select></label><button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineTurnsPerPlayer(s.roster.length) + 1 ? 'disabled' : ''}>Pradėti / Start game</button></div>` : `<div class="timeline-host-actions">${s.phase==='result' && !isFinalReveal(s) && !masterOnline(s)?'<button data-action="next">Kitas ėjimas / Next turn</button>':''}<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>${s.phase!=='finished'? `<details class="timeline-manage"><summary>Žaidėjai / Manage players</summary><label>Žaidimo vedėjas / Game master<select id="timeline-master">${masterOnline(s)?'':'<option value="" selected>TV</option>'}${masterOptions(s)}</select></label>${s.roster.map(p=>`<button class="timeline-secondary" data-action="kick" data-player="${esc(p.id)}">Pašalinti / Kick · ${esc(p.nickname)}</button>`).join('')}</details>`:''}</div>`;
+    if (manageOpen && actions.querySelector('details')) actions.querySelector('details')!.open = true;
+    const renderKey = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.available,s.issue,s.draftGap,s.summary,s.guessSeconds,s.master,masterOnline(s),s.active,s.roster.find(p=>p.id===s.active)?.online]);
     if (renderKey === rendered) return;
     rendered = renderKey; stopEffects?.(); stopEffects = undefined;
     if (lobby) {
-      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · 90s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
+      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · ${s.guessSeconds}s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
     }
     if (s.phase === 'finished') {
       const names = s.roster.filter(p => s.winners.includes(p.id)).map(p => esc(p.nickname)).join(' · ');
@@ -134,7 +144,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     const items = s.cards.map(c => songCard(c,c.id === s.result?.song.id ? 'timeline-latest' : ''));
     if (s.draftGap !== null) items.splice(s.draftGap, 0,
       `<article class="timeline-song timeline-preview" data-preview-gap="${s.draftGap}"><span class="timeline-record" aria-hidden="true">♫</span><strong class="timeline-year">?</strong><b>${esc(active?.nickname ?? '')}</b><small>Spėjimas / Guess</small></article>`);
-    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s, true) + (isFinalReveal(s) ? `<p class="timeline-readiness">${finalRevealText}</p>` : `<p class="timeline-readiness">Pasiruošę / Ready <strong>${s.nextReady} / ${s.nextRequired}</strong> · Patvirtinkite telefonu / Confirm on phones</p>`) : s.phase === 'waiting' ? '<h2>Laukiama žaidėjų / Waiting for players</h2>' : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.phase === 'countdown' ? 'Tuoj skambės daina / Get ready' : 'Klausykitės / Listen'}</h2><p>${esc(active?.nickname ?? '')} · ${s.phase === 'countdown' ? 'Kitas spėjikas / Next guesser' : 'Rask vietą laike / Find its place'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,items.length))}">${items.join('')}</div>`;
+    scene.innerHTML = `<div class="timeline-banner">${s.phase === 'result' ? resultMarkup(s, true) + (isFinalReveal(s) ? `<p class="timeline-readiness">${finalRevealText}</p>` : `<p class="timeline-readiness">Kitas ėjimas / Next turn · ${esc(masterOnline(s) ? masterName(s) : 'TV')}</p>`) : (s.phase === 'waiting' || s.phase === 'paused') ? `<h2>${waitText(s)}</h2>` : `<div class="timeline-mystery"><span class="timeline-disc" aria-hidden="true">♫</span><div><h2>${s.phase === 'countdown' ? 'Tuoj skambės daina / Get ready' : 'Klausykitės / Listen'}</h2><p>${esc(active?.nickname ?? '')} · ${s.phase === 'countdown' ? 'Kitas spėjikas / Next guesser' : 'Rask vietą laike / Find its place'}</p></div></div>`}</div><h2 class="timeline-board-title">Laiko juosta <small>Timeline · ${s.cards.length} ♫</small></h2><div class="timeline-board" style="--count:${Math.min(8,Math.max(1,items.length))}">${items.join('')}</div>`;
     find(scene,'.timeline-banner').append(player.visualizer);
     const board = find(scene,'.timeline-board'); board.scrollTop = before;
     const latest = board.querySelector<HTMLElement>('.timeline-latest, .timeline-preview'); if (latest) board.scrollTop = Math.max(0, latest.offsetTop - board.clientHeight / 2);
@@ -146,26 +156,39 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (!value) { player.fade(); return; }
     if (host) player.load(value.key + ':' + value.playback, value.url);
   });
-  socket.on('disconnect',() => { player.stop(); setClock(); countdown.hidden = true; message.textContent = 'Jungiamasi iš naujo… / Reconnecting…'; });
+  socket.on('disconnect',() => { wakeLock.setActive(false); player.stop(); setClock(); countdown.hidden = true; message.textContent = 'Jungiamasi iš naujo… / Reconnecting…'; });
   socket.on('connect',() => { message.textContent = ''; });
   actions.onclick = async event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
     if (!button || button.disabled || !socket.connected) return;
     if (button.dataset.action === 'lobby' && state?.phase !== 'finished' && !confirm('Nutraukti žaidimą? / End this game?')) return;
+    if (button.dataset.action === 'kick' && !confirm('Pašalinti žaidėją? / Remove player?')) return;
     button.disabled = true;
     try {
-      const reply = await socket.timeout(4000).emitWithAck(button.dataset.action === 'start' ? 'timeline:start' : 'timeline:lobby');
+      const reply = button.dataset.action === 'next' ? await socket.timeout(4000).emitWithAck('timeline:next',{key:state!.key})
+        : button.dataset.action === 'kick' ? await socket.timeout(4000).emitWithAck('timeline:kick',{id:button.dataset.player!})
+        : await socket.timeout(4000).emitWithAck(button.dataset.action === 'start' ? 'timeline:start' : 'timeline:lobby');
       message.textContent = reply.ok ? '' : reply.message;
     } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
     finally { button.disabled = false; }
   };
-  window.addEventListener('pagehide',() => { player.dispose(); stopEffects?.(); });
+  actions.onchange = async event => {
+    const field = event.target as HTMLSelectElement;
+    if (!host || !state || !socket.connected || !['timeline-duration','timeline-master'].includes(field.id)) return;
+    try {
+      const reply = state.phase === 'lobby'
+        ? await socket.timeout(4000).emitWithAck('timeline:settings',{guessSeconds:Number(find<HTMLSelectElement>(actions,'#timeline-duration').value),master:find<HTMLSelectElement>(actions,'#timeline-master').value || null})
+        : await socket.timeout(4000).emitWithAck('timeline:master',{id:field.value});
+      message.textContent = reply.ok ? '' : reply.message;
+    } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
+  };
+  window.addEventListener('pagehide',() => { wakeLock.dispose(); player.dispose(); stopEffects?.(); });
 }
 function mountPhone(app: HTMLElement,id: string) {
   app.classList.add('timeline-app','timeline-phone'); document.title = 'Music Timeline · PartyHub';
-  app.innerHTML = `<a class="back" href="${path}">← Kambariai / Rooms</a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1><p id="player-status" role="status"></p>${joinForm('Melomanas')}<section id="waiting" hidden><div class="timeline-phone-meta"><strong id="timeline-name"></strong><strong id="timeline-phone-clock"></strong></div><div class="timeline-phone-panel edge-glow"><span class="edge-glow-sweep" aria-hidden="true"></span><div id="timeline-phone-progress" class="timeline-phone-progress" hidden></div><div id="timeline-console"></div><p id="timeline-error" role="status"></p></div></section>`;
+  app.innerHTML = `<a class="back" href="${path}">← Kambariai / Rooms</a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1><p id="player-status" role="status"></p>${joinForm('Melomanas')}<section id="waiting" hidden><div class="timeline-phone-meta"><strong id="timeline-name"></strong><strong id="timeline-phone-clock"></strong></div><div id="timeline-phone-actions"></div><div class="timeline-phone-panel edge-glow"><span class="edge-glow-sweep" aria-hidden="true"></span><div id="timeline-phone-progress" class="timeline-phone-progress" hidden></div><div id="timeline-console"></div><p id="timeline-error" role="status"></p></div></section>`;
   theme(app);
-  const socket = connectRoom(game,id,true), scene = find(app,'#timeline-console'), panel = find(app,'.timeline-phone-panel'), message = find(app,'#timeline-error');
+  const socket = connectRoom(game,id,true), scene = find(app,'#timeline-console'), panel = find(app,'.timeline-phone-panel'), message = find(app,'#timeline-error'), phoneActions = find(app,'#timeline-phone-actions');
   const setClock = clock(find(app,'#timeline-phone-clock')), cues = createTurnHaptics();
   let joined = false, state: TimelineState | undefined, own: TimelinePrivate | null = null, rendered = '', busy = false, gap = -1, lastKey = -1;
   function active() { return joined && state?.phase === 'turn' && own?.id === state.active; }
@@ -185,10 +208,17 @@ function mountPhone(app: HTMLElement,id: string) {
     const progress = find(app,'#timeline-phone-progress');
     progress.hidden = s.phase === 'lobby' || s.phase === 'finished';
     progress.innerHTML = progress.hidden ? '' : matchProgress(s);
-    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,s.nextReady,s.nextRequired,own,busy,gap,s.summary]);
+    const isMaster = own?.id === s.master && own !== null;
+    const wasOpen = phoneActions.querySelector('details')?.open;
+    const actionMarkup = `${isMaster && s.phase !== 'finished' ? `<details class="timeline-manage"><summary>♛ Žaidimo vedėjas / Game master</summary>${s.roster.filter(p=>p.id!==own?.id).map(p=>`<button class="timeline-secondary" data-kick="${esc(p.id)}">Pašalinti / Kick · ${esc(p.nickname)}</button>`).join('')}</details>` : ''}<button class="timeline-secondary" data-quit>Išeiti / Quit game</button>`;
+    if (phoneActions.dataset.markup !== actionMarkup) {
+      phoneActions.dataset.markup = actionMarkup; phoneActions.innerHTML = actionMarkup;
+      if (wasOpen && phoneActions.querySelector('details')) phoneActions.querySelector('details')!.open = true;
+    }
+    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,s.master,masterOnline(s),s.guessSeconds,own,busy,gap,s.summary,s.roster.find(p=>p.id===s.active)?.online]);
     if (key === rendered) return;
     rendered = key;
-    if (s.phase === 'lobby') { scene.innerHTML = '<h2>Laukiame pradžios / Waiting to start</h2>' + quickStart(game); return; }
+    if (s.phase === 'lobby') { scene.innerHTML = `<h2>Laukiame pradžios / Waiting to start</h2><p>${s.guessSeconds} s · ♛ ${esc(masterName(s))}</p>` + quickStart(game); return; }
     if (s.phase === 'finished') { scene.innerHTML = `<h2>Žaidimas baigtas / Game over</h2><p>🏆 ${s.roster.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.nickname)).join(' · ')}</p>${finalStats(s)}`; return; }
     if (s.phase === 'result') {
       if (isFinalReveal(s)) {
@@ -198,23 +228,19 @@ function mountPhone(app: HTMLElement,id: string) {
         }
         return;
       }
-      const ready = own?.key === s.key && own.nextReady;
-      // Preserve the animated reveal node across readiness and reconnect-state updates.
-      if (scene.dataset.resultKey !== String(s.key) || !scene.querySelector('[data-ready]')) {
+      if (scene.dataset.resultKey !== String(s.key) || !scene.querySelector('.timeline-next-control')) {
         scene.dataset.resultKey = String(s.key);
-        scene.innerHTML = resultMarkup(s, own?.id === s.active) + '<p class="timeline-readiness">Pasiruošę / Ready <strong></strong></p><button data-ready=""></button>';
+        scene.innerHTML = resultMarkup(s, own?.id === s.active) + '<div class="timeline-next-control"></div>';
       }
-      find(scene,'.timeline-readiness strong').textContent = `${s.nextReady} / ${s.nextRequired}`;
-      const button = find<HTMLButtonElement>(scene,'[data-ready]');
-      button.dataset.ready = String(!ready); button.setAttribute('aria-pressed',String(Boolean(ready)));
-      button.disabled = busy || own?.key !== s.key; button.classList.toggle('timeline-secondary',Boolean(ready));
-      button.textContent = ready ? '✓ Pasiruošiau · Atšaukti / Undo' : 'Pasiruošiau / Ready'; return;
+      const controls = find(scene,'.timeline-next-control');
+      controls.innerHTML = isMaster ? `<button data-next ${busy?'disabled':''}>Kitas ėjimas / Next turn</button>` : `<p>Kitas ėjimas / Next turn · ${esc(masterOnline(s)?masterName(s):'TV')}</p>`;
+      return;
     }
     if (s.phase === 'countdown') {
       scene.innerHTML = `<h2>${own?.id === s.active ? 'Tavo eilė tuoj! / Your turn next!' : 'Nauja daina / Next song'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
     }
     if (!canAct) {
-      scene.innerHTML = `<h2>${s.phase === 'waiting' ? 'Laukiame žaidėjų / Waiting' : 'Klausykis / Listen'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
+      scene.innerHTML = `<h2>${s.phase === 'waiting' || s.phase === 'paused' ? waitText(s) : 'Klausykis / Listen'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
     }
     const scroll = scene.querySelector('.timeline-gaps') ? window.scrollY : null;
     const focusedGap = (document.activeElement as HTMLElement | null)?.dataset.gap;
@@ -222,13 +248,13 @@ function mountPhone(app: HTMLElement,id: string) {
     if (scroll !== null) window.scrollTo({top:scroll,behavior:'instant'});
     if (focusedGap !== undefined) find(scene,`[data-gap="${focusedGap}"]`)?.focus({preventScroll:true});
   }
-  async function perform(which: 'next'|'place', value?: boolean|number) {
-    if (busy || !state || !socket.connected || (which === 'next' ? state.phase !== 'result' || isFinalReveal(state) || own?.key !== state.key : !active())) return;
+  async function perform(which: 'next'|'place', value?: number) {
+    if (busy || !state || !socket.connected || (which === 'next' ? state.phase !== 'result' || isFinalReveal(state) || own?.id !== state.master : !active())) return;
     busy = true; message.textContent = ''; render();
     let reply: TimelineReply;
     try {
       const key = state.key;
-      reply = which==='next' ? await socket.timeout(4000).emitWithAck('timeline:next',{key,ready:Boolean(value)})
+      reply = which==='next' ? await socket.timeout(4000).emitWithAck('timeline:next',{key})
         : await socket.timeout(4000).emitWithAck('timeline:place',{key,gap:Number(value)});
       if (!reply.ok) message.textContent = reply.message;
     } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
@@ -245,12 +271,24 @@ function mountPhone(app: HTMLElement,id: string) {
   scene.addEventListener('click', event => {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled) return;
-    if (b.dataset.ready !== undefined) { void perform('next', b.dataset.ready === 'true'); return; }
+    if (b.hasAttribute('data-next')) { void perform('next'); return; }
     if (!active()) return;
     if (b.dataset.gap !== undefined) void chooseGap(Number(b.dataset.gap));
     else if (b.hasAttribute('data-place') && gap>=0) void perform('place',gap);
   });
-  function reset() { joined=false; own=null; state=undefined; rendered=''; busy=false; lastKey=-1; cues.reset(); setClock(); panel.removeAttribute('data-edge-glow'); find(app,'#timeline-phone-progress').hidden=true; scene.replaceChildren(); }
+  phoneActions.onclick = async event => {
+    const b = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!b || !socket.connected || b.disabled) return;
+    if (!confirm(b.hasAttribute('data-quit') ? 'Išeiti iš žaidimo? / Quit game?' : 'Pašalinti žaidėją? / Remove player?')) return;
+    b.disabled = true;
+    try {
+      const reply = b.hasAttribute('data-quit') ? await socket.timeout(4000).emitWithAck('timeline:quit') : await socket.timeout(4000).emitWithAck('timeline:kick',{id:b.dataset.kick!});
+      if (!reply.ok) message.textContent = reply.message;
+    } catch { message.textContent = 'Bandyk dar kartą / Try again'; }
+    finally { b.disabled = false; }
+  };
+  socket.on('timeline:removed', () => { savePlayerToken(game,id,null); location.assign(path); });
+  function reset() { joined=false; own=null; state=undefined; rendered=''; busy=false; lastKey=-1; cues.reset(); setClock(); panel.removeAttribute('data-edge-glow'); find(app,'#timeline-phone-progress').hidden=true; scene.replaceChildren(); phoneActions.replaceChildren(); delete phoneActions.dataset.markup; }
   mountPlayerJoin(game,id,socket,name=>{joined=true; find(app,'#timeline-name').textContent=name; render();},reset,reset);
   socket.on('connect',()=>socket.emit('lobby:watch'));
   socket.on('timeline:state',value=>{ state=value; setClock(value); render(); });

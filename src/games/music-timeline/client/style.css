@@ -97,8 +97,6 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
 .timeline-presence { display:inline-block; flex:0 0 .72rem; width:.72rem; height:.72rem; border-radius:50%; background:#98919f; }
 .timeline-presence[data-online="true"] { background:#73e5a5; box-shadow:0 0 .5rem #73e5a565; }
 .timeline-readiness { color:#e7d4e5; margin:.3rem 0; }
-.timeline-readiness strong { color:#ffce27; }
-.timeline-phone-panel [data-ready] { width:100%; margin-top:.5rem; }
 .timeline-turn #timeline-clock { min-width:2ch; text-align:center; }
 /* A draft is a face-down card, never a revealed answer. */
 .timeline-song.timeline-preview { border:2px dashed #ffce27; background:linear-gradient(145deg,#583662,#332043); color:#fff7ea; box-shadow:0 0 .8rem #ffce2755; }
@@ -233,3 +231,17 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
   .timeline-tv[data-final] .timeline-winner strong { font-size:2rem; }
   .timeline-tv[data-final] .timeline-award strong { font-size:.92rem; }
 }
+
+.timeline-settings { display:flex; flex-wrap:wrap; gap:.6rem; align-items:end; justify-content:center; }
+.timeline-settings label,.timeline-manage label { display:grid; gap:.25rem; font-size:.8rem; color:#e7d4e5; }
+.timeline-app select { min-height:44px; padding:.45rem .65rem; border:1px solid #9c735f; border-radius:.45rem; color:var(--library-ink); background:#312047; font:inherit; max-width:100%; }
+.timeline-host-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.5rem; }
+.timeline-manage { position:relative; font-size:.85rem; }
+.timeline-manage summary { cursor:pointer; padding:.45rem; color:#ffe09a; }
+.timeline-manage[open] { display:grid; gap:.3rem; padding:.3rem; background:#312047; border-radius:.5rem; }
+.timeline-tv .timeline-manage[open] { position:relative; }
+.timeline-manage button { width:100%; min-height:44px; }
+#timeline-phone-actions { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:.35rem; margin:.2rem 0 .45rem; }
+#timeline-phone-actions > [data-quit] { width:auto; min-height:44px; margin-left:auto; }
+.timeline-next-control button { width:100%; min-height:44px; }
+.timeline-next-control { margin-top:.5rem; }

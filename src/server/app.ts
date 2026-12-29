@@ -94,7 +94,7 @@ export function createApp(
     allowRequest: (req, done) => done(null, allowedOrigin(req.headers.origin, req.headers.host)),
   });
   const rooms = createRooms(io, {
-    'music-timeline': (watchers, roster) => attachTimelineRoom(io, watchers, roster, timelineContent, timelineMedia, timelineOptions),
+    'music-timeline': (watchers, roster, remove) => attachTimelineRoom(io, watchers, roster, timelineContent, timelineMedia, remove, timelineOptions),
     'micro-racing': (watchers, roster) => attachRaceSession(io, watchers, roster),
     'codenames-pictures': watchers => attachPicturesSetup(io, watchers, pictures.deck),
     'split-sketch': (watchers, roster) => attachSketchRounds(io, watchers, roster, sketchTargets, sketchDurations),

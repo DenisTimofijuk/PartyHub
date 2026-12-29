@@ -14,7 +14,7 @@ export function createTimelineAudio(unlock: HTMLButtonElement, message: HTMLElem
   let key = '', context: AudioContext | undefined, analyser: AnalyserNode | undefined, gain: GainNode | undefined;
   let samples: Uint8Array<ArrayBuffer> | undefined;
   let frame = 0, fadeTimer = 0, fadeInterval = 0, fading = false, disposed = false;
-  let attemptedGraph = false;
+  let attemptedGraph = false, held = false;
 
   function paint(live: boolean) {
     if (!drawing) return;
@@ -41,7 +41,7 @@ export function createTimelineAudio(unlock: HTMLButtonElement, message: HTMLElem
     cancelAnimationFrame(frame); frame = 0;
     visualizer.hidden = !key;
     const playing = Boolean(key && !audio.paused && !audio.ended && audio.readyState >= 3 && (!context || context.state === 'running'));
-    label.textContent = fading ? 'Nutylama / Fading' : playing ? '♫ Skamba / Playing' : audio.ended ? 'Daina baigėsi / Song ended' : '♫ Laukiama garso / Waiting for audio';
+    label.textContent = held ? 'Pristabdyta / Paused' : fading ? 'Nutylama / Fading' : playing ? '♫ Skamba / Playing' : audio.ended ? 'Daina baigėsi / Song ended' : '♫ Laukiama garso / Waiting for audio';
     visualizer.toggleAttribute('data-audible', playing);
     const live = playing && Boolean(analyser) && !reduced.matches && !document.hidden;
     paint(live);
@@ -82,7 +82,7 @@ export function createTimelineAudio(unlock: HTMLButtonElement, message: HTMLElem
   }
   async function play() {
     const token = key;
-    if (!token || fading || disposed) return;
+    if (!token || fading || disposed || held || audio.ended) return;
     graph();
     if (context?.state === 'suspended') {
       // Resume within the same user gesture as play; autoplay can leave this promise pending.
@@ -91,6 +91,7 @@ export function createTimelineAudio(unlock: HTMLButtonElement, message: HTMLElem
     try {
       await audio.play();
       if (key !== token || fading || disposed) return;
+      if (held) { audio.pause(); return; }
       if (context && context.state !== 'running') blocked(token);
       else { unlock.hidden = true; message.textContent = ''; }
     } catch { blocked(token); }
@@ -99,6 +100,12 @@ export function createTimelineAudio(unlock: HTMLButtonElement, message: HTMLElem
   function load(token: string, url: string) {
     if (disposed || token === key) return;
     stop(); key = token; audio.src = url; void play();
+  }
+  function setPaused(paused: boolean) {
+    if (paused === held) return;
+    held = paused;
+    if (held) { audio.pause(); unlock.hidden = true; refresh(); }
+    else if (key && !audio.ended && !fading) void play();
   }
   function fade() {
     if (fading) return;
@@ -129,5 +136,5 @@ export function createTimelineAudio(unlock: HTMLButtonElement, message: HTMLElem
     document.removeEventListener('visibilitychange', refresh);
     if (context) { context.removeEventListener('statechange', refresh); void context.close(); }
   }
-  return { visualizer, load, play, fade, stop, dispose };
+  return { visualizer, load, play, fade, stop, dispose, setPaused };
 }
