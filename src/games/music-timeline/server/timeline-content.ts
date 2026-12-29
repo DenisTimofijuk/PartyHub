@@ -5,7 +5,8 @@ import { randomBytes } from 'node:crypto';
 import type { TimelineSong } from '../shared/timeline.js';
 
 export type Recording = { id: string; artist: string; title: string; year: number; audio: string; cover?: string };
-export type TimelineContent = { recordings: Recording[]; issue: string | null };
+export type TimelinePlaylist = { id: string; recordings: Recording[]; issue: string | null; total: number };
+export type TimelineContent = { recordings: Recording[]; issue: string | null; playlists?: TimelinePlaylist[] };
 // RFC-style CSV, including escaped quotes, CRLF and quoted newlines.
 export function parseCSV(text: string): string[][] {
   const rows: string[][] = []; let row: string[] = [], cell = '', quoted = false;
@@ -38,12 +39,15 @@ function localFile(directory: string, name: string, extension: RegExp): string |
   } catch { /* Missing files are excluded, not served. */ }
 }
 export function loadTimelineContent(root = process.env.PARTYHUB_MUSIC_DIR ?? resolve('local-assets/music-timeline')): TimelineContent {
-  const recordings: Recording[] = []; const ids = new Set<string>(), files = new Set<string>(), songs = new Set<string>();
-  let invalid = 0, missing = 0, duplicates = 0;
+  const playlists: TimelinePlaylist[] = [];
+  const ids = new Set<string>();
   try {
     const catalogueDir = new URL('./content/', import.meta.url);
     for (const file of readdirSync(catalogueDir).filter(name => /^\d{3}-[a-z0-9-]+\.csv$/.test(name)).sort()) {
-      const directory = join(root, file.slice(0,-4));
+      const id = file.slice(0,-4);
+      const directory = join(root, id);
+      const recordings: Recording[] = []; const files = new Set<string>(), songs = new Set<string>();
+      let invalid = 0, missing = 0, duplicates = 0;
       const canonical = records(readFileSync(new URL(file, catalogueDir), 'utf8'));
       // The supplied CSV overrides only filenames, never answer metadata.
       const override = localFile(directory, file, /\.csv$/i);
@@ -61,10 +65,13 @@ export function loadTimelineContent(root = process.env.PARTYHUB_MUSIC_DIR ?? res
         ids.add(row.id); files.add(audio); songs.add(key);
         recordings.push({ id: row.id, artist: row.artist, title: row.title, year, audio, cover });
       }
+      const issue = missing || invalid || duplicates ? `Trūksta / Missing: ${missing} · Netinkamos / Invalid: ${invalid + duplicates}` : null;
+      playlists.push({ id, recordings, issue, total: canonical.length });
     }
   } catch { return { recordings: [], issue: 'Nepavyko nuskaityti grojaraščio / Invalid playlist CSV' }; }
-  const issue = missing || invalid || duplicates ? `Trūksta / Missing: ${missing} · Netinkamos / Invalid: ${invalid + duplicates}` : null;
-  return { recordings, issue };
+  // Keep the accepted default deck until the host playlist selector is integrated.
+  const selected = playlists.find(p => p.id === '001-classic-pop-rock');
+  return { recordings: selected?.recordings ?? [], issue: selected?.issue ?? (selected ? null : 'Nėra grojaraščio / Missing playlist'), playlists };
 }
 // Per-room callers own and revoke opaque media grants. Never expose a filesystem path.
 export function createTimelineMedia() {

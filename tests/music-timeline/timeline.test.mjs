@@ -24,10 +24,14 @@ test('local CSV overrides only audio filename; missing and traversal entries exc
   writeFileSync(join(dir,'mt001-001.jpg'),'fixture');
   writeFileSync(join(root,'outside.mp3'),'fixture');
   writeFileSync(join(dir,'001-classic-pop-rock.csv'),'id,artist,title,release_year,audio_file,cover_file\nmt001-001,bogus,bogus,2000,local title.mp3,mt001-001.jpg\nmt001-002,bogus,bogus,2000,../outside.mp3,mt001-002.jpg\n');
+  const second=join(root,'002-lithuanian-hits'); mkdirSync(second);
+  writeFileSync(join(second,'mt002-001.mp3'),'fixture');
   const content=loadTimelineContent(root);
   assert.equal(content.recordings.length,1); assert.equal(content.recordings[0].year,1950);
   assert.equal(content.recordings[0].artist,'Nat King Cole'); assert.match(content.recordings[0].audio,/local title.mp3$/);
-  assert.equal(content.issue,'Trūksta / Missing: 119 · Netinkamos / Invalid: 0');
+  assert.equal(content.issue,'Trūksta / Missing: 769 · Netinkamos / Invalid: 0');
+  assert.deepEqual(content.playlists.map(p=>[p.id,p.total,p.recordings.length]),[['001-classic-pop-rock',770,1],['002-lithuanian-hits',200,1]]);
+  assert.equal(content.playlists[1].recordings[0].id,'mt002-001');
 });
 async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalRevealMs=250,count=100}={}) {
   const dir=mkdtempSync(join(tmpdir(),'timeline-fixture-'));
