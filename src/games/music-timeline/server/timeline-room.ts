@@ -1,9 +1,10 @@
 import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { timelineTurnsPerPlayer, TIMELINE_MAX_PLAYERS, TIMELINE_SECONDS, type TimelineState, type TimelinePrivate, type TimelineReply, type TimelineSong } from '../shared/timeline.js';
+import { timelineTurnsPerPlayer, TIMELINE_MAX_PLAYERS, TIMELINE_SECONDS, TIMELINE_DURATIONS, type TimelineState, type TimelinePrivate, type TimelineReply, type TimelineSong } from '../shared/timeline.js';
 import { placementDistance, summarizeTimeline, type TimelineAttempt } from './timeline-stats.js';
 import type { Recording, TimelineContent, createTimelineMedia } from './timeline-content.js';
+import { createTimelineSelection } from './timeline-selection.js';
 
 type IO = Server<ClientEvents, ServerEvents, never, SocketData>;
 type Member = Socket<ClientEvents, ServerEvents, never, SocketData>;
@@ -15,35 +16,38 @@ export function fitsYear(cards: readonly { year: number }[], year: number, gap: 
     && (gap === cards.length || year <= cards[gap].year);
 }
 export function attachTimelineRoom(io: IO, watchers: string, roster: () => LobbyPlayer[], content: TimelineContent,
-  media: ReturnType<typeof createTimelineMedia>, { turnMs = TIMELINE_SECONDS * 1000, countdownMs = 3000, finalRevealMs = 8000, random = Math.random }: TimelineOptions = {}): LobbyGame {
+  media: ReturnType<typeof createTimelineMedia>, removeIdentity: (id: string) => void,
+  { turnMs = TIMELINE_SECONDS * 1000, countdownMs = 3000, finalRevealMs = 8000, random = Math.random }: TimelineOptions = {}): LobbyGame {
   let phase: TimelineState['phase'] = 'lobby', players: Player[] = [], deck: Recording[] = [], cards: TimelineSong[] = [];
-  let draftGap: number | null = null;
-  let active = -1, song: Recording | null = null, deadline: number | null = null, result: TimelineState['result'] = null;
+  let active: Player | null = null, song: Recording | null = null, deadline: number | null = null, result: TimelineState['result'] = null;
+  let draftGap: number | null = null, remainingMs: number | null = null;
   let key = 0, playback = 0, audio: string | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   let winners: string[] = [], pending: Player[] = [], disposed = false;
-  let turnsPerPlayer = 0;
+  let turnsPerPlayer = 0, totalTurns = 0;
   let attempts: TimelineAttempt[] = [], summary: TimelineState['summary'] = null;
-  const votes = new Set<string>();
-  const eligible = () => players.filter(online);
+  let master: string | null = null, guessSeconds: number = TIMELINE_SECONDS;
+  const draw = createTimelineSelection(random);
   const coverGrants = new Set<string>();
   const hostDisplays = new Set<string>();
   const online = (p: Player) => p.member.sockets.size > 0;
-  const totalTurns = () => players.length * turnsPerPlayer;
+  const eligible = () => players.filter(online);
+  const masterOnline = () => roster().some(p => p.id === master);
   const finalReveal = () => phase === 'result' && !pending.length;
-  const turnNumber = () => Math.min(totalTurns(), attempts.length + Number(phase === 'countdown' || phase === 'turn'));
+  const activeSlot = () => ['countdown','turn','paused','waiting'].includes(phase);
+  const turnNumber = () => Math.min(totalTurns, attempts.length + Number(activeSlot()));
+  const ownAttempts = (p: Player) => attempts.filter(a => a.playerId === p.member.id).length;
   const snapshot = (): TimelineState => ({
-    key, phase, serverNow: Date.now(), deadline, available: content.recordings.length, issue: content.issue,
-    round: players.length ? Math.ceil(turnNumber() / players.length) : 0,
-    turn: turnNumber(), totalTurns: totalTurns(), completedTurns: attempts.length, turnsPerPlayer, summary,
+    key, phase, serverNow: Date.now(), deadline, remainingMs, available: content.recordings.length, issue: content.issue,
+    round: phase === 'finished' ? Math.max(0,...players.map(ownAttempts)) : active ? ownAttempts(active) + Number(activeSlot()) : 0,
+    turn: turnNumber(), totalTurns, completedTurns: attempts.length, turnsPerPlayer, summary, master, guessSeconds,
     roster: phase === 'lobby' ? roster().map(p => ({ id: p.id, nickname: p.nickname, online: true, score: 0 }))
       : players.map(p => ({ id: p.member.id, nickname: p.member.nickname, online: online(p), score: p.score })),
-    cards, active: players[active]?.member.id ?? null, draftGap: phase === 'turn' ? draftGap : null,
-    nextReady: phase === 'result' && !finalReveal() ? eligible().filter(p => votes.has(p.member.id)).length : 0,
-    nextRequired: phase === 'result' && !finalReveal() ? eligible().length : 0, result, winners,
+    cards, active: active?.member.id ?? null, draftGap: phase === 'turn' || phase === 'paused' ? draftGap : null,
+    result, winners,
   });
   const privateView = (member: LobbyPlayer): TimelinePrivate | null => {
     const player = players.find(p => p.member.id === member.id);
-    return player ? { key, id: member.id, score: player.score, nextReady: votes.has(member.id) } : null;
+    return player || phase === 'lobby' ? { key, id: member.id, score: player?.score ?? 0 } : null;
   };
   function publish() {
     if (disposed) return;
@@ -53,75 +57,77 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function sendAudio(socket?: Member) {
     const data = audio ? { key, playback, url: audio } : null;
     if (socket) socket.emit('timeline:audio', data);
-    // Only one authenticated display plays at a time, even with multiple host tabs.
     else { const host = hostDisplays.values().next().value; if (host) io.to(host).emit('timeline:audio', data); }
   }
   function clearAudio() { media.revoke(audio); audio = undefined; sendAudio(); }
   function stopTimer() { clearTimeout(timer); timer = undefined; deadline = null; }
   function clearGame() {
     stopTimer(); clearAudio(); for (const cover of coverGrants) media.revoke(cover); coverGrants.clear();
-    players = []; deck = []; cards = []; active = -1; song = null; result = null; winners = []; pending = []; votes.clear(); draftGap = null; turnsPerPlayer = 0; attempts = []; summary = null; ++key;
+    players = []; deck = []; cards = []; active = null; song = null; result = null; winners = []; pending = [];
+    draftGap = null; remainingMs = null; turnsPerPlayer = 0; totalTurns = 0; attempts = []; summary = null; ++key;
   }
-  function reveal(song: Recording) {
-    const result = media.reveal(song); if (result.cover) coverGrants.add(result.cover); return result;
+  function reveal(track: Recording) {
+    const card = media.reveal(track); if (card.cover) coverGrants.add(card.cover); return card;
   }
   function arm(ms: number, callback: () => void) {
     stopTimer(); deadline = Date.now() + ms;
     timer = setTimeout(callback, ms); timer.unref();
   }
-  function finish(ids: string[]) { stopTimer(); phase = 'finished'; winners = ids; summary = summarizeTimeline(players.map(p => p.member.id), attempts); publish(); }
   function finishByScore() {
+    stopTimer(); remainingMs = null;
+    if (!players.length) { phase = 'lobby'; clearGame(); publish(); return; }
     const highest = Math.max(...players.map(p => p.score));
-    finish(players.filter(p => p.score === highest).map(p => p.member.id));
+    phase = 'finished'; winners = players.filter(p => p.score === highest).map(p => p.member.id);
+    summary = summarizeTimeline(players.map(p => p.member.id), attempts); publish();
+  }
+  function takeSong() {
+    return draw(deck, Math.min(2 * (totalTurns + 1), content.recordings.length));
   }
   function nextTurn() {
     if (disposed) return;
-    stopTimer(); result = null; song = null; votes.clear(); draftGap = null;
+    stopTimer(); result = null; song = null; draftGap = null; remainingMs = null;
     if (!pending.length) { finishByScore(); return; }
-    if (eligible().length < 2) { clearAudio(); active = -1; phase = 'waiting'; publish(); return; }
-    // A disconnected player's scheduled slot is a missed turn, not an extra turn later.
-    // No recording is drawn for a skipped slot; reconnect restores the next scheduled slot.
-    while (pending.length && !online(pending[0])) {
-      const skipped = pending.shift()!;
-      attempts.push({ playerId: skipped.member.id, outcome: 'timeout', seconds: 0, yearsOff: null });
-    }
-    if (!pending.length) { finishByScore(); return; }
-    clearAudio(); active = players.indexOf(pending[0]);
-    phase = 'countdown'; ++key; arm(countdownMs, beginTurn); publish();
+    clearAudio(); active = pending[0]; ++key;
+    if (!online(active) || eligible().length < 2) { phase = 'waiting'; publish(); return; }
+    phase = 'countdown'; arm(countdownMs, beginTurn); publish();
   }
   function beginTurn() {
-    if (phase !== 'countdown' || disposed) return;
-    if (!online(players[active]) || eligible().length < 2) { nextTurn(); return; }
-    pending.shift(); song = deck.pop()!;
+    if (phase !== 'countdown' || disposed || !active) return;
+    if (!online(active) || eligible().length < 2) { nextTurn(); return; }
+    pending.shift(); song = takeSong();
     audio = media.grant(song.audio, 'audio/mpeg'); ++playback;
     phase = 'turn'; arm(turnMs, finishAtDeadline); publish(); sendAudio();
   }
   function resolveTurn(outcome: 'correct' | 'wrong' | 'timeout', gap?: number) {
-    if (phase !== 'turn' || !song) return;
-    // Keep the music playing throughout the reveal; nextTurn revokes it on unanimous readiness.
+    if (phase !== 'turn' || !song || !active) return;
     const seconds = Math.round(Math.max(0, Math.min(turnMs, turnMs - (deadline! - Date.now()))) / 100) / 10;
-    attempts.push({ playerId: players[active].member.id, outcome, seconds,
+    attempts.push({ playerId: active.member.id, outcome, seconds,
       yearsOff: outcome === 'wrong' && gap !== undefined ? placementDistance(cards, song.year, gap) : null });
     stopTimer();
-    const player = players[active], revealed = reveal(song); song = null;
-    if (outcome === 'correct') { cards.splice(gap!, 0, revealed); player.score++; }
-    result = { outcome, song: revealed, nickname: player.member.nickname };
-    phase = 'result'; votes.clear();
+    const revealed = reveal(song); song = null;
+    if (outcome === 'correct') { cards.splice(gap!, 0, revealed); active.score++; }
+    result = { outcome, song: revealed, nickname: active.member.nickname };
+    phase = 'result';
     if (finalReveal()) arm(finalRevealMs, finishByScore);
     publish();
   }
-  function maybeNext() {
-    if (phase !== 'result' || finalReveal()) { publish(); return; }
-    const voters = eligible();
-    if (voters.length && voters.every(p => votes.has(p.member.id))) nextTurn();
-    else publish();
-  }
   function membershipChanged() {
     if (disposed) return;
-    if (phase === 'result') maybeNext();
-    else if (phase === 'countdown' && (!online(players[active]) || eligible().length < 2)) nextTurn();
-    else if (phase === 'waiting' && eligible().length >= 2) nextTurn();
-    else publish();
+    if (phase === 'lobby' && !masterOnline()) master = roster()[0]?.id ?? null;
+    if (phase === 'turn' && active && !online(active)) {
+      expire();
+      if (phase === 'turn') {
+        remainingMs = Math.max(0, deadline! - Date.now());
+        stopTimer(); phase = 'paused';
+      }
+    } else if (phase === 'paused' && active && online(active)) {
+      const ms = remainingMs!; remainingMs = null; phase = 'turn'; arm(ms, finishAtDeadline);
+    } else if (phase === 'countdown' && active && (!online(active) || eligible().length < 2)) {
+      nextTurn(); return;
+    } else if (phase === 'waiting' && active && online(active) && eligible().length >= 2) {
+      nextTurn(); return;
+    }
+    publish();
   }
   function finishAtDeadline() {
     if (phase !== 'turn' || !song) return;
@@ -133,20 +139,57 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     const connected = roster();
     if (connected.length < 2 || connected.length > TIMELINE_MAX_PLAYERS || content.recordings.length < connected.length * timelineTurnsPerPlayer(connected.length) + 1) return false;
     clearGame(); deck = [...content.recordings];
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    turnsPerPlayer = timelineTurnsPerPlayer(connected.length);
+    turnsPerPlayer = timelineTurnsPerPlayer(connected.length); totalTurns = connected.length * turnsPerPlayer;
     players = connected.map(member => ({ member, score: 0 }));
-    // Random first player, then stable seating order throughout each round.
+    if (!masterOnline()) master = connected[0].id;
     const offset = Math.floor(random() * players.length);
     players = [...players.slice(offset), ...players.slice(0, offset)]; pending = Array.from({length:turnsPerPlayer}, () => [...players]).flat();
-    cards = [reveal(deck.pop()!)]; nextTurn(); return true;
+    cards = [reveal(takeSong())]; nextTurn(); return true;
+  }
+  function removePlayer(id: string) {
+    const player = players.find(p => p.member.id === id);
+    const target = player?.member ?? roster().find(p => p.id === id);
+    if (!target) return false;
+    for (const socketId of target.sockets) io.to(socketId).emit('timeline:removed');
+    removeIdentity(id);
+    if (master === id) master = null;
+    if (phase === 'lobby' || phase === 'finished') { membershipChanged(); return true; }
+    if (!player) return false;
+    const wasActive = active === player;
+    const interrupted = wasActive && (phase === 'turn' || phase === 'paused');
+    const slots = pending.filter(p => p === player).length;
+    pending = pending.filter(p => p !== player); totalTurns -= slots + Number(interrupted);
+    players = players.filter(p => p !== player);
+    if (players.length < 2) {
+      totalTurns = attempts.length; pending = []; draftGap = null;
+      if (interrupted || phase !== 'result') { clearAudio(); song = null; }
+      finishByScore(); return true;
+    }
+    if (wasActive && (interrupted || phase === 'countdown' || phase === 'waiting')) {
+      // The forfeited in-progress recording remains consumed; no points or synthetic timeout.
+      if (interrupted) clearAudio();
+      nextTurn(); return true;
+    }
+    if (phase === 'result' && !pending.length && deadline === null) arm(finalRevealMs, finishByScore);
+    membershipChanged(); return true;
   }
   const ok = { ok: true } as const;
   const error = (message: string): TimelineReply => ({ ok: false, message });
   return {
     attach(socket, member) {
+      const isMaster = () => Boolean(member()?.id === master && master !== null);
+      const mayAdvance = () => isMaster() || socket.data.host && !masterOnline();
+      socket.on('timeline:settings', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!socket.data.host || phase !== 'lobby' || !TIMELINE_DURATIONS.some(n => n === request?.guessSeconds)
+          || request.master !== null && !roster().some(p => p.id === request.master)) return reply(error('Invalid settings'));
+        guessSeconds = request.guessSeconds; turnMs = guessSeconds * 1000; master = request.master; publish(); reply(ok);
+      });
+      socket.on('timeline:master', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!socket.data.host || !roster().some(p => p.id === request?.id)) return reply(error('Host only / Choose connected player'));
+        master = request.id; publish(); reply(ok);
+      });
       socket.on('timeline:start', reply => {
         if (typeof reply !== 'function') return;
         if (!socket.data.host || phase !== 'lobby') return reply(error('Host lobby only'));
@@ -155,21 +198,27 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
       socket.on('timeline:lobby', reply => {
         if (typeof reply !== 'function') return;
         if (!socket.data.host) return reply(error('Host only'));
-        phase = 'lobby'; clearGame(); publish(); reply(ok);
+        phase = 'lobby'; clearGame(); membershipChanged(); reply(ok);
+      });
+      socket.on('timeline:quit', reply => {
+        if (typeof reply !== 'function') return;
+        const id = member()?.id;
+        reply(id && removePlayer(id) ? ok : error('Not available'));
+      });
+      socket.on('timeline:kick', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!socket.data.host && !isMaster()) return reply(error('Game master only'));
+        reply(typeof request?.id === 'string' && removePlayer(request.id) ? ok : error('Not available'));
       });
       const authorized = (request: { key?: number } | null) => {
         expire();
-        return phase === 'turn' && request?.key === key && member() === players[active]?.member;
+        return phase === 'turn' && request?.key === key && member() === active?.member;
       };
       socket.on('timeline:next', (request, reply) => {
         if (typeof reply !== 'function') return;
-        const player = member();
-        if (phase !== 'result' || finalReveal() || request?.key !== key || typeof request.ready !== 'boolean'
-          || !player || !players.some(p => p.member === player)) return reply(error('Not available'));
-        if (request.ready) votes.add(player.id); else votes.delete(player.id);
-        maybeNext(); reply(ok);
+        if (!mayAdvance() || phase !== 'result' || finalReveal() || request?.key !== key) return reply(error('Game master only / Not available'));
+        nextTurn(); reply(ok);
       });
-      // Reject requests from older clients as well; only a new turn starts another song.
       socket.on('timeline:replay', (_request, reply) => {
         if (typeof reply === 'function') reply(error('Dainos kartoti negalima / Replay is not allowed'));
       });

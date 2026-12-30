@@ -24,15 +24,29 @@ export interface LobbyGame {
 }
 
 export function createLobby(io: Server<ClientEvents, ServerEvents, never, SocketData>, watchers: string,
-  setupGame?: (roster: () => LobbyPlayer[]) => LobbyGame) {
+  setupGame?: (roster: () => LobbyPlayer[], remove: (id: string) => void) => LobbyGame) {
   const identities = new Map<string, LobbyPlayer>();
   const roster = () => [...identities.values()].filter(player => player.sockets.size > 0);
-  const game = setupGame?.(roster);
+  const game = setupGame?.(roster, remove);
   const snapshot = () => {
     const players = roster().map(p => p.nickname);
     return { count: players.length, players };
   };
   const publish = () => io.to(watchers).emit('lobby:state', snapshot());
+
+  // Only game-authorized explicit departures use this hook; ordinary disconnects retain identity.
+  function remove(id: string) {
+    const entry = [...identities].find(([, player]) => player.id === id);
+    if (!entry) return;
+    const [token, player] = entry;
+    identities.delete(token);
+    for (const socketId of player.sockets) {
+      const socket = io.sockets.sockets.get(socketId);
+      if (socket?.data.token === token) delete socket.data.token;
+    }
+    player.sockets.clear();
+    publish();
+  }
 
   function attach(socket: LobbySocket) {
     const member = () => socket.data.token ? identities.get(socket.data.token) : undefined;

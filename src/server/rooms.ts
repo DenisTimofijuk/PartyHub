@@ -18,7 +18,7 @@ const MAX_CONNECTIONS = 128;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DEFAULT_IDLE_MS = 5 * 60 * 1000;
 
-type RoomFactory = (watchers: string, roster: () => LobbyPlayer[]) => LobbyGame;
+type RoomFactory = (watchers: string, roster: () => LobbyPlayer[], remove: (id: string) => void) => LobbyGame;
 
 export function createRooms(io: RoomIO, games: Record<RoomGame, RoomFactory | null>, idleMs = DEFAULT_IDLE_MS) {
   const rooms = new Map<string, Room>();
@@ -88,7 +88,7 @@ export function createRooms(io: RoomIO, games: Record<RoomGame, RoomFactory | nu
       const hostToken = randomBytes(32).toString('base64url');
       const watchers = `watch:${id}`;
       const factory = games[game];
-      const lobby = createLobby(io, watchers, factory ? roster => factory(watchers, roster) : undefined);
+      const lobby = createLobby(io, watchers, factory ? (roster, remove) => factory(watchers, roster, remove) : undefined);
       rooms.set(id, { id, game, hostToken, hostAbsentSince: performance.now(), sockets: new Set(), lobby });
       return { id, hostToken };
     },

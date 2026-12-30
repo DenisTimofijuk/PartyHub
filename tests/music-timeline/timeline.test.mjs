@@ -58,12 +58,15 @@ async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalReve
   async function advance(expected='turn'){
     const key=state.key;
     const next=until(host,'timeline:state',s=>s.phase===expected&&(expected==='finished'||s.key!==key));
-    for(const c of clients.filter(c=>c.socket.connected)) assert.equal((await ack(c.socket,'timeline:next',{key,ready:true})).ok,expected!=='finished');
+    if(expected!=='finished'){
+      const master=clients.find(c=>c.socket.connected&&c.private?.id===state.master);
+      assert.equal((await ack(master?.socket??host,'timeline:next',{key})).ok,true);
+    }
     return next;
   }
   return {...f,room,host,spectator,open,clients,identities,ack,begin,active,syncPrivate,advance,get state(){return state;}};
 }
-test('countdown then automatic private audio, role checks, reconnect, wrong/timeout and unanimous readiness', async t=>{
+test('countdown then automatic private audio, role checks, reconnect, wrong/timeout and game-master authority', async t=>{
   const f=await setup(t,2,{turnMs:1500,countdownMs:80});
   let leaks=0; f.spectator.on('timeline:private',()=>leaks++); f.spectator.on('timeline:audio',()=>leaks++);
   assert.equal((await f.ack(f.spectator,'timeline:start')).ok,false);
@@ -89,7 +92,7 @@ test('countdown then automatic private audio, role checks, reconnect, wrong/time
   assert.equal((await f.ack(wrongPlayer.socket,'timeline:replay',{key:s.key})).ok,false);
   assert.equal(replayPackets,0);
 
-  const privateNext=signal(active.socket,'disconnect'); active.socket.disconnect(); await privateNext;
+  const paused=until(f.host,'timeline:state',p=>p.phase==='paused'); active.socket.disconnect(); await paused;
   const index=f.clients.indexOf(active);
   const resumed=await f.open(); active.socket=resumed;
   resumed.on('timeline:private',p=>active.private=p); await watch(resumed);
@@ -101,17 +104,16 @@ test('countdown then automatic private audio, role checks, reconnect, wrong/time
   const result=await resultPromise;
   assert.equal(result.result.outcome,'wrong'); assert.equal(result.cards.length,1); assert.equal(result.roster.find(p=>p.id===s.active).score,0);
   assert.equal((await fetch(f.url+grant.url)).status,200); // song continues during reveal
-  assert.equal((await f.ack(f.spectator,'timeline:next',{key:s.key,ready:true})).ok,false);
-  assert.equal((await f.ack(resumed,'timeline:next',{key:s.key,ready:true})).ok,true);
-  assert.equal(f.state.nextReady,1); assert.equal(f.state.phase,'result');
+  assert.equal((await f.ack(f.spectator,'timeline:next',{key:s.key})).ok,false);
+  assert.equal((await f.ack(resumed,'timeline:next',{key:s.key})).ok,false);
+  assert.equal((await f.ack(f.host,'timeline:next',{key:s.key})).ok,false); // master is online
+  assert.equal(f.state.phase,'result');
   assert.equal((await fetch(f.url+grant.url)).status,200);
-  assert.equal((await f.ack(resumed,'timeline:next',{key:s.key,ready:false})).ok,true);
-  assert.equal(f.state.nextReady,0);
   const next=await f.advance();
   assert.equal((await f.ack(resumed,'timeline:place',{key:s.key,gap:0})).ok,false);
   const expired=await until(f.host,'timeline:state',p=>p.phase==='result'&&p.key===next.key,2500);
   assert.equal(expired.result.outcome,'timeout'); assert.equal(expired.roster.find(p=>p.id===next.active).score,0);
-  assert.notEqual(expired.result.song.id,result.result.song.id); assert.equal(expired.nextReady,0);
+  assert.notEqual(expired.result.song.id,result.result.song.id);
   assert.equal(leaks,0);
   assert.equal((await f.ack(f.host,'timeline:lobby')).ok,true);
   assert.equal(f.state.phase,'lobby'); assert.equal(f.state.cards.length,0);
@@ -133,13 +135,16 @@ test('live draft is public but answer is not, last valid placement auto-confirms
   const draft=await live;
   assert.equal(draft.cards.length,1); assert.equal(draft.result,null);
   assert.equal(JSON.stringify(draft).includes('secret-98'),false);
-  // A phone refresh recovers the last accepted draft and does not reset the deadline.
+  // A phone refresh pauses the timer and restores the last accepted draft and remaining time.
   const index=f.clients.indexOf(active);
-  active.socket.disconnect();
+  const pausedPromise=until(f.host,'timeline:state',p=>p.phase==='paused');
+  active.socket.disconnect(); const paused=await pausedPromise;
+  assert.equal(paused.deadline,null); assert.ok(paused.remainingMs>0);
+  await new Promise(resolve=>setTimeout(resolve,650)); assert.equal(f.state.phase,'paused');
   const resumed=await f.open(); active.socket=resumed;
   resumed.on('timeline:private',p=>active.private=p); await watch(resumed);
   await f.ack(resumed,'player:resume',{token:f.identities[index].token});
-  assert.equal(f.state.draftGap,0); assert.equal(f.state.deadline,first.deadline);
+  assert.equal(f.state.draftGap,0); assert.equal(f.state.phase,'turn'); assert.ok(f.state.deadline>first.deadline); assert.ok(f.state.deadline-f.state.serverNow<=paused.remainingMs);
   const result=await until(f.host,'timeline:state',p=>p.phase==='result');
   assert.equal(result.result.outcome,'correct'); assert.equal(result.draftGap,null);
   assert.equal(result.cards.length,2); assert.equal(result.cards[0].id,'secret-98');
@@ -151,34 +156,30 @@ test('live draft is public but answer is not, last valid placement auto-confirms
   assert.equal(wrong.result.outcome,'wrong'); assert.equal(wrong.cards.length,2);
   assert.equal(wrong.roster.find(p=>p.id===next.active).score,0);
 });
-test('readiness survives reconnect, disconnect rechecks consensus, and no song is consumed during a cancelled countdown', async t=>{
-  const f=await setup(t,3,{sameYear:true,countdownMs:180,turnMs:2000});
-  const first=await f.begin(), active=f.active(), result=until(f.host,'timeline:state',p=>p.phase==='result');
-  await f.ack(active.socket,'timeline:place',{key:first.key,gap:0}); await result;
-  const [a,b,c]=f.clients;
-  await f.ack(a.socket,'timeline:next',{key:first.key,ready:true});
-  // Reconnecting a ready player preserves the vote.
-  let disconnected=signal(a.socket,'disconnect'); a.socket.disconnect(); await disconnected;
+test('offline scheduled guesser waits without consuming a song; master reconnect and host fallback',async t=>{
+  const f=await setup(t,3,{sameYear:true,countdownMs:80,turnMs:2000});
+  const first=await f.begin(), active=f.active();
+  await f.ack(active.socket,'timeline:place',{key:first.key,gap:0});
+  const [a,b,c]=f.clients; // fixed random starts c, then a, then b
+  assert.equal(f.state.master,a.private.id);
+  const offline=until(f.host,'timeline:state',s=>s.roster.some(p=>p.id===a.private.id&&!p.online));
+  a.socket.disconnect(); await offline;
+  const waiting=until(f.host,'timeline:state',s=>s.phase==='waiting');
+  assert.equal((await f.ack(b.socket,'timeline:next',{key:first.key})).ok,false);
+  assert.equal((await f.ack(f.host,'timeline:next',{key:first.key})).ok,true);
+  const pause=await waiting;
+  assert.equal(pause.active,a.private.id); assert.equal(pause.completedTurns,1); assert.equal(pause.deadline,null);
+  await new Promise(resolve=>setTimeout(resolve,200));
+  assert.equal(f.state.phase,'waiting'); assert.equal(f.state.completedTurns,1);
+  const turn=until(f.host,'timeline:state',s=>s.phase==='turn');
   const resumed=await f.open(); a.socket=resumed; resumed.on('timeline:private',p=>a.private=p); await watch(resumed);
   await f.ack(resumed,'player:resume',{token:f.identities[0].token});
-  assert.equal(a.private.nextReady,true);
-  await f.ack(b.socket,'timeline:next',{key:first.key,ready:true});
-  const counting=until(f.host,'timeline:state',s=>s.phase==='countdown');
-  c.socket.disconnect(); const next=await counting;
-  assert.equal(next.cards.length,2);
-  // Only one contender online: stop countdown and wait for reconnection.
-  const waiting=until(f.host,'timeline:state',s=>s.phase==='waiting');
-  b.socket.disconnect(); await waiting;
-  const turn=until(f.host,'timeline:state',s=>s.phase==='turn');
-  const b2=await f.open(); b.socket=b2; b2.on('timeline:private',p=>b.private=p); await watch(b2);
-  await f.ack(b2,'player:resume',{token:f.identities[1].token}); const resumedTurn=await turn;
-  const readyResult=until(f.host,'timeline:state',p=>p.phase==='result');
-  await f.ack(f.active().socket,'timeline:place',{key:resumedTurn.key,gap:0}); const second=await readyResult;
-  assert.equal(second.result.song.id,'secret-97'); // starter 99, first 98, second 97
-  assert.equal(second.turn,2); // cancelled countdown did not count as a played turn
-  const stop=until(f.host,'timeline:state',p=>p.phase==='countdown');
-  for(const p of [a,b])await f.ack(p.socket,'timeline:next',{key:resumedTurn.key,ready:true});
-  await stop; await f.ack(f.host,'timeline:lobby'); assert.equal(f.state.phase,'lobby');
+  const s=await turn; assert.equal(s.active,a.private.id); assert.equal(s.turn,2);
+  await f.ack(resumed,'timeline:place',{key:s.key,gap:0});
+  assert.equal(f.state.result.song.id,'secret-97'); assert.equal(f.state.completedTurns,2);
+  assert.equal((await f.ack(f.host,'timeline:next',{key:s.key})).ok,false);
+  await f.advance();
+  assert.equal(f.state.turn,3); assert.equal(f.state.active,b.private.id);
 });
 test('fixed-turn tie ends without a playoff, replay and room isolation', async t=>{
   const f=await setup(t,2,{sameYear:true,countdownMs:8,turnMs:250,finalRevealMs:600});
@@ -193,7 +194,6 @@ test('fixed-turn tie ends without a playoff, replay and room isolation', async t
     const result=until(f.host,'timeline:state',p=>p.phase==='result');
     assert.equal((await f.ack(active.socket,'timeline:place',{key:s.key,gap:0})).ok,true); await result;
     if(i===11){
-      assert.equal(f.state.nextReady,0); assert.equal(f.state.nextRequired,0);
       const deadline=f.state.deadline; assert.ok(deadline-f.state.serverNow>=590&&deadline-f.state.serverNow<=600);
       assert.equal((await fetch(f.url+grant.url)).status,200);
       assert.equal((await f.ack(active.socket,'timeline:next',{key:s.key,ready:true})).ok,false);
@@ -259,28 +259,30 @@ test('wrong and timeout consume fixed turns, scores count correct only, awards r
   await f.ack(f.host,'timeline:lobby'); const replay=await f.begin();
   assert.equal(replay.round,1); assert.equal(replay.turn,1); assert.equal(replay.completedTurns,0); assert.equal(replay.summary,null);
 });
-test('offline scheduled slots count as missed turns, reconnect does not add extra slots', async t=>{
-  const f=await setup(t,3,{sameYear:true,countdownMs:10,turnMs:300});
-  await f.begin();
-  const absent=f.clients.find(p=>p!==f.active()), index=f.clients.indexOf(absent);
-  const missingId=await f.syncPrivate(absent).then(p=>p.id);
-  absent.socket.disconnect();
-  let resumed=false;
-  while(f.state.phase!=='finished'){
-    const s=f.state;
-    await f.ack(f.active().socket,'timeline:place',{key:s.key,gap:0});
-    if(!resumed && s.turn>=5){
-      const socket=await f.open(); absent.socket=socket;
-      socket.on('timeline:private',p=>absent.private=p); await watch(socket);
-      await f.ack(socket,'player:resume',{token:f.identities[index].token}); resumed=true;
-    }
-    await f.advance(s.turn===18?'finished':'turn');
-  }
-  assert.equal(f.state.totalTurns,18); assert.equal(f.state.completedTurns,18);
-  for(const p of f.state.summary.scores)assert.equal(p.correct+p.wrong+p.timeout,6);
-  assert.ok(f.state.summary.scores.find(p=>p.id===missingId).timeout>0);
+test('master selection and duration are host-authorized; kick and quit revoke identities and remove future slots',async t=>{
+  const f=await setup(t,3,{sameYear:true,countdownMs:20,turnMs:300});
+  const [a,b,c]=f.clients;
+  const bId=b.private.id, aId=a.private.id;
+  assert.equal((await f.ack(a.socket,'timeline:settings',{guessSeconds:30,master:bId})).ok,false);
+  assert.equal((await f.ack(f.host,'timeline:settings',{guessSeconds:17,master:bId})).ok,false);
+  assert.equal((await f.ack(f.host,'timeline:settings',{guessSeconds:30,master:bId})).ok,true);
+  assert.equal(f.state.guessSeconds,30); assert.equal(f.state.master,bId);
+  const turn=await f.begin(); assert.ok(turn.deadline-turn.serverNow>29900);
+  assert.equal((await f.ack(a.socket,'timeline:kick',{id:bId})).ok,false);
+  // Kick the current guesser. They lose their remaining slots but not another player's turns.
+  const kicked=f.active(); const kickedId=kicked.private.id, oldToken=f.identities[f.clients.indexOf(kicked)].token;
+  const removed=signal(kicked.socket,'timeline:removed');
+  assert.equal((await f.ack(b.socket,'timeline:kick',{id:kickedId})).ok,true); await removed;
+  assert.equal(f.state.roster.length,2); assert.equal(f.state.totalTurns,12);
+  assert.equal(f.state.completedTurns,0); assert.notEqual(f.state.active,kickedId);
+  const rogue=await f.open(); assert.equal((await f.ack(rogue,'player:resume',{token:oldToken})).ok,false);
+  assert.equal((await f.ack(kicked.socket,'timeline:place',{key:f.state.key,gap:0})).ok,false);
+  // One of the remaining players explicitly quits, ending the match.
+  const quit=signal(a.socket,'timeline:removed'), finished=until(f.host,'timeline:state',p=>p.phase==='finished'); assert.equal((await f.ack(a.socket,'timeline:quit')).ok,true); await quit; await finished;
+  assert.equal(f.state.phase,'finished'); assert.deepEqual(f.state.winners,[bId]);
+  assert.equal(f.state.roster.some(p=>p.id===aId),false);
+  await f.ack(f.host,'timeline:lobby'); assert.equal(f.state.roster.length,1);
 });
-
 test('returning to lobby cancels the last reveal timer and revokes its audio',async t=>{
   const f=await setup(t,2,{sameYear:true,countdownMs:8,turnMs:300,finalRevealMs:400});
   let grant; f.host.on('timeline:audio',p=>grant=p);
@@ -297,4 +299,25 @@ test('returning to lobby cancels the last reveal timer and revokes its audio',as
   assert.equal((await fetch(f.url+url)).status,404);
   await new Promise(resolve=>setTimeout(resolve,450));
   assert.equal(f.state.phase,'lobby'); assert.equal(f.state.summary,null);
+});
+
+test('master can remove an offline waiting guesser and host can reassign master without losing a turn',async t=>{
+  const f=await setup(t,3,{sameYear:true,countdownMs:20,turnMs:1000});
+  const [a,b,c]=f.clients;
+  const first=await f.begin();
+  await f.ack(c.socket,'timeline:place',{key:first.key,gap:0});
+  const aId=a.private.id,bId=b.private.id,cId=c.private.id;
+  const offline=until(f.host,'timeline:state',s=>s.roster.some(p=>p.id===aId&&!p.online));
+  a.socket.disconnect(); await offline;
+  const waiting=until(f.host,'timeline:state',s=>s.phase==='waiting');
+  await f.ack(f.host,'timeline:next',{key:first.key}); await waiting;
+  assert.equal(f.state.active,aId);
+  assert.equal((await f.ack(c.socket,'timeline:master',{id:cId})).ok,false);
+  assert.equal((await f.ack(f.host,'timeline:master',{id:bId})).ok,true);
+  const next=until(f.host,'timeline:state',s=>s.phase==='turn');
+  assert.equal((await f.ack(b.socket,'timeline:kick',{id:aId})).ok,true);
+  const resumed=await next; assert.equal(resumed.active,bId); assert.equal(resumed.turn,2); assert.equal(resumed.totalTurns,12);
+  const old=await f.open(); assert.equal((await f.ack(old,'player:resume',{token:f.identities[0].token})).ok,false);
+  await f.ack(b.socket,'timeline:place',{key:resumed.key,gap:0});
+  assert.equal(f.state.result.song.id,'secret-97');
 });
