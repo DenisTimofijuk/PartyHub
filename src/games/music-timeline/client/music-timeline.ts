@@ -59,7 +59,7 @@ const waitText = (s: TimelineState) => s.roster.some(p => p.id === s.active && !
   ? `Laukiama / Waiting for: ${esc(s.roster.find(p => p.id === s.active)?.nickname ?? '')}`
   : 'Laukiama žaidėjų / Waiting for players';
 const masterOptions = (s: TimelineState) => s.roster.filter(p=>p.online).map(p=>`<option value="${esc(p.id)}" ${p.id === s.master ? 'selected' : ''}>${esc(p.nickname)}</option>`).join('');
-const playlistLabel = (id: string) => id === '001-classic-pop-rock' ? 'Tarptautiniai hitai / International hits' : id === '002-lithuanian-hits' ? 'Lietuviški hitai / Lithuanian hits' : id;
+const playlistLabel = (id: string) => id === '001-classic-pop-rock' ? 'Tarptautiniai hitai / International hits' : id === '002-lithuanian-hits' ? 'Lietuviški hitai / Lithuanian hits' : id.replace(/^\d{3}[-_ ]+/, '').replace(/[-_]+/g, ' ').replace(/^\p{L}/u, c => c.toUpperCase());
 const playlistOptions = (s: TimelineState) => s.playlists.map(p => `<option value="${esc(p.id)}" ${p.id === s.playlistId ? 'selected' : ''}>${esc(playlistLabel(p.id))} (${p.available}/${p.total})</option>`).join('');
 const finalRevealText = 'Netrukus rezultatai… / Results shortly…';
 function matchProgress(s: TimelineState) {

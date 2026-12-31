@@ -50,6 +50,28 @@ test('a malformed local playlist override cannot disable another playlist', t =>
   assert.equal(content.recordings.length,0); assert.match(content.playlists[0].issue,/Invalid playlist CSV/);
   assert.equal(content.playlists[1].recordings.length,1);
 });
+test('new mounted playlist folders are discovered without rebuilding and use their own CSV metadata', t => {
+  const root=mkdtempSync(join(tmpdir(),'timeline-discovery-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const first=join(root,'001-classic-pop-rock'), custom=join(root,'003-Lietuvos šokiai'), empty=join(root,'no-csv'), malformed=join(root,'004-broken');
+  for(const directory of [first,custom,empty,malformed]) mkdirSync(directory);
+  writeFileSync(join(first,'mt001-001.mp3'),'fixture');
+  writeFileSync(join(custom,'custom title.mp3'),'fixture');
+  writeFileSync(join(custom,'mt003-002.mp3'),'fixture');
+  writeFileSync(join(empty,'anything.mp3'),'fixture');
+  writeFileSync(join(malformed,'004-broken.csv'),'id;artist;title;release_year;audio_file;cover_file\n');
+  writeFileSync(join(custom,'003-Lietuvos šokiai.csv'), 'id,artist,title,release_year,audio_file,cover_file\nmt003-001,Artist,Custom title,1999,custom title.mp3,\nmt003-002,Artist,Second title,2001,missing-name.mp3,\nmt003-003,Artist,Missing audio,2000,missing.mp3,\nmt003-004,Artist,Invalid year,not-a-year,missing.mp3,\n');
+  const content=loadTimelineContent(root);
+  assert.equal(content.recordings.length,1);
+  assert.deepEqual(content.playlists.map(p=>[p.id,p.total,p.recordings.length]),[['001-classic-pop-rock',770,1],['002-lithuanian-hits',200,0],['003-Lietuvos šokiai',4,2],['004-broken',0,0]]);
+  assert.equal(content.playlists[2].recordings[0].year,1999);
+  assert.equal(content.playlists[2].recordings[0].title,'Custom title');
+  assert.match(content.playlists[2].recordings[1].audio,/mt003-002.mp3$/);
+  assert.match(content.playlists[2].issue,/Missing: 1.*Invalid: 1/);
+  assert.match(content.playlists[3].issue,/Invalid playlist CSV/);
+  rmSync(custom,{recursive:true});
+  assert.equal(loadTimelineContent(root).playlists.some(p=>p.id==='003-Lietuvos šokiai'),false);
+});
 async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalRevealMs=250,count=100,secondCount}={}) {
   const dir=mkdtempSync(join(tmpdir(),'timeline-fixture-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
