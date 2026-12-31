@@ -2,6 +2,8 @@ export const timelineTurnsPerPlayer = (players: number) => players <= 3 ? 6 : pl
 export const TIMELINE_SECONDS = 90;
 export const TIMELINE_DURATIONS = [30, 60, 90, 120, 180] as const;
 export const TIMELINE_MAX_PLAYERS = 8;
+export const TIMELINE_DEFAULT_PLAYLIST = '001-classic-pop-rock';
+export type TimelinePlaylistInfo = { id: string; available: number; total: number; issue: string | null };
 export type TimelineSong = { id: string; artist: string; title: string; year: number; cover?: string };
 export type TimelineAwardKind = 'fastest' | 'furthest' | 'accuracy' | 'quickMiss' | 'closest' | 'comeback' | 'thinking';
 export type TimelineSummary = {
@@ -14,6 +16,8 @@ export type TimelineState = {
   serverNow: number;
   deadline: number | null;
   available: number;
+  playlistId: string;
+  playlists: TimelinePlaylistInfo[];
   round: number;
   turn: number;
   totalTurns: number;
@@ -37,6 +41,7 @@ export interface TimelineClientEvents {
   'timeline:start': (reply: (value: TimelineReply) => void) => void;
   'timeline:lobby': (reply: (value: TimelineReply) => void) => void;
   'timeline:next': (request: { key: number }, reply: (value: TimelineReply) => void) => void;
+  'timeline:playlist': (request: { id: string }, reply: (value: TimelineReply) => void) => void;
   'timeline:settings': (request: { guessSeconds: number; master: string | null }, reply: (value: TimelineReply) => void) => void;
   'timeline:master': (request: { id: string }, reply: (value: TimelineReply) => void) => void;
   'timeline:quit': (reply: (value: TimelineReply) => void) => void;

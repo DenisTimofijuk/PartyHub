@@ -9,7 +9,7 @@ Catalogue and offline playback for [#130](https://github.com/DenisTimofijuk/Part
 
 The international catalogue preserves the original 120 rows byte-for-byte, including the owner's actual filenames, and adds 650 candidates to reach 10 per year. The Lithuanian collection prioritizes recognizable Lithuanian-language songs across decades. Neither is a literal worldwide top-ten ranking. The newest songs have had less time to become classics.
 
-**Review before importing:** the proposed dates are first-public-release candidates, not an independently verified discography. Inspect `recording_notes`, especially entries marked `REVIEW YEAR` (27 international additions and 172 Lithuanian entries), where the chart, original release and catalogue edition may differ. 2 international additions and 22 Lithuanian entries have no confidently matched cover link; the game uses its record icon if no local cover exists. The remaining cover links are matched catalogue references, not redistributed assets. The two playlists are loaded separately; the playable default remains 001 until the host selector is integrated after the playtest engine changes (#132). The Lithuanian catalogue can be prepared now independently.
+**Review before importing:** the proposed dates are first-public-release candidates, not an independently verified discography. Inspect `recording_notes`, especially entries marked `REVIEW YEAR` (27 international additions and 172 Lithuanian entries), where the chart, original release and catalogue edition may differ. 2 international additions and 22 Lithuanian entries have no confidently matched cover link; the game uses its record icon if no local cover exists. The remaining cover links are matched catalogue references, not redistributed assets. The two playlists are loaded separately. The host chooses International or Lithuanian hits in the lobby; 001 is the default. Only installed tracks in the selected playlist are used. A malformed local CSV is reported for that playlist without disabling the other.
 
 ## Preparing the local collection
 
@@ -30,7 +30,16 @@ local-assets/music-timeline/002-lithuanian-hits/
 
 The `audio_file` and `cover_file` columns give the exact filenames. The original 120 entries contain the owner’s actual MP3 filenames; new entries use stable ID-based names; stable ID-based MP3 filenames remain supported as a fallback. Copy the locally edited CSV into the playlist directory under its original filename to override column E. The bundled CSV provides stable IDs and original metadata; local filenames only are overridden. MP3 audio is supported, plus JPEG, WebP or PNG cover images. The cover reference is the artwork URL returned by the matched catalogue edition, not necessarily the original single sleeve. Its accompanying release and track reference identify what the art represents. Use artwork you have permission to display, such as authorized local artwork accompanying your recording. The external references are for identification and manual review only, not for online playback, hotlinking in the game or redistributing cover assets. The game uses a local-only, read-only media directory; no recordings or copyrighted artwork belong in Git or a public image.
 
-Each future playlist gets its own CSV in `playlists/` and unique stable ID prefix. Keep the existing IDs and filenames unchanged even when sorting the rows or correcting metadata. Avoid duplicate recordings when extending the collection.
+Add a new playlist directly to the mounted music root without rebuilding PartyHub. For example:
+
+```text
+local-assets/music-timeline/003-dance-hits/
+    003-dance-hits.csv
+    mt003-001.mp3
+    mt003-001.jpg
+```
+
+The folder name becomes the display label, with a matching CSV basename (letters, digits, spaces, hyphens and underscores; up to 80 characters). New local playlists are discovered at startup; folders without the matching CSV are ignored. Save the spreadsheet as comma-delimited UTF-8 CSV, not `.xlsx`. Required columns are `id,artist,title,release_year,audio_file,cover_file` (empty cover is fine); the same full schema as the bundled catalogues is supported. Use a unique stable ID prefix for each playlist. For a new custom playlist the local CSV supplies the answer year and filenames. Existing bundled playlists remain unchanged: their optional local CSVs override filenames only. Keep the existing IDs and filenames unchanged even when sorting the rows or correcting metadata. Avoid duplicate recordings when extending the collection.
 
 ## Sources and year semantics
 

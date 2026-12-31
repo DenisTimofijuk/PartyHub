@@ -43,33 +43,50 @@ export function loadTimelineContent(root = process.env.PARTYHUB_MUSIC_DIR ?? res
   const ids = new Set<string>();
   try {
     const catalogueDir = new URL('./content/', import.meta.url);
-    for (const file of readdirSync(catalogueDir).filter(name => /^\d{3}-[a-z0-9-]+\.csv$/.test(name)).sort()) {
-      const id = file.slice(0,-4);
+    const bundled = new Set(readdirSync(catalogueDir).filter(name => /^\d{3}-[a-z0-9-]+\.csv$/.test(name)).sort().map(file => file.slice(0,-4)));
+    const discovered = new Set<string>();
+    // The host's mounted music root is optional; only direct, named playlist folders are discovered.
+    try {
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (entry.isDirectory() && /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,79}$/u.test(entry.name) && !bundled.has(entry.name)
+          && localFile(join(root, entry.name), entry.name + '.csv', /\.csv$/i)) discovered.add(entry.name);
+      }
+    } catch { /* Missing/unreadable local root: bundled catalogues still load. */ }
+    for (const id of [...bundled, ...[...discovered].sort()]) {
+      const file = id + '.csv';
       const directory = join(root, id);
       const recordings: Recording[] = []; const files = new Set<string>(), songs = new Set<string>();
       let invalid = 0, missing = 0, duplicates = 0;
-      const canonical = records(readFileSync(new URL(file, catalogueDir), 'utf8'));
-      // The supplied CSV overrides only filenames, never answer metadata.
-      const override = localFile(directory, file, /\.csv$/i);
-      let local = new Map<string, Record<string,string>>();
-      if (override) local = new Map(records(readFileSync(override, 'utf8')).map(row => [row.id, row]));
-      for (const row of canonical) {
-        const year = Number(row.release_year), key = (row.artist + '\0' + row.title).toLowerCase();
-        if (!/^[\w-]+$/.test(row.id) || !row.artist || !row.title || !Number.isInteger(year) || year < 1900 || year > 2100) { invalid++; continue; }
-        const overrideName = local.get(row.id)?.audio_file;
-        const audio = localFile(directory, overrideName ?? row.audio_file, /\.mp3$/i)
-          ?? (overrideName === undefined ? localFile(directory, row.id + '.mp3', /\.mp3$/i) : undefined);
-        if (!audio) { missing++; continue; }
-        if (ids.has(row.id) || files.has(audio) || songs.has(key)) { duplicates++; continue; }
-        const cover = localFile(directory, local.get(row.id)?.cover_file ?? row.cover_file, /\.(jpg|jpeg|webp|png)$/i);
-        ids.add(row.id); files.add(audio); songs.add(key);
-        recordings.push({ id: row.id, artist: row.artist, title: row.title, year, audio, cover });
+      let total = 0;
+      try {
+        const localCSV = localFile(directory, file, /\.csv$/i);
+        const isBundled = bundled.has(id);
+        const canonical = records(readFileSync(isBundled ? new URL(file, catalogueDir) : localCSV!, 'utf8'));
+        total = canonical.length;
+        // For bundled decks the supplied CSV overrides only filenames, never answer metadata.
+        // For a new local deck its own CSV is the catalogue.
+        let local = new Map<string, Record<string,string>>();
+        if (isBundled && localCSV) local = new Map(records(readFileSync(localCSV, 'utf8')).map(row => [row.id, row]));
+        for (const row of canonical) {
+          const year = Number(row.release_year), key = (row.artist + '\0' + row.title).toLowerCase();
+          if (!/^[\w-]+$/.test(row.id) || !row.artist || !row.title || !Number.isInteger(year) || year < 1900 || year > 2100) { invalid++; continue; }
+          const overrideName = local.get(row.id)?.audio_file;
+          const audio = localFile(directory, overrideName ?? row.audio_file, /\.mp3$/i)
+            ?? (overrideName === undefined ? localFile(directory, row.id + '.mp3', /\.mp3$/i) : undefined);
+          if (!audio) { missing++; continue; }
+          if (ids.has(row.id) || files.has(audio) || songs.has(key)) { duplicates++; continue; }
+          const cover = localFile(directory, local.get(row.id)?.cover_file ?? row.cover_file, /\.(jpg|jpeg|webp|png)$/i);
+          ids.add(row.id); files.add(audio); songs.add(key);
+          recordings.push({ id: row.id, artist: row.artist, title: row.title, year, audio, cover });
+        }
+        const issue = missing || invalid || duplicates ? `Trūksta / Missing: ${missing} · Netinkamos / Invalid: ${invalid + duplicates}` : null;
+        playlists.push({ id, recordings, issue, total: canonical.length });
+      } catch {
+        playlists.push({ id, recordings: [], issue: 'Nepavyko nuskaityti grojaraščio / Invalid playlist CSV', total });
       }
-      const issue = missing || invalid || duplicates ? `Trūksta / Missing: ${missing} · Netinkamos / Invalid: ${invalid + duplicates}` : null;
-      playlists.push({ id, recordings, issue, total: canonical.length });
     }
   } catch { return { recordings: [], issue: 'Nepavyko nuskaityti grojaraščio / Invalid playlist CSV' }; }
-  // Keep the accepted default deck until the host playlist selector is integrated.
+  // Keep the international catalogue as the default.
   const selected = playlists.find(p => p.id === '001-classic-pop-rock');
   return { recordings: selected?.recordings ?? [], issue: selected?.issue ?? (selected ? null : 'Nėra grojaraščio / Missing playlist'), playlists };
 }

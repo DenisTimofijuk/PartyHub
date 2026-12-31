@@ -59,6 +59,8 @@ const waitText = (s: TimelineState) => s.roster.some(p => p.id === s.active && !
   ? `Laukiama / Waiting for: ${esc(s.roster.find(p => p.id === s.active)?.nickname ?? '')}`
   : 'Laukiama žaidėjų / Waiting for players';
 const masterOptions = (s: TimelineState) => s.roster.filter(p=>p.online).map(p=>`<option value="${esc(p.id)}" ${p.id === s.master ? 'selected' : ''}>${esc(p.nickname)}</option>`).join('');
+const playlistLabel = (id: string) => id === '001-classic-pop-rock' ? 'Tarptautiniai hitai / International hits' : id === '002-lithuanian-hits' ? 'Lietuviški hitai / Lithuanian hits' : id.replace(/^\d{3}[-_ ]+/, '').replace(/[-_]+/g, ' ').replace(/^\p{L}/u, c => c.toUpperCase());
+const playlistOptions = (s: TimelineState) => s.playlists.map(p => `<option value="${esc(p.id)}" ${p.id === s.playlistId ? 'selected' : ''}>${esc(playlistLabel(p.id))} (${p.available}/${p.total})</option>`).join('');
 const finalRevealText = 'Netrukus rezultatai… / Results shortly…';
 function matchProgress(s: TimelineState) {
   const left = s.totalTurns - s.completedTurns;
@@ -123,13 +125,13 @@ function mountDisplay(app: HTMLElement, id: string) {
     find(app,'#timeline-active').textContent = lobby ? '' : (s.phase === 'waiting' || s.phase === 'paused') ? 'Pauzė / Paused' : s.phase === 'finished' ? 'Finišas / Finished' : active?.nickname ?? '';
     find(app,'#timeline-roster').innerHTML = s.roster.map(p => `<li ${p.id === s.active && ['turn','countdown','waiting','paused'].includes(s.phase) ? 'data-active' : ''}><span class="timeline-roster-name"><span class="timeline-presence" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${esc(p.nickname)}${p.id===s.master ? ' <small title="Game master">♛</small>' : ''}</span>${!lobby ? `<strong class="timeline-score-count">${p.score}</strong>` : ''}</li>`).join('');
     const manageOpen = actions.querySelector('details')?.open;
-    actions.innerHTML = !host ? '' : lobby ? `<div class="timeline-settings"><label>Spėjimo laikas / Guess time<select id="timeline-duration">${TIMELINE_DURATIONS.map(n=>`<option value="${n}" ${n===s.guessSeconds?'selected':''}>${n} s</option>`).join('')}</select></label><label>Žaidimo vedėjas / Game master<select id="timeline-master" ${s.roster.length?'':'disabled'}>${masterOptions(s)}</select></label><button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineTurnsPerPlayer(s.roster.length) + 1 ? 'disabled' : ''}>Pradėti / Start game</button></div>` : `<div class="timeline-host-actions">${s.phase==='result' && !isFinalReveal(s) && !masterOnline(s)?'<button data-action="next">Kitas ėjimas / Next turn</button>':''}<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>${s.phase!=='finished'? `<details class="timeline-manage"><summary>Žaidėjai / Manage players</summary><label>Žaidimo vedėjas / Game master<select id="timeline-master">${masterOnline(s)?'':'<option value="" selected>TV</option>'}${masterOptions(s)}</select></label>${s.roster.map(p=>`<button class="timeline-secondary" data-action="kick" data-player="${esc(p.id)}">Pašalinti / Kick · ${esc(p.nickname)}</button>`).join('')}</details>`:''}</div>`;
+    actions.innerHTML = !host ? '' : lobby ? `<div class="timeline-settings"><label>Grojaraštis / Playlist<select id="timeline-playlist">${playlistOptions(s)}</select></label><label>Spėjimo laikas / Guess time<select id="timeline-duration">${TIMELINE_DURATIONS.map(n=>`<option value="${n}" ${n===s.guessSeconds?'selected':''}>${n} s</option>`).join('')}</select></label><label>Žaidimo vedėjas / Game master<select id="timeline-master" ${s.roster.length?'':'disabled'}>${masterOptions(s)}</select></label><button data-action="start" ${s.roster.length < 2 || s.available < s.roster.length * timelineTurnsPerPlayer(s.roster.length) + 1 ? 'disabled' : ''}>Pradėti / Start game</button></div>` : `<div class="timeline-host-actions">${s.phase==='result' && !isFinalReveal(s) && !masterOnline(s)?'<button data-action="next">Kitas ėjimas / Next turn</button>':''}<button class="timeline-secondary" data-action="lobby">Į laukiamąjį / Return to lobby</button>${s.phase!=='finished'? `<details class="timeline-manage"><summary>Žaidėjai / Manage players</summary><label>Žaidimo vedėjas / Game master<select id="timeline-master">${masterOnline(s)?'':'<option value="" selected>TV</option>'}${masterOptions(s)}</select></label>${s.roster.map(p=>`<button class="timeline-secondary" data-action="kick" data-player="${esc(p.id)}">Pašalinti / Kick · ${esc(p.nickname)}</button>`).join('')}</details>`:''}</div>`;
     if (manageOpen && actions.querySelector('details')) actions.querySelector('details')!.open = true;
-    const renderKey = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.available,s.issue,s.draftGap,s.summary,s.guessSeconds,s.master,masterOnline(s),s.active,s.roster.find(p=>p.id===s.active)?.online]);
+    const renderKey = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.available,s.issue,s.playlistId,s.draftGap,s.summary,s.guessSeconds,s.master,masterOnline(s),s.active,s.roster.find(p=>p.id===s.active)?.online]);
     if (renderKey === rendered) return;
     rendered = renderKey; stopEffects?.(); stopEffects = undefined;
     if (lobby) {
-      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · ${s.guessSeconds}s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
+      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p>${esc(playlistLabel(s.playlistId))} · <strong>${s.available}</strong> dainų / songs · 2–8 žaid. · ${s.guessSeconds}s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
     }
     if (s.phase === 'finished') {
       const names = s.roster.filter(p => s.winners.includes(p.id)).map(p => esc(p.nickname)).join(' · ');
@@ -174,9 +176,11 @@ function mountDisplay(app: HTMLElement, id: string) {
   };
   actions.onchange = async event => {
     const field = event.target as HTMLSelectElement;
-    if (!host || !state || !socket.connected || !['timeline-duration','timeline-master'].includes(field.id)) return;
+    if (!host || !state || !socket.connected || !['timeline-duration','timeline-master','timeline-playlist'].includes(field.id)) return;
     try {
-      const reply = state.phase === 'lobby'
+      const reply = field.id === 'timeline-playlist'
+        ? await socket.timeout(4000).emitWithAck('timeline:playlist',{id:field.value})
+        : state.phase === 'lobby'
         ? await socket.timeout(4000).emitWithAck('timeline:settings',{guessSeconds:Number(find<HTMLSelectElement>(actions,'#timeline-duration').value),master:find<HTMLSelectElement>(actions,'#timeline-master').value || null})
         : await socket.timeout(4000).emitWithAck('timeline:master',{id:field.value});
       message.textContent = reply.ok ? '' : reply.message;
@@ -215,10 +219,10 @@ function mountPhone(app: HTMLElement,id: string) {
       phoneActions.dataset.markup = actionMarkup; phoneActions.innerHTML = actionMarkup;
       if (wasOpen && phoneActions.querySelector('details')) phoneActions.querySelector('details')!.open = true;
     }
-    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,s.master,masterOnline(s),s.guessSeconds,own,busy,gap,s.summary,s.roster.find(p=>p.id===s.active)?.online]);
+    const key = JSON.stringify([s.key,s.phase,s.cards,s.result,s.winners,s.active,s.master,masterOnline(s),s.guessSeconds,s.playlistId,own,busy,gap,s.summary,s.roster.find(p=>p.id===s.active)?.online]);
     if (key === rendered) return;
     rendered = key;
-    if (s.phase === 'lobby') { scene.innerHTML = `<h2>Laukiame pradžios / Waiting to start</h2><p>${s.guessSeconds} s · ♛ ${esc(masterName(s))}</p>` + quickStart(game); return; }
+    if (s.phase === 'lobby') { scene.innerHTML = `<h2>Laukiame pradžios / Waiting to start</h2><p>${esc(playlistLabel(s.playlistId))}</p><p>${s.guessSeconds} s · ♛ ${esc(masterName(s))}</p>` + quickStart(game); return; }
     if (s.phase === 'finished') { scene.innerHTML = `<h2>Žaidimas baigtas / Game over</h2><p>🏆 ${s.roster.filter(p=>s.winners.includes(p.id)).map(p=>esc(p.nickname)).join(' · ')}</p>${finalStats(s)}`; return; }
     if (s.phase === 'result') {
       if (isFinalReveal(s)) {
