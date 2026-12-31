@@ -246,3 +246,87 @@ body.timeline-room:not(.room-entry) > .site-header { display:none; }
 #timeline-phone-actions > [data-quit] { width:auto; min-height:44px; margin-left:auto; }
 .timeline-next-control button { width:100%; min-height:44px; }
 .timeline-next-control { margin-top:.5rem; }
+
+/* Playlist identity is an ambient TV theme, not a game status. */
+.timeline-tv {
+  --playlist-accent:#ffce27;
+  --playlist-panel:linear-gradient(145deg,#39204f,#21112f);
+  --playlist-edge:#d5a66666;
+  --playlist-glow:#a454d02b;
+}
+.timeline-playlist-badge {
+  display:flex;
+  align-items:center;
+  gap:.65rem;
+  padding:.45rem .8rem;
+  color:var(--library-ink);
+  background:linear-gradient(145deg,#30203e,#20112d);
+  border:1px solid var(--playlist-accent);
+  border-radius:.75rem;
+  box-shadow:0 0 .9rem var(--playlist-glow);
+  font-size:clamp(.95rem,1.4vw,1.35rem);
+  line-height:1.15;
+  max-width:min(36vw,30rem);
+  min-width:0;
+  overflow-wrap:anywhere;
+  position:relative;
+  /* Remain legible above the non-interactive countdown scrim. */
+  z-index:21;
+}
+.timeline-playlist-badge[hidden] { display:none; }
+.timeline-playlist-badge strong,.timeline-playlist-badge small { display:block; }
+.timeline-playlist-badge small { font-size:.72em; font-weight:650; color:#e7d4e5; margin-top:.15rem; }
+.timeline-playlist-badge svg,.timeline-playlist-note {
+  width:1.9em;
+  flex:0 0 1.9em;
+  color:var(--playlist-accent);
+  text-align:center;
+}
+.timeline-playlist-note { font-size:1.4em; line-height:1; }
+.timeline-playlist-flag {
+  width:2.6em;
+  aspect-ratio:5/3;
+  flex:0 0 2.6em;
+  border-radius:.22em;
+  background:linear-gradient(to bottom,#fdb913 0 33.333%,#006a44 33.333% 66.667%,#c1272d 66.667%);
+  box-shadow:0 1px 5px #09050c80;
+}
+.timeline-tv[data-playlist-theme] .timeline-stage {
+  background:var(--playlist-panel);
+  border-color:var(--playlist-edge);
+  box-shadow:0 .4rem 1.3rem #10091b88, inset 0 0 2.2rem var(--playlist-glow);
+}
+.timeline-tv[data-playlist-theme="international"] .timeline-stage {
+  background:radial-gradient(ellipse at 4% 0%,#6a318255,transparent 58%),var(--playlist-panel);
+}
+/* Lithuanian flag colors are decorative; retain gold actions and green/red feedback. */
+.timeline-tv[data-playlist-theme="lithuanian"] {
+  --playlist-panel:radial-gradient(ellipse at 0% 0%,#52641e8c,transparent 60%),radial-gradient(ellipse at 100% 100%,#7d253b8c,transparent 70%),linear-gradient(145deg,#213226,#29152f);
+  --playlist-edge:#cfb44f99;
+  --playlist-glow:#e8bd3b24;
+}
+body.timeline-room:not(.room-entry):has(.timeline-tv[data-playlist-theme="lithuanian"]) {
+  background:radial-gradient(ellipse at 0% 24%,#354e2770,transparent 60%),radial-gradient(ellipse at 100% 80%,#73263b70,transparent 65%),var(--library-room-background);
+}
+.timeline-tv[data-playlist-theme="lithuanian"] .timeline-header {
+  padding-bottom:.75rem;
+  background:linear-gradient(#fdb913 0 33.333%,#006a44 33.333% 66.667%,#c1272d 66.667%) bottom / 100% 6px no-repeat;
+}
+.timeline-tv[data-playlist-theme="custom"] {
+  --playlist-accent:#f6a4ff;
+  --playlist-panel:radial-gradient(ellipse at 0% 0%,#146b705e,transparent 60%),radial-gradient(ellipse at 100% 100%,#6032a969,transparent 65%),linear-gradient(145deg,#39204f,#21112f);
+  --playlist-edge:#ad70e4aa;
+  --playlist-glow:#cc59f135;
+}
+body.timeline-room:not(.room-entry):has(.timeline-tv[data-playlist-theme="custom"]) {
+  background:radial-gradient(ellipse at 0% 0%,#125d665f,transparent 55%),radial-gradient(ellipse at 100% 85%,#5429a16f,transparent 65%),var(--library-room-background);
+}
+.timeline-tv[data-playlist-theme="custom"] .timeline-audio-visual canvas { filter:hue-rotate(260deg); }
+.timeline-tv .timeline-turn { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:1000px) {
+  .timeline-tv .timeline-header { flex-wrap:wrap; gap:.45rem .7rem; }
+  .timeline-playlist-badge { max-width:min(70vw,30rem); }
+}
+@media(max-width:650px) {
+  .timeline-playlist-badge { max-width:100%; }
+}
