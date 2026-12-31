@@ -15,31 +15,64 @@ The international catalogue preserves the original 120 rows byte-for-byte, inclu
 
 Open the UTF-8 CSV in a spreadsheet or text editor. Obtain the exact recording from your own authorized music collection. The year refers to that credited recording's **first public release**, including an album release earlier than its single, not the original composition, chart peak, later remaster or upload date. Use the notes to distinguish covers, re-recordings and versions.
 
-Suggested local directory for this playlist (already Git-ignored and excluded from Docker builds):
+### 1. Git project: bundled default catalogues
+
+Keep these two files in the repository:
 
 ```text
-local-assets/music-timeline/001-classic-pop-rock/
-    mt001-001.mp3
-    mt001-001.jpg
-    ...
-local-assets/music-timeline/002-lithuanian-hits/
-    mt002-001.mp3
-    mt002-001.jpg
-    ...
+data/music-timeline/playlists/
+    001-classic-pop-rock.csv
+    002-lithuanian-hits.csv
 ```
 
-The `audio_file` and `cover_file` columns give the exact filenames. The original 120 entries contain the owner’s actual MP3 filenames; new entries use stable ID-based names; stable ID-based MP3 filenames remain supported as a fallback. Copy the locally edited CSV into the playlist directory under its original filename to override column E. The bundled CSV provides stable IDs and original metadata; local filenames only are overridden. MP3 audio is supported, plus JPEG, WebP or PNG cover images. The cover reference is the artwork URL returned by the matched catalogue edition, not necessarily the original single sleeve. Its accompanying release and track reference identify what the art represents. Use artwork you have permission to display, such as authorized local artwork accompanying your recording. The external references are for identification and manual review only, not for online playback, hotlinking in the game or redistributing cover assets. The game uses a local-only, read-only media directory; no recordings or copyrighted artwork belong in Git or a public image.
+The production build copies the CSVs into the server's bundled content directory. They are required default catalogues; do not move or remove them. The build does **not** require any MP3s, cover images or custom playlist CSVs. A change to these bundled files requires a rebuild and server/container restart.
 
-Add a new playlist directly to the mounted music root without rebuilding PartyHub. For example:
+### 2. NAS or local storage: actual media and custom playlists
+
+For TrueNAS, use the application's existing `assets/music-timeline/` directory on the NAS. Mount that music root read-only at `/app/local-assets/music-timeline` inside the container (or set `PARTYHUB_MUSIC_DIR` to the actual mount target). For local `npm run start` testing, use `local-assets/music-timeline/` in the project instead.
 
 ```text
-local-assets/music-timeline/003-dance-hits/
-    003-dance-hits.csv
-    mt003-001.mp3
-    mt003-001.jpg
+music-timeline/
+    001-classic-pop-rock/
+        001-classic-pop-rock.csv   # optional filename override
+        mt001-001.mp3             # or the actual name in column E
+        mt001-001.jpg             # optional cover
+        ...
+    002-lithuanian-hits/
+        002-lithuanian-hits.csv   # optional filename override
+        mt002-001.mp3             # or the actual name in column E
+        mt002-001.jpg             # optional cover
+        ...
+    003-dance-hits/
+        003-dance-hits.csv        # required for a new custom playlist
+        mt003-001.mp3
+        mt003-001.jpg             # optional cover
+        ...
 ```
 
-The folder name becomes the display label, with a matching CSV basename (letters, digits, spaces, hyphens and underscores; up to 80 characters). New local playlists are discovered at startup; folders without the matching CSV are ignored. Save the spreadsheet as comma-delimited UTF-8 CSV, not `.xlsx`. Required columns are `id,artist,title,release_year,audio_file,cover_file` (empty cover is fine); the same full schema as the bundled catalogues is supported. Use a unique stable ID prefix for each playlist. For a new custom playlist the local CSV supplies the answer year and filenames. Existing bundled playlists remain unchanged: their optional local CSVs override filenames only. Keep the existing IDs and filenames unchanged even when sorting the rows or correcting metadata. Avoid duplicate recordings when extending the collection.
+**Existing bundled playlists (001 and 002):** keep your current filenames. The bundled CSV supplies the stable IDs, release years and metadata, plus the default filename mappings. There is no need to copy these CSVs to the NAS unless you want to override filenames locally. If needed, put the edited CSV inside its matching playlist folder under its original filename. Only `audio_file` and `cover_file` mappings are overridden; changes to local answer years are not used. Stable ID-based MP3 names, such as `mt001-001.mp3`, also work as a fallback when no explicit local override exists.
+
+**New custom playlists (003 onward):** give each playlist its own folder and a CSV with the exact same base name. The folder name becomes its display label. Use letters, digits, spaces, hyphens and underscores; up to 80 characters. Folders without a matching CSV are ignored. For a new local playlist, its CSV supplies the answer year, title, artist and filenames. You do not need to add the new CSV to Git or rebuild PartyHub.
+
+### 3. CSV format and file mapping
+
+Create or edit the CSV in Excel (or a text editor), then save as **UTF-8 comma-separated CSV**, not `.xlsx` or a semicolon-separated export. Use the existing catalogue header or the required minimum of six columns:
+
+```csv
+id,artist,title,release_year,audio_file,cover_file
+mt003-001,Example Artist,Example Song,1999,example.mp3,example.jpg
+```
+
+- Column E (`audio_file`) contains the exact MP3 filename, not a path or URL.
+- `cover_file` contains the exact local image filename, or leave it empty. JPEG, WebP and PNG are supported.
+- Use unique stable song IDs across playlists and preserve them when sorting or correcting metadata.
+- Supply the exact recording version and its first public release year. Do not mix in alternate recordings merely because their names match.
+
+Cover references in the bundled catalogues identify a matched catalogue edition, not necessarily its original single sleeve. Use artwork that you have permission to display; external links are for identification and manual review, not online playback or hotlinking. Music and cover assets belong in the read-only local media directory, not in Git or a public image.
+
+### 4. Reload and verify
+
+Restart PartyHub after adding/removing local media, creating a playlist or editing its local CSV. The app scans at server startup, not on browser refresh. After the first build containing playlist discovery, future custom playlists require only a restart, not a Docker rebuild. Open the host lobby and choose **Grojaraštis / Playlist**. Each option shows installed/total songs. Missing MP3s are excluded, missing covers use a record icon, and a malformed local CSV is reported only for its own playlist. A match needs enough installed songs for one starter plus all scheduled turns.
 
 ## Sources and year semantics
 
