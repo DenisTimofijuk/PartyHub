@@ -60,6 +60,19 @@ const waitText = (s: TimelineState) => s.roster.some(p => p.id === s.active && !
   : 'Laukiama žaidėjų / Waiting for players';
 const masterOptions = (s: TimelineState) => s.roster.filter(p=>p.online).map(p=>`<option value="${esc(p.id)}" ${p.id === s.master ? 'selected' : ''}>${esc(p.nickname)}</option>`).join('');
 const playlistLabel = (id: string) => id === '001-classic-pop-rock' ? 'Tarptautiniai hitai / International hits' : id === '002-lithuanian-hits' ? 'Lietuviški hitai / Lithuanian hits' : id.replace(/^\d{3}[-_ ]+/, '').replace(/[-_]+/g, ' ').replace(/^\p{L}/u, c => c.toUpperCase());
+// Keep playlist identity separate from gameplay and from the meaning of status colors.
+function displayPlaylist(app: HTMLElement, badge: HTMLElement, id: string) {
+  if (badge.dataset.playlist === id) return;
+  badge.dataset.playlist = id;
+  const theme = id === '001-classic-pop-rock' ? 'international' : id === '002-lithuanian-hits' ? 'lithuanian' : 'custom';
+  app.dataset.playlistTheme = theme;
+  const icon = theme === 'lithuanian' ? '<span class="timeline-playlist-flag" aria-hidden="true"></span>'
+    : theme === 'international' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4.6 6.5h14.8M4.6 17.5h14.8"/></svg>'
+    : '<span class="timeline-playlist-note" aria-hidden="true">♫</span>';
+  const labels = theme === 'custom' ? [playlistLabel(id)] : playlistLabel(id).split(' / ');
+  badge.innerHTML = icon + `<span><strong>${esc(labels[0])}</strong>${labels[1] ? `<small>${esc(labels[1])}</small>` : ''}</span>`;
+  badge.hidden = false;
+}
 const playlistOptions = (s: TimelineState) => s.playlists.map(p => `<option value="${esc(p.id)}" ${p.id === s.playlistId ? 'selected' : ''}>${esc(playlistLabel(p.id))} (${p.available}/${p.total})</option>`).join('');
 const finalRevealText = 'Netrukus rezultatai… / Results shortly…';
 function matchProgress(s: TimelineState) {
@@ -95,7 +108,7 @@ function finalStats(s: TimelineState) {
 function mountDisplay(app: HTMLElement, id: string) {
   app.classList.add('timeline-app','timeline-tv');
   document.title = 'Music Timeline · PartyHub';
-  app.innerHTML = `<header class="timeline-header"><div><a href="/">Party<strong>Hub</strong></a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1></div><div class="timeline-turn"><strong id="timeline-active"></strong><strong id="timeline-clock"></strong></div><nav><a href="${path}">Kambariai / Rooms</a><button type="button" class="timeline-secondary" data-end-room hidden>Baigti / End room</button></nav></header>
+  app.innerHTML = `<header class="timeline-header"><div><a href="/">Party<strong>Hub</strong></a><p class="eyebrow">Kambarys ${id.toUpperCase()}</p><h1>Music Timeline</h1></div><div id="timeline-playlist-badge" class="timeline-playlist-badge" hidden></div><div class="timeline-turn"><strong id="timeline-active"></strong><strong id="timeline-clock"></strong></div><nav><a href="${path}">Kambariai / Rooms</a><button type="button" class="timeline-secondary" data-end-room hidden>Baigti / End room</button></nav></header>
   <p id="timeline-message" role="status"></p><div class="timeline-main"><section class="timeline-stage"><div id="timeline-scene"></div><div id="timeline-actions"></div><button id="timeline-unlock" hidden>🔊 Įjungti garsą / Enable audio</button></section>
   <aside class="timeline-aside"><section id="timeline-join"><h2>Prisijunk telefonu / Join</h2><img id="qr" hidden width="280" height="280" alt="Join QR"><p id="qr-status">Ruošiama nuoroda…</p><a id="join-link" hidden></a></section><section><h2>Žaidėjai / Players</h2><div id="timeline-round-progress" class="timeline-round-progress" hidden></div><p id="timeline-goal-label" class="timeline-goal-label" hidden>Taškai <small>Score · correct guesses</small></p><ul id="timeline-roster"></ul></section></aside></div><div class="timeline-countdown-overlay" id="timeline-countdown" hidden><div class="timeline-countdown-panel"><p>Pasiruošk! <small>Get ready!</small></p><strong id="timeline-countdown-name"></strong><div id="timeline-countdown-number" aria-hidden="true"></div><p>Spėjikas / Guesser</p></div></div>`;
   theme(app);
@@ -103,6 +116,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   const scene = find(app,'#timeline-scene'), actions = find(app,'#timeline-actions'), message = find(app,'#timeline-message');
   const unlock = find<HTMLButtonElement>(app,'#timeline-unlock');
   const countdown = find(app,'#timeline-countdown');
+  const playlistBadge = find(app,'#timeline-playlist-badge');
   const setClock = clock(find(app,'#timeline-clock'), find(app,'#timeline-countdown-number'));
   let state: TimelineState | undefined, host = false, rendered = '', stopEffects: (() => void) | undefined, celebrated = -1;
   const player = createTimelineAudio(unlock, message), wakeLock = createDisplayWakeLock();
@@ -110,6 +124,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   function render() {
     if (!state) return;
     const s = state, lobby = s.phase === 'lobby', active = s.roster.find(p => p.id === s.active);
+    displayPlaylist(app, playlistBadge, s.playlistId);
     if (lobby || !host) player.stop();
     player.setPaused(s.phase === 'paused');
     wakeLock.setActive(!lobby);
@@ -131,7 +146,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     if (renderKey === rendered) return;
     rendered = renderKey; stopEffects?.(); stopEffects = undefined;
     if (lobby) {
-      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p>${esc(playlistLabel(s.playlistId))} · <strong>${s.available}</strong> dainų / songs · 2–8 žaid. · ${s.guessSeconds}s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
+      scene.innerHTML = `<div class="timeline-lobby"><div class="timeline-disc" aria-hidden="true">♫</div><h2>Dainos laike <small>Music in time</small></h2><p><strong>${s.available}</strong> dainų / songs · 2–8 žaid. · ${s.guessSeconds}s</p><p>2–3: 6 · 4–5: 5 · 6–8: 4 ėjimai žaidėjui / turns per player</p>${s.issue ? `<p class="timeline-warning">${esc(s.issue)}</p>` : ''}${quickStart(game)}</div>`; return;
     }
     if (s.phase === 'finished') {
       const names = s.roster.filter(p => s.winners.includes(p.id)).map(p => esc(p.nickname)).join(' · ');
