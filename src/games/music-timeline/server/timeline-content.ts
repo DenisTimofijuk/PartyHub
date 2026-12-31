@@ -48,28 +48,34 @@ export function loadTimelineContent(root = process.env.PARTYHUB_MUSIC_DIR ?? res
       const directory = join(root, id);
       const recordings: Recording[] = []; const files = new Set<string>(), songs = new Set<string>();
       let invalid = 0, missing = 0, duplicates = 0;
-      const canonical = records(readFileSync(new URL(file, catalogueDir), 'utf8'));
-      // The supplied CSV overrides only filenames, never answer metadata.
-      const override = localFile(directory, file, /\.csv$/i);
-      let local = new Map<string, Record<string,string>>();
-      if (override) local = new Map(records(readFileSync(override, 'utf8')).map(row => [row.id, row]));
-      for (const row of canonical) {
-        const year = Number(row.release_year), key = (row.artist + '\0' + row.title).toLowerCase();
-        if (!/^[\w-]+$/.test(row.id) || !row.artist || !row.title || !Number.isInteger(year) || year < 1900 || year > 2100) { invalid++; continue; }
-        const overrideName = local.get(row.id)?.audio_file;
-        const audio = localFile(directory, overrideName ?? row.audio_file, /\.mp3$/i)
-          ?? (overrideName === undefined ? localFile(directory, row.id + '.mp3', /\.mp3$/i) : undefined);
-        if (!audio) { missing++; continue; }
-        if (ids.has(row.id) || files.has(audio) || songs.has(key)) { duplicates++; continue; }
-        const cover = localFile(directory, local.get(row.id)?.cover_file ?? row.cover_file, /\.(jpg|jpeg|webp|png)$/i);
-        ids.add(row.id); files.add(audio); songs.add(key);
-        recordings.push({ id: row.id, artist: row.artist, title: row.title, year, audio, cover });
+      let total = 0;
+      try {
+        const canonical = records(readFileSync(new URL(file, catalogueDir), 'utf8'));
+        total = canonical.length;
+        // The supplied CSV overrides only filenames, never answer metadata.
+        const override = localFile(directory, file, /\.csv$/i);
+        let local = new Map<string, Record<string,string>>();
+        if (override) local = new Map(records(readFileSync(override, 'utf8')).map(row => [row.id, row]));
+        for (const row of canonical) {
+          const year = Number(row.release_year), key = (row.artist + '\0' + row.title).toLowerCase();
+          if (!/^[\w-]+$/.test(row.id) || !row.artist || !row.title || !Number.isInteger(year) || year < 1900 || year > 2100) { invalid++; continue; }
+          const overrideName = local.get(row.id)?.audio_file;
+          const audio = localFile(directory, overrideName ?? row.audio_file, /\.mp3$/i)
+            ?? (overrideName === undefined ? localFile(directory, row.id + '.mp3', /\.mp3$/i) : undefined);
+          if (!audio) { missing++; continue; }
+          if (ids.has(row.id) || files.has(audio) || songs.has(key)) { duplicates++; continue; }
+          const cover = localFile(directory, local.get(row.id)?.cover_file ?? row.cover_file, /\.(jpg|jpeg|webp|png)$/i);
+          ids.add(row.id); files.add(audio); songs.add(key);
+          recordings.push({ id: row.id, artist: row.artist, title: row.title, year, audio, cover });
+        }
+        const issue = missing || invalid || duplicates ? `Trūksta / Missing: ${missing} · Netinkamos / Invalid: ${invalid + duplicates}` : null;
+        playlists.push({ id, recordings, issue, total: canonical.length });
+      } catch {
+        playlists.push({ id, recordings: [], issue: 'Nepavyko nuskaityti grojaraščio / Invalid playlist CSV', total });
       }
-      const issue = missing || invalid || duplicates ? `Trūksta / Missing: ${missing} · Netinkamos / Invalid: ${invalid + duplicates}` : null;
-      playlists.push({ id, recordings, issue, total: canonical.length });
     }
   } catch { return { recordings: [], issue: 'Nepavyko nuskaityti grojaraščio / Invalid playlist CSV' }; }
-  // Keep the accepted default deck until the host playlist selector is integrated.
+  // Keep the international catalogue as the default.
   const selected = playlists.find(p => p.id === '001-classic-pop-rock');
   return { recordings: selected?.recordings ?? [], issue: selected?.issue ?? (selected ? null : 'Nėra grojaraščio / Missing playlist'), playlists };
 }

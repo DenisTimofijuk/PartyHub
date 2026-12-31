@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import type { ClientEvents, ServerEvents } from '../../../shared/lobby.js';
 import type { LobbyGame, LobbyPlayer, SocketData } from '../../../server/lobby.js';
-import { timelineTurnsPerPlayer, TIMELINE_MAX_PLAYERS, TIMELINE_SECONDS, TIMELINE_DURATIONS, type TimelineState, type TimelinePrivate, type TimelineReply, type TimelineSong } from '../shared/timeline.js';
+import { timelineTurnsPerPlayer, TIMELINE_MAX_PLAYERS, TIMELINE_SECONDS, TIMELINE_DURATIONS, TIMELINE_DEFAULT_PLAYLIST, type TimelineState, type TimelinePrivate, type TimelineReply, type TimelineSong } from '../shared/timeline.js';
 import { placementDistance, summarizeTimeline, type TimelineAttempt } from './timeline-stats.js';
 import type { Recording, TimelineContent, createTimelineMedia } from './timeline-content.js';
 import { createTimelineSelection } from './timeline-selection.js';
@@ -26,7 +26,10 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   let turnsPerPlayer = 0, totalTurns = 0;
   let attempts: TimelineAttempt[] = [], summary: TimelineState['summary'] = null;
   let master: string | null = null, guessSeconds: number = TIMELINE_SECONDS;
-  const draw = createTimelineSelection(random);
+  const playlists = content.playlists?.length ? content.playlists : [{ id: TIMELINE_DEFAULT_PLAYLIST, recordings: content.recordings, issue: content.issue, total: content.recordings.length }];
+  let selectedPlaylist = playlists.find(p => p.id === TIMELINE_DEFAULT_PLAYLIST) ?? playlists[0];
+  const draws = new Map(playlists.map(p => [p.id, createTimelineSelection(random)]));
+  const playlistInfo = playlists.map(p => ({ id: p.id, available: p.recordings.length, total: p.total, issue: p.issue }));
   const coverGrants = new Set<string>();
   const hostDisplays = new Set<string>();
   const online = (p: Player) => p.member.sockets.size > 0;
@@ -37,7 +40,8 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   const turnNumber = () => Math.min(totalTurns, attempts.length + Number(activeSlot()));
   const ownAttempts = (p: Player) => attempts.filter(a => a.playerId === p.member.id).length;
   const snapshot = (): TimelineState => ({
-    key, phase, serverNow: Date.now(), deadline, remainingMs, available: content.recordings.length, issue: content.issue,
+    key, phase, serverNow: Date.now(), deadline, remainingMs, available: selectedPlaylist.recordings.length, issue: selectedPlaylist.issue,
+    playlistId: selectedPlaylist.id, playlists: playlistInfo,
     round: phase === 'finished' ? Math.max(0,...players.map(ownAttempts)) : active ? ownAttempts(active) + Number(activeSlot()) : 0,
     turn: turnNumber(), totalTurns, completedTurns: attempts.length, turnsPerPlayer, summary, master, guessSeconds,
     roster: phase === 'lobby' ? roster().map(p => ({ id: p.id, nickname: p.nickname, online: true, score: 0 }))
@@ -81,7 +85,7 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     summary = summarizeTimeline(players.map(p => p.member.id), attempts); publish();
   }
   function takeSong() {
-    return draw(deck, Math.min(2 * (totalTurns + 1), content.recordings.length));
+    return draws.get(selectedPlaylist.id)!(deck, Math.min(2 * (totalTurns + 1), selectedPlaylist.recordings.length));
   }
   function nextTurn() {
     if (disposed) return;
@@ -137,8 +141,8 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
   function expire() { if (phase === 'turn' && deadline !== null && Date.now() >= deadline) finishAtDeadline(); }
   function start() {
     const connected = roster();
-    if (connected.length < 2 || connected.length > TIMELINE_MAX_PLAYERS || content.recordings.length < connected.length * timelineTurnsPerPlayer(connected.length) + 1) return false;
-    clearGame(); deck = [...content.recordings];
+    if (connected.length < 2 || connected.length > TIMELINE_MAX_PLAYERS || selectedPlaylist.recordings.length < connected.length * timelineTurnsPerPlayer(connected.length) + 1) return false;
+    clearGame(); deck = [...selectedPlaylist.recordings];
     turnsPerPlayer = timelineTurnsPerPlayer(connected.length); totalTurns = connected.length * turnsPerPlayer;
     players = connected.map(member => ({ member, score: 0 }));
     if (!masterOnline()) master = connected[0].id;
@@ -179,6 +183,12 @@ export function attachTimelineRoom(io: IO, watchers: string, roster: () => Lobby
     attach(socket, member) {
       const isMaster = () => Boolean(member()?.id === master && master !== null);
       const mayAdvance = () => isMaster() || socket.data.host && !masterOnline();
+      socket.on('timeline:playlist', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        const playlist = playlists.find(p => p.id === request?.id);
+        if (!socket.data.host || phase !== 'lobby' || !playlist) return reply(error('Netinkamas grojaraštis / Invalid playlist'));
+        selectedPlaylist = playlist; publish(); reply(ok);
+      });
       socket.on('timeline:settings', (request, reply) => {
         if (typeof reply !== 'function') return;
         if (!socket.data.host || phase !== 'lobby' || !TIMELINE_DURATIONS.some(n => n === request?.guessSeconds)

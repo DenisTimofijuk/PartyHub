@@ -33,13 +33,34 @@ test('local CSV overrides only audio filename; missing and traversal entries exc
   assert.deepEqual(content.playlists.map(p=>[p.id,p.total,p.recordings.length]),[['001-classic-pop-rock',770,1],['002-lithuanian-hits',200,1]]);
   assert.equal(content.playlists[1].recordings[0].id,'mt002-001');
 });
-async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalRevealMs=250,count=100}={}) {
+test('a malformed local playlist override cannot disable another playlist', t => {
+  const root=mkdtempSync(join(tmpdir(),'timeline-isolation-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const first=join(root,'001-classic-pop-rock'), second=join(root,'002-lithuanian-hits');
+  mkdirSync(first); mkdirSync(second);
+  writeFileSync(join(first,'mt001-001.mp3'),'fixture'); writeFileSync(join(second,'mt002-001.mp3'),'fixture');
+  writeFileSync(join(second,'002-lithuanian-hits.csv'),'id;artist;title;release_year;audio_file;cover_file\n');
+  let content=loadTimelineContent(root);
+  assert.equal(content.recordings.length,1);
+  assert.equal(content.playlists[1].recordings.length,0); assert.match(content.playlists[1].issue,/Invalid playlist CSV/);
+  assert.equal(content.playlists[1].total,200);
+  rmSync(join(second,'002-lithuanian-hits.csv'));
+  writeFileSync(join(first,'001-classic-pop-rock.csv'),'"unclosed');
+  content=loadTimelineContent(root);
+  assert.equal(content.recordings.length,0); assert.match(content.playlists[0].issue,/Invalid playlist CSV/);
+  assert.equal(content.playlists[1].recordings.length,1);
+});
+async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalRevealMs=250,count=100,secondCount}={}) {
   const dir=mkdtempSync(join(tmpdir(),'timeline-fixture-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const audio=join(dir,'private.mp3'); writeFileSync(audio,Buffer.from('0123456789'));
   const cover=join(dir,'private.jpg'); writeFileSync(cover,Buffer.from('cover'));
   const recordings=Array.from({length:count},(_,i)=>({id:'secret-'+i,artist:'Artist '+i,title:'Title '+i,year:sameYear?1980:1900+i,audio,cover}));
-  const f=await fixture(t,'',undefined,undefined,undefined,undefined,undefined,undefined,{content:{recordings,issue:null},random:()=>.999999,turnMs,countdownMs,finalRevealMs});
+  const playlists=secondCount===undefined?undefined:[
+    {id:'001-classic-pop-rock',recordings,issue:null,total:count},
+    {id:'002-lithuanian-hits',recordings:recordings.slice(0,secondCount).map(r=>({...r,id:'lt-'+r.id})),issue:'Lithuanian diagnostic',total:200},
+  ];
+  const f=await fixture(t,'',undefined,undefined,undefined,undefined,undefined,undefined,{content:{recordings,issue:null,playlists},random:()=>.999999,turnMs,countdownMs,finalRevealMs});
   const room=await f.createRoom('/api/music-timeline-rooms');
   const open=(host=false)=>f.client({auth:{game:'music-timeline',roomId:room.id,hostToken:host?room.hostToken:undefined}});
   const host=await open(true), spectator=await open();
@@ -70,6 +91,37 @@ async function setup(t,n=2,{sameYear=false, turnMs=1200,countdownMs=30,finalReve
   }
   return {...f,room,host,spectator,open,clients,identities,ack,begin,active,syncPrivate,advance,get state(){return state;}};
 }
+test('playlist selection is host-only, lobby-only, room-local and isolates the actual deck', async t=>{
+  const f=await setup(t,2,{secondCount:15,turnMs:2000});
+  const international='001-classic-pop-rock', lithuanian='002-lithuanian-hits';
+  assert.equal(f.state.playlistId,international); assert.equal(f.state.available,100);
+  assert.equal((await f.ack(f.spectator,'timeline:playlist',{id:lithuanian})).ok,false);
+  assert.equal((await f.ack(f.clients[0].socket,'timeline:playlist',{id:lithuanian})).ok,false);
+  assert.equal((await f.ack(f.host,'timeline:playlist',{id:'bad'})).ok,false);
+  const phone=until(f.clients[0].socket,'timeline:state',s=>s.playlistId===lithuanian);
+  assert.equal((await f.ack(f.host,'timeline:playlist',{id:lithuanian})).ok,true);
+  assert.equal((await phone).available,15); assert.equal(f.state.issue,'Lithuanian diagnostic');
+  assert.equal(f.state.playlists[1].total,200); assert.equal(JSON.stringify(f.state).includes('lt-secret-'),false);
+  const otherRoom=await f.createRoom('/api/music-timeline-rooms');
+  const otherHost=await f.client({auth:{game:'music-timeline',roomId:otherRoom.id,hostToken:otherRoom.hostToken}});
+  const otherState=until(otherHost,'timeline:state',()=>true); await watch(otherHost);
+  assert.equal((await otherState).playlistId,international);
+  const started=await f.begin(); assert.match(started.cards[0].id,/^lt-/);
+  assert.equal((await f.ack(f.host,'timeline:playlist',{id:international})).ok,false);
+  assert.equal((await f.ack(f.active().socket,'timeline:place',{key:started.key,gap:0})).ok,true);
+  assert.match(f.state.result.song.id,/^lt-/);
+  assert.equal((await f.ack(f.host,'timeline:lobby')).ok,true); assert.equal(f.state.playlistId,lithuanian);
+  assert.equal((await f.ack(f.host,'timeline:playlist',{id:international})).ok,true);
+  assert.match((await f.begin()).cards[0].id,/^secret-/);
+});
+test('a playlist with too few installed tracks cannot start, even with a healthy other playlist', async t=>{
+  const f=await setup(t,2,{secondCount:12});
+  assert.equal((await f.ack(f.host,'timeline:playlist',{id:'002-lithuanian-hits'})).ok,true);
+  assert.equal(f.state.available,12); assert.equal((await f.ack(f.host,'timeline:start')).ok,false);
+  assert.equal(f.state.phase,'lobby');
+  assert.equal((await f.ack(f.host,'timeline:playlist',{id:'001-classic-pop-rock'})).ok,true);
+  assert.equal((await f.begin()).phase,'turn');
+});
 test('countdown then automatic private audio, role checks, reconnect, wrong/timeout and game-master authority', async t=>{
   const f=await setup(t,2,{turnMs:1500,countdownMs:80});
   let leaks=0; f.spectator.on('timeline:private',()=>leaks++); f.spectator.on('timeline:audio',()=>leaks++);
