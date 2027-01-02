@@ -56,3 +56,21 @@
   body.partyhub-phone:not(.room-entry) #app .lantern-phone-meta { margin-bottom: .3rem; }
   body.partyhub-phone:not(.room-entry) #app .sound-role { margin-bottom: .2rem; }
 }
+
+/* Explicit, accessible feedback for an accepted, reversible vote. */
+body.partyhub-phone:not(.room-entry) #app button[data-vote-confirmed] {
+  background: #184a35;
+  border: 2px solid #84e6ae;
+  color: #e7ffef;
+  box-shadow: none;
+}
+.connection-dot {
+  display:inline-block;
+  flex:0 0 .72rem;
+  width:.72rem;
+  height:.72rem;
+  border-radius:50%;
+  background:#96919e;
+}
+.connection-dot[data-online="true"] { background:#73e5a5; box-shadow:0 0 .45rem #73e5a560; }
+.connection-dot[data-online="false"] { background:#ff8c91; }

@@ -26,7 +26,7 @@ export function playPanel(phone = false) {
     ${phone ? '' : `<p class="picture-agents">
       <strong data-agents-red></strong><strong data-agents-blue></strong>
     </p>`}
-    <p class="picture-clue" hidden></p>
+    <p class="picture-offline-wait" role="status" hidden></p><p class="picture-clue" hidden></p>
     <p class="picture-guesses muted" hidden></p>
     <p class="muted picture-consensus" hidden></p>
     <p class="picture-countdown" role="status" hidden></p>
@@ -55,6 +55,7 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   const clue = panel.querySelector<HTMLElement>('.picture-clue')!;
   const consensus = panel.querySelector<HTMLElement>('.picture-consensus')!;
   const countdown = panel.querySelector<HTMLElement>('.picture-countdown')!;
+  const offlineWait = panel.querySelector<HTMLElement>('.picture-offline-wait')!;
   const feedback = panel.querySelector<HTMLElement>('.picture-play-feedback')!;
   const result = panel.querySelector<HTMLElement>('.picture-result')!;
   const winner = result.querySelector('h2')!;
@@ -165,23 +166,30 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       endTurn.hidden = !state?.canEndTurn || !editableVote();
       endTurn.disabled = pending;
       endTurn.setAttribute('aria-pressed', String(selected === 'end-turn'));
+      endTurn.toggleAttribute('data-vote-confirmed', selected === 'end-turn');
+      endTurn.textContent = selected === 'end-turn'
+        ? `✓ Laukiama ${ending.length}/${state!.votes.length} · Atšaukti / Undo`
+        : `Baigti ėjimą / End turn${ending.length ? ` (${ending.length}/${state!.votes.length})` : ''}`;
     }
     if (returnToLobby) {
-      returnToLobby.hidden = !isHost || !state?.result;
+      returnToLobby.hidden = !isHost || !(state?.result || state?.waitingFor?.length);
+      returnToLobby.textContent = state?.result ? 'Į laukiamąjį / Lobby' : 'Nutraukti / Cancel game';
       returnToLobby.disabled = pending || !socket.connected;
     }
+    offlineWait.hidden = !phone || !state?.waitingFor?.length;
+    offlineWait.textContent = state?.waitingFor?.length ? '⏸ Laukiama / Waiting: ' + state.waitingFor.join(', ') : '';
     if (!state) {
       for (const element of [turn, winner, reason, red, blue, guesses, clue, consensus, countdown]) if (element) element.textContent = '';
       return;
     }
     if (red) red.textContent = `Raudoni / Red: ${state.remainingAgents.red}`;
     if (blue) blue.textContent = `Mėlyni / Blue: ${state.remainingAgents.blue}`;
-    guesses.hidden = state.stage !== 'guess';
+    guesses.hidden = state.stage !== 'guess' || (phone && !editableVote());
     guesses.textContent = `Liko spėjimų: ${state.guessesLeft}`;
     const team = teamName[state.activeTeam];
     if (turn) {
       turn.hidden = Boolean(state.result);
-      turn.textContent = state.stage === 'clue' ? `${team}: užuomina` : `${team}: spėja`;
+      turn.textContent = state.waitingFor?.length ? '⏸ Laukiama / Waiting: ' + state.waitingFor.join(', ') : state.stage === 'clue' ? `${team}: užuomina` : `${team}: spėja`;
     }
     result.hidden = !state.result;
     winner.textContent = state.result ? `${teamName[state.result.winner]} laimėjo! / Wins!` : '';
@@ -189,15 +197,15 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
       : state.result?.reason === 'assassin' ? `${team} revealed the assassin.` : '';
     clue.hidden = !state.clue || Boolean(state.result);
     clue.textContent = state.clue ? `${state.clue.word} · ${state.clue.count}` : '';
-    consensus.hidden = state.stage !== 'guess';
+    consensus.hidden = state.stage !== 'guess' || (phone && !editableVote());
     const agreeing = Math.max(ending.length, ...[...marks.values()].map(names => names.length));
     consensus.textContent = state.votes.length
-      ? `${agreeing}/${state.votes.length} agree · ${state.votes.filter(vote => vote.choice !== null).length} selected${ending.length ? ` · End turn: ${ending.join(', ')}` : ''}`
-      : `Waiting for a connected ${team} operative.`;
+      ? `${agreeing}/${state.votes.length} sutinka / agree${!phone && ending.length ? ` · Baigti: ${ending.join(', ')}` : ''}`
+      : 'Laukiama žaidėjų / Waiting';
     // Keep an empty status line on the TV so consensus never moves the board.
-    countdown.hidden = !state.countdown && (phone ? state.stage !== 'guess' : !active);
+    countdown.hidden = phone ? !editableVote() : !state.countdown && !active;
     countdown.textContent = state.countdown
-      ? `${choice === 'end-turn' ? 'Ending turn' : `Card ${String(choice).padStart(2, '0')}`} in ${state.countdown.seconds}…` : '';
+      ? `${choice === 'end-turn' ? 'Ėjimas baigiamas' : `Kortelė ${String(choice).padStart(2, '0')}`} · ${state.countdown.seconds}…` : '';
     if (form) {
       form.hidden = !editableClue();
       form.querySelector('button')!.disabled = pending;
@@ -249,7 +257,8 @@ export function mountPicturesPlay(app: HTMLElement, socket: ReturnType<typeof co
   });
   endTurn?.addEventListener('click', () => select('end-turn'));
   returnToLobby?.addEventListener('click', () => {
-    if (!state?.result || !isHost) return;
+    if (!state || !isHost || (!state.result && !state.waitingFor?.length)) return;
+    if (!state.result && !confirm('Nutraukti žaidimą? / Cancel game?')) return;
     const roundId = state.roundId;
     void act(() => socket.timeout(4000).emitWithAck('pictures:lobby', roundId));
   });

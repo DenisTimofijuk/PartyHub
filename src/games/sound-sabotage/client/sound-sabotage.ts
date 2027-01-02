@@ -38,7 +38,14 @@ function clock(node: HTMLElement, onTick?: (seconds: number) => void) {
     onTick?.(seconds);
     node.textContent = seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : `${seconds}s`;
   }
-  return (value?: number | null, now = 0, noLimit = false) => {
+  return (value?: number | null, now = 0, noLimit = false, pausedMs?: number | null) => {
+    if (pausedMs !== undefined) {
+      window.clearInterval(timer); deadline = null;
+      node.hidden = false;
+      const seconds = Math.ceil((pausedMs ?? 0) / 1000);
+      node.textContent = pausedMs === null ? '⏸ Pauzė / Paused' : `⏸ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      return;
+    }
     deadline = value ?? null; untimed = noLimit; anchor = performance.now(); serverNow = now; update();
     window.clearInterval(timer); timer = deadline === null ? undefined : window.setInterval(update, 200);
   };
@@ -52,10 +59,6 @@ function resultMarkup(state: SoundState) {
 function answerReviewMarkup(r: NonNullable<NonNullable<SoundState['round']>['result']>) {
   return `<ul class="sound-review-grid answers">${r.answerOptions.map(a => `<li ${a.correct ? 'data-target' : ''} ${a.chosen ? 'data-used' : ''}><strong class="sound-bilingual">${bilingual(a.name)}</strong>
       <small>${[a.correct ? 'Teisinga / Correct' : 'Neteisinga / Wrong', a.chosen ? 'Pasirinkta / Guessed' : '', a.decoy ? 'Sabotuotojo tikslas' : ''].filter(Boolean).join(' · ')}</small></li>`).join('')}</ul>`;
-}
-function phoneAnswerReviewMarkup(state: SoundState) {
-  return `<section class="sound-discussion"><h3>Spėjimo variantai / Guessing options</h3>
-    ${answerReviewMarkup(state.round!.result!)}</section>`;
 }
 // The TV combines the original options and the played clips into one board.
 // Playback number and author are attached to the exact selected sound ID.
@@ -226,12 +229,13 @@ function mountDisplay(app: HTMLElement, id: string) {
     const rosterHtml = rosterMarkup(state);
     if (element(app, '#sound-roster').innerHTML !== rosterHtml) element(app, '#sound-roster').innerHTML = rosterHtml;
     const nextScene = phase === 'finished' ? 'finished:' + state.final?.key : JSON.stringify([phase, round?.key, round?.guesser, round?.result, round?.clipCount, round?.playing,
-      round?.selectedCount, round?.requiredCount, round?.nextReady, round?.nextRequired, match, clip, host, state.audioReady]);
+      round?.selectedCount, round?.requiredCount, round?.nextReady, round?.nextRequired, round?.waitingFor, match, clip, host, state.audioReady]);
     if (nextScene !== sceneKey) {
       clearCelebration(); sceneKey = nextScene;
       const score = match ? scores(state) : '';
       if (phase === 'lobby') scene.innerHTML = `<div class="sound-intro"><div class="sound-emblem">${icon}</div><div><p class="sound-kicker">Klausyk atidžiai / Listen</p><h2>Ar pasitiki tuo, ką girdi? / Trust your ears?</h2>${quickStart(game)}<details class="quick-help"><summary>Visos taisyklės / Full rules</summary>${rules}</details><p class="sound-music-credit">Muzika / Music: <a href="https://fablefly-music.itch.io/thinking-and-tinkering" target="_blank" rel="noopener noreferrer">Thinking and Tinkering · Fablefly Music</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)</p></div></div>`;
       else if (phase === 'waiting') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Laukiama žaidėjų / Waiting</h2><p>Reikia 2 žaidėjų / Need 2 players.</p></div>`;
+      else if (round?.waitingFor?.length) scene.innerHTML = `${score}<div class="sound-scene-center"><h2>⏸ Laukiama / Waiting</h2><p>${round.waitingFor.map(escape).join(' · ')}</p>${phase === 'choosing' ? `<p>${round.selectedCount}/${round.requiredCount} patvirtinta / confirmed</p>` : ''}</div>`;
       else if (phase === 'choosing') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Pasirinkite garsą / Choose a sound</h2><p>Spėjikas / Guesser: <strong>${escape(round!.guesser)}</strong></p><div class="sound-progress"><strong>${round!.selectedCount} / ${round!.requiredCount}</strong><span>patvirtinta / confirmed</span></div></div>`;
       else if (phase === 'skipped') scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Raundas praleistas / Skipped</h2><p>Ne visi pateikė garsus. Taškų nėra. / Unconfirmed sounds. No points.</p></div>`;
       else if (phase === 'listening' || phase === 'guessing' && round!.playing) scene.innerHTML = `${score}<div class="sound-scene-center"><div class="sound-emblem" ${round!.playing ? 'data-playing' : ''}>${icon}</div>
@@ -321,7 +325,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   });
   socket.on('connect', () => { busy = false; message.textContent = ''; socket.emit('lobby:watch'); });
   socket.on('room:role', value => { host = value; reportAudioReady(); render(); });
-  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
+  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value), value.round?.pausedMs); render(); });
   socket.on('disconnect', () => { registeredAudio = false; audioRegistering = false; music?.stop(); stopLocal(); busy = false; message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); });
   socket.on('connect_error', () => { message.textContent = 'Waiting for the room…'; });
   socket.on('room:closed', () => music?.stop());
@@ -368,7 +372,7 @@ function mountPhone(app: HTMLElement, id: string) {
     if (phase === 'choosing' && selected && role?.taken?.includes(selected) && role.selected !== selected) {
       selected = ''; message.textContent = 'Garsas užimtas. Rinkis kitą. / Sound taken.';
     }
-    const active = socket.connected && (phase === 'choosing' && Boolean(role?.canSelect)
+    const active = socket.connected && (!round?.waitingFor?.length || phase === 'choosing') && (phase === 'choosing' && Boolean(role?.canSelect)
       || (phase === 'listening' || phase === 'guessing') && role?.role === 'guesser'
       || phase === 'result' && role?.nextReady === false);
     // A public phase snapshot arrives before its matching private assignment.
@@ -380,14 +384,14 @@ function mountPhone(app: HTMLElement, id: string) {
     panel.toggleAttribute('data-edge-glow', active);
     element(app, '#sound-phone-round').textContent = round && match ? `Raundas ${round.number}/${match.rounds}` : '';
     const humans = state.roster.filter(p => !p.bot && p.online).length;
-    const counts = soundRoundCounts(humans, state.settings.extraSaboteurBot);
-    const key = JSON.stringify([phase, round?.key, round?.result, humans, state.settings, match, role, selected, busy, socket.connected, round?.playing, state.audioReady, round?.nextReady, round?.nextRequired]);
+    const key = JSON.stringify([phase, round?.key, round?.result, humans, state.settings, match, role, selected, busy, socket.connected, round?.playing, state.audioReady, round?.nextReady, round?.nextRequired, round?.waitingFor]);
     if (rendered === key) return; rendered = key;
-    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Prisijungei! / Joined!</h2><p>Lauk žaidimo pradžios / Wait for start.</p><p>Pasirinkimas: ${durationLabel(state.settings.choosing)} · Spėjimas: ${durationLabel(state.settings.guessing)} · ${state.settings.extraSaboteurBot ? 'Papildomas sabotuotojas / Extra bot on' : 'Papildomas sabotuotojas / Extra bot off'}</p><p>${humans >= 2 ? `${counts.saboteurs} ${counts.saboteurs === 1 ? 'sabotuotojas' : 'sabotuotojai'} raunde · ${counts.bots} botai` : 'Reikia 2 žaidėjų / Need 2 players.'}</p><p>Ėjimai žaidėjui / Turns: ${state.settings.turns}</p></div>`;
+    if (phase === 'lobby') scene.innerHTML = `<div class="sound-scene-center"><div class="sound-emblem">${icon}</div><h2>Prisijungei! / Joined!</h2><p>Lauk žaidimo pradžios / Wait for start.</p></div>`;
     else if (phase === 'waiting') scene.innerHTML = '<h2>Laukiama žaidėjų / Waiting</h2><p>Reikia 2 žaidėjų / Need 2 players.</p>';
     else if (phase === 'skipped') scene.innerHTML = '<h2>Raundas praleistas / Skipped</h2><p>Ne visi pateikė garsus. Taškų nėra. / Unconfirmed sounds. No points.</p>';
-    else if (phase === 'finished' && match) scene.innerHTML = '<h2>Žaidimas baigtas / Game over</h2>' + scores(state) + awardsMarkup(state) + `<p>${match.completed - match.group - match.sabotage} rounds skipped. Wait for the host to return to the lobby.</p>`;
-    else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<p class="sound-ready-info">Pasiruošę / Ready: <strong>${round.nextReady} / ${round.nextRequired}</strong></p><button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? '✓ Pasiruošta · Atšaukti' : match!.completed === match!.rounds ? 'Rezultatai / Results' : 'Kitas raundas / Next round'}</button>` + phoneAnswerReviewMarkup(state);
+    else if (phase === 'finished' && match) scene.innerHTML = '<h2>Žaidimas baigtas / Game over</h2>' + scores(state);
+    else if (phase === 'result' && round) scene.innerHTML = resultMarkup(state) + `<button type="button" class="sound-${role?.nextReady ? 'secondary' : 'primary'}" data-next-ready="${!role?.nextReady}" aria-pressed="${Boolean(role?.nextReady)}" ${role?.nextReady ? 'data-vote-confirmed' : ''} ${busy || !role || !socket.connected ? 'disabled' : ''}>${role?.nextReady ? `✓ Laukiama ${round.nextReady}/${round.nextRequired} · Atšaukti / Undo` : `${match!.completed === match!.rounds ? 'Rezultatai / Results' : 'Kitas raundas / Next round'} (${round.nextReady}/${round.nextRequired})`}</button>`;
+    else if (round?.waitingFor?.length && phase !== 'choosing') scene.innerHTML = `<h2>⏸ Laukiama / Waiting: ${round.waitingFor.map(escape).join(' · ')}</h2>`;
     else if (!role) scene.innerHTML = '<h2>Lauk kito raundo / Wait</h2><p>Prisijungsi kitame raunde / Join next round.</p>';
     else if (role.role === 'guesser') {
       const playbackControls = (phase === 'listening' || phase === 'guessing') && round
@@ -398,13 +402,13 @@ function mountPhone(app: HTMLElement, id: string) {
     }
     else {
       const assignment = `<div class="sound-role" ${role.role === 'saboteur' ? 'data-secret' : ''}><span class="sound-role-icon" aria-hidden="true">${role.role === 'saboteur' ? '🎭' : '♪'}</span><div><strong>${role.role === 'saboteur' ? 'Sabotuotojas' : 'Garso kūrėjas'}</strong><small>${role.role === 'saboteur' ? 'Saboteur' : 'Designer'}</small></div></div>
-        <p class="sound-helper">Tikroji vieta <small>/ Real place</small></p><h2 class="sound-bilingual">${bilingual(role.target!)}</h2>${role.decoy ? `<p class="sound-decoy">🎯 Suklaidink / Mislead toward: <strong>${escape(role.decoy.lt)} / ${escape(role.decoy.en)}</strong></p>` : ''}`;
+        <h2 class="sound-bilingual">${bilingual(role.target!)}</h2>${role.decoy ? `<p class="sound-decoy">🎯 Suklaidink / Mislead toward: <strong>${escape(role.decoy.lt)} / ${escape(role.decoy.en)}</strong></p>` : ''}`;
       if (phase === 'choosing' && role.sounds) {
         const canSelect = Boolean(role.canSelect);
         const text = canSelect ? (role.role === 'saboteur' ? '<p class="sound-helper">Parink klaidinantį garsą / Pick a misleading sound</p>' : '<p class="sound-helper">Parink vietai tinkamą garsą / Pick a fitting sound</p>')
-          : '<p class="sound-locked">✓ Garsas patvirtintas / Locked</p>';
-        scene.innerHTML = assignment + text + choices(role.sounds, { ...role, canSelect });
-      } else scene.innerHTML = assignment + '<p class="sound-locked">✓ ' + (role.selected ? 'Garsas patvirtintas / Locked' : 'Pasirinkimas baigtas / Closed') + '</p><p>Klausyk. Neišduok vaidmens. / Listen. Keep your role secret.</p>';
+          : `<p class="sound-locked">✓ ${escape(role.sounds.find(s => s.id === role.selected)?.label.lt ?? 'Garsas patvirtintas')} / Locked</p>`;
+        scene.innerHTML = assignment + text + (canSelect ? choices(role.sounds, { ...role, canSelect }) : '') + (round?.waitingFor?.length ? `<p>⏸ Laukiama / Waiting: ${round.waitingFor.map(escape).join(' · ')}</p>` : '');
+      } else scene.innerHTML = assignment + '<p class="sound-locked">✓ ' + (role.selected ? 'Garsas patvirtintas / Locked' : 'Pasirinkimas baigtas / Closed') + '</p>';
     }
   }
   function clear() { joined = false; privateState = null; state = undefined; selected = ''; rendered = ''; busy = false; cues.reset(); panel.removeAttribute('data-edge-glow'); setTime(); scene.replaceChildren(); }
@@ -412,7 +416,7 @@ function mountPhone(app: HTMLElement, id: string) {
     joined = true; element(app, '#sound-nickname').textContent = name; render();
   }, clear, clear);
   socket.on('connect', () => socket.emit('lobby:watch'));
-  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value)); render(); });
+  socket.on('sabotage:state', value => { state = value; setTime(value.round?.deadline, value.serverNow, unlimited(value), value.round?.pausedMs); render(); });
   socket.on('sabotage:private', value => { privateState = value; render(); });
   scene.addEventListener('click', async event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');

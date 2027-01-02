@@ -6,7 +6,7 @@ import { mountPictureRules, pictureRules } from './pictures-rules.js';
 import { keyPanel } from './pictures-key.js';
 import { mountPicturesPlay, pictureBoard, playPanel } from './pictures-play.js';
 import { mountPicturesSetup, setupPanel, teamName } from './pictures-setup.js';
-import { connectRoom, mountEndRoom, showJoinLink } from '../../../client/rooms.js';
+import { connectRoom, mountEndRoom, showJoinLink, readPlayerToken } from '../../../client/rooms.js';
 
 const game = 'codenames-pictures';
 const { name, path } = ROOM_GAMES[game];
@@ -150,8 +150,8 @@ function showPicturesPlayer(app: HTMLElement, id: string) {
     const playing = setup?.phase === 'playing';
     controls.hidden = playing;
     joinFields.hidden = playing;
-    playStatus.hidden = !playing || online;
-    playerStatus.hidden = playing && !online;
+    playStatus.hidden = !playing || online || Boolean(readPlayerToken(game, id));
+    playerStatus.hidden = false;
     playStatus.textContent = playStatus.hidden ? '' : 'Game in progress. This room is closed to new players.';
     feedback.hidden = playing;
     const disabled = playing || !online || pending || !me || !setup;

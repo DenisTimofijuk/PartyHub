@@ -100,10 +100,10 @@ export function mountBattleDisplay(panel: HTMLElement, roomCode: string) {
         }));
         points.textContent = String(view?.score ?? 0);
         round.textContent = view ? `Raundas ${view.number}` + ('guesser' in view ? ` · Spėjikas: ${view.guesser}` : '') : '';
-        phase.textContent = view ? phaseNames[view.phase] : '';
-        clock.set('', view && 'remainingMs' in view ? view.remainingMs : undefined);
+        phase.textContent = view?.phase === 'guessing' && view.paused ? '⏸ Laukiama / Paused' : view ? phaseNames[view.phase] : '';
+        clock.set('', view && 'remainingMs' in view ? view.remainingMs : undefined, view?.phase === 'guessing' && view.paused);
         const picture = view && 'layers' in view ? view : undefined;
-        section.toggleAttribute('data-edge-glow', view?.phase === 'guessing');
+        section.toggleAttribute('data-edge-glow', view?.phase === 'guessing' && !view.paused);
         const drawing = view?.phase === 'drawing' ? view : undefined;
         paperWait.hidden = Boolean(picture);
         paperProgress.textContent = drawing ? `${drawing.submitted}/${drawing.total} pateikta`

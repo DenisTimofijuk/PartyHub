@@ -62,7 +62,9 @@ test('Racing reserves disconnected cars through countdown and racing but admits 
   assert.equal(grid.cars.length, MAX_DRIVERS - 1);
   const offline = until(display, 'race:state', state => state.cars.some(entry => entry.id === car.id && !entry.connected));
   drivers[0].disconnect();
-  await offline;
+  const paused = await offline;
+  assert.equal(paused.paused,true);
+  assert.deepEqual(paused.waitingFor,[results[0].nickname]);
   const late = await client();
   const waiting = until(late, 'race:driver', state => state.phase !== 'lobby');
   const lateIdentity = await join(late, 'Late player');
@@ -72,12 +74,12 @@ test('Racing reserves disconnected cars through countdown and racing but admits 
   const observer = await client();
   assert.equal((await watch(observer)).count, MAX_DRIVERS - 1);
 
-  await running;
   assert.match((await join(await client(), 'Still no slot')).message, /full/);
   const returning = await client();
-  const restored = until(returning, 'race:driver', state => state.phase === 'racing');
+  const restored = until(returning, 'race:driver', state => state.phase === 'racing' && !state.paused, 5000);
   const connectedCar = until(observer, 'race:state', state => state.cars.some(entry => entry.id === car.id && entry.connected));
   assert.deepEqual(await resume(returning, results[0].token), results[0]);
+  await running;
   assert.equal((await restored).status, 'driving');
   assert.deepEqual((await connectedCar).cars.map(entry => entry.id), grid.cars.map(entry => entry.id));
 });
@@ -153,9 +155,14 @@ test('all connected phones ready up before the countdown; laps, driving and reco
 
   const dropped = until(observer, 'race:state', s => !s.cars[0].connected);
   first.disconnect();
-  assert.equal((await dropped).cars[0].id, initial.id);
+  const paused = await dropped;
+  assert.equal(paused.cars[0].id, initial.id);
+  assert.equal(paused.paused,true);
+  await new Promise(resolve=>setTimeout(resolve,1100));
+  const watchAgain = await client();
+  const frozen = signal(watchAgain,'race:state'); await watch(watchAgain);
+  assert.equal((await frozen).seconds, paused.seconds);
   assert.match((await ack(late).emitWithAck('race:lobby')).message, /Only the room host/);
-  assert.match((await ack(display).emitWithAck('race:lobby')).message, /Wait until the race ends/);
   const reconnected = await client();
   const restored = until(reconnected, 'race:driver', s => s.status === 'driving');
   const backOnTrack = until(observer, 'race:state', s => s.cars[0].connected);

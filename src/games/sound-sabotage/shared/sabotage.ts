@@ -32,7 +32,7 @@ export interface SoundState {
   settings: SoundSettings;
   roster: { id: string; nickname: string; online: boolean; bot: boolean }[];
   match: { rounds: number; completed: number; group: number; sabotage: number } | null;
-  round: { key: number; number: number; guesser: string; deadline: number | null;
+  round: { key: number; number: number; guesser: string; deadline: number | null; waitingFor?: string[]; pausedMs?: number | null;
     saboteurCount: number; selectedCount: number; requiredCount: number; clipCount: number; playing: boolean; playbackId: number | null; nextReady: number; nextRequired: number; result: SoundResult | null } | null;
   available: boolean;
   audioReady: boolean;

@@ -15,12 +15,17 @@ export function mountSketchCountdown(element: HTMLElement, expired?: () => void)
   }
 
   return {
-    set(nextLabel: string, remainingMs?: number) {
+    set(nextLabel: string, remainingMs?: number, paused = false) {
       window.clearTimeout(timer);
       element.hidden = remainingMs === undefined;
       if (remainingMs === undefined) {
         due = 0;
         element.textContent = '';
+        return;
+      }
+      if (paused) {
+        due = 0; const sec = Math.ceil(remainingMs / 1000);
+        element.textContent = `⏸ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
         return;
       }
       label = nextLabel;

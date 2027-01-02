@@ -14,7 +14,7 @@ type Contributor = LobbyPlayer | Bot;
 const isBot = (p: Contributor): p is Bot => 'bot' in p;
 type Round = { key: number; number: number; guesser: LobbyPlayer; saboteurs: Set<Contributor>; contributors: Contributor[];
   target: SoundScenario; correctAnswer: ScenarioChoice; decoy: ScenarioChoice; options: string[]; answers: ScenarioChoice[];
-  startedAt: number; selectionMs: Map<string, number>; replays: number; picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; nextVotes: Set<string>; result: SoundResult | null };
+  startedAt: number; selectionMs: Map<string, number>; replays: number; picks: Map<string, string>; sequence: [string, string][]; deadline: number | null; guessRemainingMs: number | null; offlineAt?: number; offlineMs?: number | null; nextVotes: Set<string>; result: SoundResult | null };
 export interface SoundTestOptions { choosingMs?: number; guessingMs?: number; skippedMs?: number; random?: () => number }
 
 export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPlayer[],
@@ -71,7 +71,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
       ],
       match: match && { rounds: match.rounds, completed: match.completed, group: match.group, sabotage: match.sabotage },
       round: round && { key: round.key, number: round.number, guesser: round.guesser.nickname,
-        deadline: round.deadline, saboteurCount: round.saboteurs.size, selectedCount: round.picks.size, requiredCount: round.contributors.length, clipCount: round.sequence.length, playing: audioOwner !== null, playbackId: audioOwner !== null ? playbackId : null, nextReady: eligible.filter(p => round!.nextVotes.has(p.id)).length, nextRequired: eligible.length, result: round.result },
+        deadline: round.deadline, ...(round.offlineAt === undefined ? {} : { waitingFor: missingPlayers(), pausedMs: round.offlineMs }), saboteurCount: round.saboteurs.size, selectedCount: round.picks.size, requiredCount: round.contributors.length, clipCount: round.sequence.length, playing: audioOwner !== null, playbackId: audioOwner !== null ? playbackId : null, nextReady: eligible.filter(p => round!.nextVotes.has(p.id)).length, nextRequired: eligible.length, result: round.result },
     };
   }
   function privateView(player: LobbyPlayer): SoundPrivate | null {
@@ -118,6 +118,27 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     const remaining = round.guessRemainingMs;
     round.guessRemainingMs = null;
     arm(remaining);
+  }
+  function missingPlayers() {
+    if (!round) return [];
+    if (phase === 'choosing') return round.contributors.filter(p => !isBot(p) && !online(p) && !round!.picks.has(p.id)).map(p => p.nickname);
+    return (phase === 'listening' || phase === 'guessing') && !online(round.guesser) ? [round.guesser.nickname] : [];
+  }
+  function syncPresence() {
+    if (!round) return;
+    if (missingPlayers().length) {
+      if (round.offlineAt !== undefined) return;
+      // An interrupted listen can be restarted with the same anonymous clips.
+      if (audioOwner !== null) releasePlayback();
+      round.offlineMs = round.deadline === null ? null : Math.max(1, round.deadline - Date.now());
+      round.offlineAt = performance.now();
+      stopTimer(); round.deadline = null;
+    } else if (round.offlineAt !== undefined) {
+      round.startedAt += performance.now() - round.offlineAt;
+      const held = round.offlineMs;
+      round.offlineAt = round.offlineMs = undefined;
+      if (held !== null && held !== undefined) arm(held);
+    }
   }
   function expire() {
     if (!round || round.deadline === null) return;
@@ -177,7 +198,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     if (!round || phase !== 'choosing' || round.picks.size !== round.contributors.length) return;
     stopTimer(); round.deadline = null;
     round.sequence = shuffled([...round.picks]);
-    phase = 'listening'; publish();
+    phase = 'listening'; syncPresence(); publish();
   }
   function maybeListen() {
     if (!round || !match || phase !== 'choosing') return;
@@ -300,7 +321,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
         // Socket actions are serialized on the server; the first accepted selection wins.
         if ([...round!.picks.values()].includes(request.sound)) return reply(error('That sound was already selected. Choose another.'));
         round!.picks.set(member.id, request.sound);
-        round!.selectionMs.set(member.id, performance.now() - round!.startedAt);
+        round!.selectionMs.set(member.id, (round!.offlineAt ?? performance.now()) - round!.startedAt);
         maybeListen(); reply(ok);
       });
       socket.on('sabotage:audio-ready', (ready, reply) => {
@@ -315,7 +336,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
       });
       const playbackPhase = (request: RoundRequest | undefined) => {
         checkDeadline();
-        return !disposed && (phase === 'listening' || phase === 'guessing') && round !== null && request?.key === round.key;
+        return !disposed && (phase === 'listening' || phase === 'guessing') && round !== null && request?.key === round.key && round.offlineAt === undefined;
       };
       socket.on('sabotage:play', (request, reply) => {
         if (typeof reply !== 'function') return;
@@ -357,7 +378,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
       });
       socket.on('sabotage:guess', (request, reply) => {
         if (typeof reply !== 'function') return;
-        if (!valid(request, 'guessing')) return reply(stale());
+        if (!valid(request, 'guessing') || round!.offlineAt !== undefined) return reply(stale());
         if (player() !== round!.guesser) return reply(error('Only the guesser can answer.'));
         const answer = round!.answers.find(s => s.id === request.answer);
         if (!answer) return reply(error('Choose an available answer.'));
@@ -372,6 +393,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     },
     joined(socket, member) {
       checkDeadline();
+      syncPresence();
       if (phase === 'waiting' && match!.players.filter(online).length >= 2) beginRound();
       else if (phase === 'result') maybeNext();
       else publish();
@@ -381,6 +403,7 @@ export function attachSoundRoom(io: IO, watchers: string, roster: () => LobbyPla
     disconnected(_socket, member) {
       if (disposed || online(member)) return;
       checkDeadline();
+      syncPresence();
       if (phase === 'choosing') maybeListen(); else if (phase === 'result') maybeNext(); else publish();
     },
     canForgetPlayers: () => match === null,

@@ -29,7 +29,7 @@ export interface SketchAssignment {
 export type CompositeLayer = { paths: string[] } | { strokes: Strokes };
 export type SketchOutcome = 'correct' | 'guessing-timeout';
 export type GameProgress = { gameId: string; number: number; totalRounds: number; score: number };
-type RoundProgress = GameProgress & { roundId: string; guesser: string };
+type RoundProgress = GameProgress & { roundId: string; guesser: string; roster?: BattleMember[] };
 type Result = GameProgress & { outcome: SketchOutcome; answer: string; answerLt: string };
 
 export const sketchOutcomeText: Record<SketchOutcome, string> = {
@@ -38,14 +38,14 @@ export const sketchOutcomeText: Record<SketchOutcome, string> = {
 };
 
 export type SketchRole = SketchAssignment
-  | { role: 'guesser'; roundId: string; phase: 'drawing' | 'guessing'; remainingMs: number }
-  | { role: 'drawer-waiting'; roundId: string }
+  | { role: 'guesser'; roundId: string; phase: 'drawing' | 'guessing'; remainingMs: number; paused?: boolean }
+  | { role: 'drawer-waiting'; roundId: string; paused?: boolean }
   | (Omit<Result, 'totalRounds'> & { totalRounds?: number; role: 'result'; roundId: string });
 
 export type SketchState =
   | { phase: 'lobby'; resume?: GameProgress }
   | (RoundProgress & { phase: 'drawing'; remainingMs: number; total: number; submitted: number; offline: number })
-  | (RoundProgress & { phase: 'guessing'; remainingMs: number; usedDrafts: boolean; layers: CompositeLayer[] })
+  | (RoundProgress & { phase: 'guessing'; remainingMs: number; paused?: boolean; usedDrafts: boolean; layers: CompositeLayer[] })
   | (RoundProgress & Result & { phase: 'result'; layers: CompositeLayer[] });
 
 export const SKETCH_TEAMS = ['red', 'blue'] as const;

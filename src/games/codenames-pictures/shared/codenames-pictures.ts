@@ -50,6 +50,7 @@ export interface PictureReveal { card: number; role: PictureCell }
 export interface PictureResult { winner: PictureTeam; reason: 'agents' | 'assassin' }
 
 export interface PicturePlay {
+  waitingFor?: string[];
   /** Public artwork IDs in position order; null uses numbered placeholders. */
   pictures: readonly string[] | null;
   roundId: number;

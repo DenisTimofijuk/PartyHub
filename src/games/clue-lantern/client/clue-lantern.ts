@@ -51,7 +51,7 @@ function roundResult(round: NonNullable<LanternState['round']>, player?: string,
     ${clue.clues.map(({ text, author }) => `<span>${escape(text)} · ${escape(author)}</span>`).join('')}
     <small>${clue.eliminated ? 'Pašalinta / Eliminated' : 'Parodyta / Shown'}${clue.manual ? ' · Grouped by writers' : clue.eliminated ? ' · Automatic duplicate' : ''}</small>
   </li>`).join('')}</ul>` : '';
-  if (player === undefined) return answer + action + clues;
+  if (player === undefined) return answer + action;
   return `<div class="lantern-stage-play lantern-result-scene"><div class="lantern-pedestal">${flame}</div>
     <div class="lantern-scene-copy">${answer}${clues ? `<div class="lantern-rail">${clues}</div>` : ''}
 </div></div>`;
@@ -104,7 +104,7 @@ function mountDisplay(app: HTMLElement, id: string) {
     <canvas class="lantern-fireworks" aria-hidden="true" hidden></canvas>
     <div class="lantern-stage-top"><p id="lantern-round" class="lantern-kicker"></p><p id="lantern-score"></p></div>
     <div id="lantern-scene" class="lantern-scene"></div>
-    <p id="lantern-vote-status" class="lantern-vote-status" role="status" hidden></p>
+    <ul id="lantern-stage-roster" class="lantern-roster" aria-label="Player connections"></ul><p id="lantern-vote-status" class="lantern-vote-status" role="status" hidden></p>
     <div class="lantern-stage-controls" id="lantern-stage-controls"></div>
   </section>
   <div id="lantern-battle" hidden></div>`;
@@ -177,10 +177,13 @@ function mountDisplay(app: HTMLElement, id: string) {
     element(app, '#lantern-round').textContent = round ? `Raundas ${round.number} / ${match!.rounds}`
       : phase === 'finished' ? 'Žaidimas baigtas / Finished' : '';
     element(app, '#lantern-score').textContent = match ? `Taškai / Score · ${score(state)}` : '';
+    const stageRoster = element(app, '#lantern-stage-roster');
+    stageRoster.hidden = phase === 'finished' || phase === 'lobby';
+    stageRoster.innerHTML = roster.map(p => `<li><span class="connection-dot" data-online="${p.online}" role="img" aria-label="${p.online ? 'Prisijungęs / Online' : 'Atsijungęs / Offline'}"></span> ${escape(p.nickname)}${p.online ? '' : ' · Atsijungęs'}</li>`).join('');
     const votes = element(app, '#lantern-vote-status');
     votes.hidden = !round?.next;
     votes.textContent = round?.next ? nextVoteLabel(round.next, round.number === match?.rounds) : '';
-    const action = host && phase === 'review' ? 'Baigti peržiūrą / Finish review' : host && phase === 'finished' ? 'Dar kartą / Replay|Į laukiamąjį / Lobby' : '';
+    const action = host && round?.pausedMs !== undefined ? 'Nutraukti / Cancel game' : host && phase === 'review' ? 'Baigti peržiūrą / Finish review' : host && phase === 'finished' ? 'Dar kartą / Replay|Į laukiamąjį / Lobby' : '';
     if (controlsKey !== action) {
       controlsKey = action;
       controls.innerHTML = action ? action.split('|').map((label, index) =>
@@ -190,7 +193,7 @@ function mountDisplay(app: HTMLElement, id: string) {
 
     const guess = guesser(state);
     const key = JSON.stringify([phase, round?.key, match?.key,
-      phase === 'writing' || phase === 'review' ? roster : phase === 'guessing' ? guess?.online : null]);
+      phase === 'writing' || phase === 'review' ? roster : phase === 'guessing' ? [guess?.online, round?.pausedMs !== undefined] : null]);
     if (sceneKey === key) return;
     sceneKey = key;
     stopEffects();
@@ -224,7 +227,7 @@ function mountDisplay(app: HTMLElement, id: string) {
         <h2>${escape(guess?.nickname ?? '')}, koks žodis? / What’s the word?</h2>
         <div class="lantern-rail">${renderCards(round.cards)}</div>
         <p class="lantern-progress-text">${round.cards.length} unique ${round.cards.length === 1 ? 'clue' : 'clues'}${guess?.online ? '' : ' · Guesser offline'}</p>
-        <p class="lantern-footnote">Spėk telefone / Guess on your phone.</p></div></div>`;
+        <p class="lantern-footnote">${round.pausedMs !== undefined ? '⏸ Laukiama / Waiting: ' + escape(guess?.nickname ?? '') : 'Spėk telefone / Guess on your phone.'}</p></div></div>`;
     } else if (phase === 'result' && round) scene.innerHTML = roundResult(round, guess?.nickname ?? '');
     else if (phase === 'finished' && match) {
       scene.innerHTML = matchResult(state);
@@ -281,7 +284,9 @@ function mountDisplay(app: HTMLElement, id: string) {
     const target = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
     if (!target || !state) return;
     const key = state.round?.key;
-    if (key !== undefined && state.phase === 'review') {
+    if (state.round?.pausedMs !== undefined) {
+      if (confirm('Nutraukti žaidimą? / Cancel game?')) void send(() => socket.timeout(4000).emitWithAck('lantern:lobby'));
+    } else if (key !== undefined && state.phase === 'review') {
       if (window.confirm('Start guessing now with the current groups, even if some writers have not approved?')) {
         void send(() => socket.timeout(4000).emitWithAck('lantern:review-finish', { key }));
       }
@@ -293,7 +298,7 @@ function mountDisplay(app: HTMLElement, id: string) {
   socket.on('connect', () => { message.textContent = ''; socket.emit('lobby:watch'); });
   socket.on('room:role', value => { host = value; render(); });
   socket.on('lantern:state', value => { state = value; setTime(value.battle?.deadline ?? value.round?.deadline, value.serverNow, value.battle
-    ? `match:${value.battle.key}` : `${value.round?.key}:${value.phase}`); render(); });
+    ? `match:${value.battle.key}` : `${value.round?.key}:${value.phase}`, value.battle ? undefined : value.round?.pausedMs); render(); });
   socket.on('disconnect', () => { message.textContent = 'Connection interrupted. Reconnecting…'; setTime(); render(); battleDisplay.offline(); stopEffects(); });
   socket.on('connect_error', () => { message.textContent = 'Not connected. Waiting for the room…'; });
   window.addEventListener('pagehide', () => stopEffects());
@@ -347,7 +352,7 @@ function mountPhone(app: HTMLElement, id: string) {
     }
     panel.toggleAttribute('data-edge-glow', actionable);
     element(app, '#lantern-phone-round').textContent = round
-      ? `Raundas ${round.number}${state.match ? ` / ${state.match.rounds}` : ''}${battle && mine ? (mine.role === 'writer' ? ' · Rašytojas' : ' · Spėjikas') : ''}`
+      ? `Raundas ${round.number}${state.match ? ` / ${state.match.rounds}` : ''}`
       : phase === 'finished' ? 'Žaidimas baigtas / Finished' : phase === 'waiting' ? 'Tarp raundų' : 'Laukiama / Lobby';
     battleStatus.hidden = !battle || !team;
     if (battle && team) {
@@ -357,7 +362,7 @@ function mountPhone(app: HTMLElement, id: string) {
       element(battleStatus, '.lantern-phone-match-time').hidden = battle.deadline === null;
     }
 
-    const key = `${round?.key ?? state.match?.key ?? battle?.key ?? 0}:${phase}:${mine?.role ?? ''}:${hasClues}:${Boolean(review)}:${state.settings.mode}:${team ?? ''}`;
+    const key = `${round?.key ?? state.match?.key ?? battle?.key ?? 0}:${phase}:${mine?.role ?? ''}:${hasClues}:${Boolean(review)}:${state.settings.mode}:${team ?? ''}:${round?.pausedMs !== undefined}`;
     if (key !== viewKey) {
       viewKey = key;
       reviewRevision = -1;
@@ -367,7 +372,7 @@ function mountPhone(app: HTMLElement, id: string) {
         const { en, lt } = mine.target;
         view.innerHTML = `<p class="lantern-kicker">✎ Rašytojas / Writer</p>
           <h2 class="lantern-target"><span lang="lt">${escape(lt)}</span><span lang="en">${escape(en)}</span></h2>
-          ${hasClues ? `<p><b>Pateikta / Sent:</b> ${mine.submitted!.map(escape).join(' · ')}</p><p>Žiūrėk į TV / Watch TV.</p>`
+          ${hasClues ? `<p><b>Pateikta / Sent:</b> ${mine.submitted!.map(escape).join(' · ')}</p>`
           : `<form data-clues>
             <p class="lantern-footnote" id="lantern-clue-hint">${mine.slots === 2 ? 'Du skirtingi žodžiai / Two different words' : 'Vienas žodis / One word'}</p>
             ${Array.from({ length: mine.slots! }, (_, i) => `<label>Užuomina ${mine.slots === 1 ? '' : i + 1}<input name="clue" aria-describedby="lantern-clue-hint" maxlength="${CLUE_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>`).join('')}
@@ -390,22 +395,20 @@ function mountPhone(app: HTMLElement, id: string) {
         view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'Ruoškis spėti! / Get ready!' : 'Užuominų peržiūra / Review'}</h2>
           <p>${mine?.role === 'guesser' ? 'Lauk, kol bus patvirtintos užuominos. / Wait for approval.' : 'Tik rašytojai peržiūri. / Writers only.'}</p>`;
       } else if (isGuessing) {
-        view.innerHTML = `<p class="lantern-kicker">Spėjikas / Guesser</p><h2>Atspėk žodį / Guess</h2>
-          <p>Vienas bandymas / One attempt</p>${renderCards(round!.cards, true)}
-          <form data-guess><label>Atsakymas / Answer <span>LT / EN</span><input name="guess" aria-describedby="lantern-guess-hint" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-            <p class="lantern-footnote" id="lantern-guess-hint">LT / EN; galima be lietuviškų raidžių.</p>
+        view.innerHTML = `<h2>Spėk / Guess · 1 bandymas</h2>${renderCards(round!.cards, true)}
+          <form data-guess><label>Atsakymas / Answer<input name="guess" aria-describedby="lantern-guess-hint" maxlength="${GUESS_LIMIT}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+            <p class="lantern-footnote" id="lantern-guess-hint">LT / EN</p>
             <button class="lantern-primary" type="submit">Spėti / Guess</button>
           </form><div class="lantern-guess-actions">
             <button class="lantern-secondary" data-pass type="button">Pasiduoti / Pass</button></div>`;
       } else if (phase === 'writing') {
         view.innerHTML = `${flame}<h2>${mine?.role === 'guesser' ? 'Tu spėjikas / Guesser' : 'Lauk / Wait'}</h2><p>Lauk užuominų / Wait for clues.</p>`;
       } else if (phase === 'guessing' && round) {
-        view.innerHTML = `<h2>Užuominos atvertos / Clues</h2><p>Lauk spėjimo / Wait for guess.</p>${renderCards(round.cards, true)}`;
+        view.innerHTML = `<h2>${round.pausedMs !== undefined ? "⏸ Laukiama / Waiting: " + escape(guesser(state)?.nickname ?? "") : "Lauk spėjimo / Wait for guess"}</h2>`;
       } else if (phase === 'result' && round) {
         view.innerHTML = roundResult(round, undefined, `<div class="lantern-result-voting">
           <button type="button" class="lantern-primary lantern-vote-button" data-next-vote></button>
-          <p class="lantern-footnote" data-next-wait hidden>Waiting for at least two connected teammates.</p></div>`)
-          + (battle ? '' : `<p>Team score: <b>${score(state)}</b></p>`);
+          <p class="lantern-footnote" data-next-wait hidden>Waiting for at least two connected teammates.</p></div>`);
       } else if (phase === 'finished' && battle) {
         const { red, blue } = battle.scores;
         view.innerHTML = `${flame}<h2>${red === blue ? 'Lygiosios / Tie' : red > blue ? 'Raudoni laimėjo! / Red wins!' : 'Mėlyni laimėjo! / Blue wins!'}</h2>
@@ -414,7 +417,6 @@ function mountPhone(app: HTMLElement, id: string) {
       else if (phase === 'waiting') view.innerHTML = `${flame}<h2>Laukiama komandos / Waiting</h2><p>Reikia 2 komandos narių. Laikas nesustoja. / Need 2 teammates.</p>`;
       else if (phase === 'lobby' && state.settings.mode === 'battle') {
         view.innerHTML = `<p class="lantern-kicker">Team Battle · <span data-lantern-phone-duration></span></p><h2>Pasirink komandą / Team</h2>
-          <p>Pasirink komandą / Choose a team.</p>
           <div class="lantern-team-buttons">${LANTERN_TEAMS.map(color => `<button data-join-team="${color}" data-team="${color}" aria-pressed="${color === team}" type="button">${color === team ? '✓ ' : ''}${localizedTeam(color)}</button>`).join('')}</div>
           <p data-lantern-phone-roster></p>`;
       }
@@ -431,7 +433,9 @@ function mountPhone(app: HTMLElement, id: string) {
       const button = element(view, '[data-next-vote]');
       const voted = Boolean(state.nextVoted);
       button.setAttribute('aria-pressed', String(voted));
-      button.textContent = (voted ? '✓ ' : '') + nextVoteLabel(round.next, round.number === state.match?.rounds) + (voted ? ' · Undo' : '');
+      button.toggleAttribute('data-vote-confirmed', voted);
+      button.textContent = voted ? `✓ Laukiama ${round.next.ready}/${round.next.total} · Atšaukti / Undo`
+        : nextVoteLabel(round.next, round.number === state.match?.rounds);
       element(view, '[data-next-wait]').hidden = !battle || round.next.total >= 2;
     }
     if (review) {
@@ -453,7 +457,8 @@ function mountPhone(app: HTMLElement, id: string) {
       const { approved, total } = reviewVotes(state);
       const button = element(view, '[data-review-approve]');
       button.setAttribute('aria-pressed', String(review.approved));
-      button.textContent = `${review.approved ? '✓ Patvirtinta' : 'Patvirtinti / Approve'} (${approved}/${total})${review.approved ? ' · Undo' : ''}`;
+      button.toggleAttribute('data-vote-confirmed', review.approved);
+      button.textContent = review.approved ? `✓ Laukiama ${approved}/${total} · Atšaukti / Undo` : `Patvirtinti / Approve (${approved}/${total})`;
     }
   }
 
@@ -495,7 +500,7 @@ function mountPhone(app: HTMLElement, id: string) {
   socket.on('connect', () => socket.emit('lobby:watch'));
   socket.on('lantern:state', value => {
     state = value;
-    setTime(value.round?.deadline, value.serverNow, `${value.round?.key}:${value.phase}`);
+    setTime(value.round?.deadline, value.serverNow, `${value.round?.key}:${value.phase}`, value.round?.pausedMs);
     setMatchTime(value.battle?.deadline, value.serverNow, String(value.battle?.key ?? ''));
     render();
   });

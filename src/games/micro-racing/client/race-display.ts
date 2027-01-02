@@ -27,7 +27,10 @@ export function mountRaceDisplay(socket: LobbySocket) {
 
   function controls() {
     laps.disabled = !isHost || !socket.connected || state?.phase !== 'lobby' || busy;
-    back.hidden = !isHost || state?.phase !== 'results';
+    back.hidden = !isHost || (state?.phase !== 'results' && !state?.paused);
+    const backParent = state?.paused ? panel.querySelector('.race-header')! : actions;
+    if (back.parentElement !== backParent) backParent.prepend(back);
+    back.textContent = state?.paused ? 'Nutraukti / Cancel race' : 'Į laukiamąjį / Lobby';
     waitHost.hidden = isHost || state?.phase !== 'results';
     back.disabled = !socket.connected || busy;
     actions.hidden = back.hidden && waitHost.hidden && !feedback.textContent;
@@ -60,7 +63,7 @@ export function mountRaceDisplay(socket: LobbySocket) {
   }
 
   laps.addEventListener('change', () => void raceAction(Number(laps.value)));
-  back.addEventListener('click', () => void raceAction());
+  back.addEventListener('click', () => { if (!state?.paused || confirm('Nutraukti lenktynes? / Cancel race?')) void raceAction(); });
   fullscreen.addEventListener('click', async () => {
     try {
       await panel.requestFullscreen();
@@ -106,12 +109,12 @@ export function mountRaceDisplay(socket: LobbySocket) {
     const active = snapshot.phase !== 'lobby';
     intro.hidden = active;
     panel.hidden = !active;
-    countdown.hidden = snapshot.phase !== 'countdown';
+    countdown.hidden = snapshot.phase !== 'countdown' || snapshot.paused;
     if (!countdown.hidden) countdown.textContent = String(snapshot.seconds);
     if (active) {
       title.textContent = snapshot.phase === 'results' ? 'Rezultatai / Results' : 'Micro Racing';
       const distance = `${snapshot.laps} lap${snapshot.laps === 1 ? '' : 's'}`;
-      timer.textContent = snapshot.phase === 'countdown' ? `Startas už ${snapshot.seconds}…`
+      timer.textContent = snapshot.paused ? `⏸ ${snapshot.seconds}s · Laukiama / Waiting: ` + snapshot.waitingFor.join(', ') : snapshot.phase === 'countdown' ? `Startas už ${snapshot.seconds}…`
         : snapshot.phase === 'racing' ? `${distance} · ${snapshot.seconds}s left` : `${distance} · Finished`;
       if (presenting) draw(snapshot);
       const standings = [...snapshot.cars].sort((a, b) => (a.place ?? MAX_DRIVERS + 1) - (b.place ?? MAX_DRIVERS + 1)
@@ -132,6 +135,12 @@ export function mountRaceDisplay(socket: LobbySocket) {
         } else {
           detail.textContent = `Ratas ${car.lapsCompleted + 1}/${snapshot.laps} · ${Math.min(99, Math.floor(car.progress * 100))}% race${car.connected ? '' : ' · offline'}`;
         }
+        const presence = document.createElement('span');
+        presence.className = 'connection-dot';
+        presence.dataset.online = String(car.connected);
+        presence.setAttribute('role','img');
+        presence.setAttribute('aria-label', car.connected ? 'Prisijungęs / Online' : 'Atsijungęs / Offline');
+        name.prepend(presence, ' ');
         row.append(dot, name, detail);
         if (snapshot.phase === 'results' && snapshot.laps > 1 && car.bestLapMs !== null) {
           const best = document.createElement('span');

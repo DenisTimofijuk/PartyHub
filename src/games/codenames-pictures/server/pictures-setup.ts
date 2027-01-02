@@ -58,13 +58,22 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     return round.setOperatives(voters);
   }
 
+  function playSnapshot(now: number) {
+    const view = round!.snapshot(now);
+    const team = [...members.values()].filter(member => member.team === view.activeTeam);
+    const needed = view.stage === 'clue' ? team.filter(member => role(member) === 'spymaster')
+      : view.stage === 'guess' && !view.votes.length ? team.filter(member => role(member) === 'operative') : [];
+    const waitingFor = needed.filter(member => !playerSockets(member.player).length).map(member => member.player.nickname);
+    return waitingFor.length ? { ...view, waitingFor } : view;
+  }
+
   function publishPlay() {
     clearTimeout(clock);
     clock = undefined;
     if (!round) return;
     const current = round;
     const now = performance.now();
-    io.to(watchers).emit('pictures:play', round.snapshot(now));
+    io.to(watchers).emit('pictures:play', playSnapshot(now));
     const deadline = round.deadline;
     if (deadline === null) return;
     const remaining = deadline - now;
@@ -183,7 +192,7 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
       socket.on('pictures:lobby', (requestedRound, reply) => {
         if (typeof reply !== 'function') return;
         if (!isHostDisplay()) return reply(fail('Only the host display can return to the lobby.'));
-        if (requestedRound !== roundId || !round?.finished) return reply(fail('This game has not finished.'));
+        if (requestedRound !== roundId || !round || (!round.finished && !playSnapshot(performance.now()).waitingFor?.length)) return reply(fail('This game has not finished.'));
         if (!allowAction()) return reply(fail('Please wait a moment and try again.'));
         clearRound();
         roundId++;
@@ -255,18 +264,22 @@ export function attachPicturesSetup(io: Server<ClientEvents, ServerEvents, never
     },
     watch(socket: SetupSocket) {
       socket.emit('pictures:setup', snapshot());
-      if (round) socket.emit('pictures:play', round.snapshot(performance.now()));
+      if (round) socket.emit('pictures:play', playSnapshot(performance.now()));
     },
     joined(socket: SetupSocket, player: LobbyPlayer, wasOffline: boolean) {
       const member = members.get(player.id)!;
       socket.emit('pictures:assignment', assignment(member));
       sendKey(socket, member);
       if (wasOffline || (!socket.data.host && playerSockets(player).length === 1)) publish();
-      if (syncOperatives()) publishPlay();
+      const changed = syncOperatives();
+      if (round && (changed || wasOffline || (!socket.data.host && playerSockets(player).length === 1))) publishPlay();
     },
     disconnected(_socket: SetupSocket, player: LobbyPlayer) {
-      if (!playerSockets(player).length) publish();
-      if (syncOperatives()) publishPlay();
+      if (!playerSockets(player).length) {
+        publish();
+        syncOperatives();
+        if (round) publishPlay();
+      }
     },
     canForgetPlayers: () => phase === 'setup',
     forgetPlayer(id: string) {
