@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createServer, createConnection } from 'node:net';
+import { once } from 'node:events';
+import { io as connect } from 'socket.io-client';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -236,6 +239,84 @@ test('live draft is public but answer is not, last valid placement auto-confirms
   assert.equal(wrong.result.outcome,'wrong'); assert.equal(wrong.cards.length,2);
   assert.equal(wrong.roster.find(p=>p.id===next.active).score,0);
 });
+test('silent TCP loss is detected by the shared heartbeat and pauses a 30-second Timeline turn', async t => {
+  const f = await setup(t, 2, { sameYear: true, turnMs: 30_000, countdownMs: 15 });
+  const first = await f.begin();
+  const active = f.active();
+  const index = f.clients.indexOf(active);
+  const targetPort = Number(new URL(f.url).port);
+  let blocked = false;
+  const wires = new Set();
+  // Forward real WebSocket frames until the radio link is "lost". Then drop traffic in
+  // both directions without forwarding FIN/RST, so the server must detect a missing pong.
+  const proxy = createServer(phone => {
+    const upstream = createConnection({ port: targetPort, host: '127.0.0.1' });
+    wires.add(phone); wires.add(upstream);
+    phone.on('data', data => { if (!blocked) upstream.write(data); });
+    upstream.on('data', data => { if (!blocked) phone.write(data); });
+    phone.on('close', () => { if (!blocked) upstream.destroy(); });
+    upstream.on('close', () => { if (!blocked) phone.destroy(); });
+    phone.on('error', () => { if (!blocked) upstream.destroy(); });
+    upstream.on('error', () => { if (!blocked) phone.destroy(); });
+  });
+  const listening = once(proxy, 'listening');
+  proxy.listen(0, '127.0.0.1');
+  await listening;
+  const proxied = connect(`http://127.0.0.1:${proxy.address().port}`, {
+    auth: { game: 'music-timeline', roomId: f.room.id },
+    transports: ['websocket'], forceNew: true, reconnection: false,
+  });
+  t.after(() => {
+    proxied.disconnect();
+    for (const wire of wires) wire.destroy();
+    return new Promise(resolve => proxy.close(resolve));
+  });
+  await signal(proxied, 'connect');
+  await watch(proxied);
+  assert.equal((await f.ack(proxied, 'player:resume', { token: f.identities[index].token })).ok, true);
+  active.socket.disconnect(); // The duplicate connection still holds this identity online.
+  const drafted = until(f.host, 'timeline:state', s => s.key === first.key && s.draftGap === 0);
+  assert.equal((await f.ack(proxied, 'timeline:draft', { key: first.key, gap: 0 })).ok, true);
+  assert.equal((await drafted).phase, 'turn');
+
+  const serverPhone = f.io.sockets.sockets.get(proxied.id);
+  assert.ok(serverPhone);
+  const reason = new Promise(resolve => serverPhone.once('disconnect', resolve));
+  const pausedState = until(f.host, 'timeline:state', s => s.phase === 'paused', 18_000);
+  const at = performance.now();
+  blocked = true;
+  const paused = await pausedState;
+  const elapsed = performance.now() - at;
+  assert.equal(await reason, 'ping timeout');
+  // The server has detected the loss. Close the artificial link now rather
+  // than wait for the WebSocket library's graceful-close timeout at teardown.
+  for (const wire of wires) wire.destroy();
+  assert.ok(elapsed >= 9_000 && elapsed < 18_000, `Heartbeat detected loss after ${elapsed}ms`);
+  assert.equal(paused.key, first.key);
+  assert.equal(paused.deadline, null);
+  assert.equal(paused.draftGap, 0);
+  assert.ok(paused.remainingMs > 12_000 && paused.remainingMs <= 30_000);
+  assert.equal(paused.roster.find(p => p.id === first.active).online, false);
+  assert.ok(f.host.connected && f.spectator.connected);
+  assert.ok(f.clients.find(p => p !== active).socket.connected);
+  t.diagnostic(`Silent loss detected in ${Math.round(elapsed)}ms; ${paused.remainingMs}ms of guessing time preserved`);
+
+  const restored = await f.open();
+  active.socket = restored;
+  await watch(restored);
+  const returning = until(f.host, 'timeline:state', s => s.phase === 'turn' && s.key === first.key);
+  assert.equal((await f.ack(restored, 'player:resume', { token: f.identities[index].token })).ok, true);
+  const resumed = await returning;
+  assert.equal(resumed.active, first.active);
+  assert.equal(resumed.draftGap, 0);
+  assert.equal(resumed.roster.find(p => p.id === first.active).online, true);
+  assert.ok(resumed.deadline - resumed.serverNow <= paused.remainingMs);
+  assert.ok(resumed.deadline - resumed.serverNow >= paused.remainingMs - 250);
+  const result = until(f.host, 'timeline:state', s => s.phase === 'result' && s.key === first.key);
+  assert.equal((await f.ack(restored, 'timeline:place', { key: first.key, gap: 0 })).ok, true);
+  assert.equal((await result).result.outcome, 'correct');
+});
+
 test('offline scheduled guesser waits without consuming a song; master reconnect and host fallback',async t=>{
   const f=await setup(t,3,{sameYear:true,countdownMs:80,turnMs:2000});
   const first=await f.begin(), active=f.active();

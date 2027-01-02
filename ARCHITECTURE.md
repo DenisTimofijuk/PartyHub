@@ -28,6 +28,8 @@ Do not replace, bypass or expand these architectural choices without explicit ow
 - **Display:** shows public state, instructions, timers, and results. Additional displays can watch the same room without gaining host powers.
 - **Player:** joins by QR or URL, registers a nickname, and uses a separate resume token to recover the same identity and authorized view.
 
+Socket.IO checks each connection every 5 seconds and allows 10 seconds for a heartbeat response. A silent network loss can therefore take up to about 15 seconds to detect under normal scheduling. Room/game pause behavior starts when the server detects disconnection; a loss just before a turn deadline can still be detected too late.
+
 A room code, nickname, or display URL is not authentication. Keep both tokens out of QR links and public snapshots. Room teardown (by the host or after five minutes without a host) disconnects only that room's clients and frees its state and timers. Keep rooms, connections and identities bounded. Do not expose the app directly to the internet; LAN isolation is not encryption.
 
 ## State and rendering

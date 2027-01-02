@@ -88,6 +88,9 @@ export function createApp(
   });
   const io = new Server<ClientEvents, ServerEvents, never, SocketData>(server, {
     serveClient: false,
+    // Party games have turns as short as 30 seconds; detect silent LAN loss sooner.
+    pingInterval: 5_000,
+    pingTimeout: 10_000,
     // A completed Split Sketch drawing can contain up to 1,000 point pairs.
     maxHttpBufferSize: 16 * 1024,
     // Honor the browser's same-origin boundary, including WebSocket upgrades.
