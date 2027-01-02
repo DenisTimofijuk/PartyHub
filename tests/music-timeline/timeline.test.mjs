@@ -221,8 +221,10 @@ test('live draft is public but answer is not, last valid placement auto-confirms
   await new Promise(resolve=>setTimeout(resolve,650)); assert.equal(f.state.phase,'paused');
   const resumed=await f.open(); active.socket=resumed;
   resumed.on('timeline:private',p=>active.private=p); await watch(resumed);
-  await f.ack(resumed,'player:resume',{token:f.identities[index].token});
-  assert.equal(f.state.draftGap,0); assert.equal(f.state.phase,'turn'); assert.ok(f.state.deadline>first.deadline); assert.ok(f.state.deadline-f.state.serverNow<=paused.remainingMs);
+  const resumedState=until(f.host,'timeline:state',p=>p.phase==='turn'&&p.key===first.key);
+  assert.equal((await f.ack(resumed,'player:resume',{token:f.identities[index].token})).ok,true);
+  const resumedTurn=await resumedState;
+  assert.equal(resumedTurn.draftGap,0); assert.equal(resumedTurn.phase,'turn'); assert.ok(resumedTurn.deadline>first.deadline); assert.ok(resumedTurn.deadline-resumedTurn.serverNow<=paused.remainingMs);
   const result=await until(f.host,'timeline:state',p=>p.phase==='result');
   assert.equal(result.result.outcome,'correct'); assert.equal(result.draftGap,null);
   assert.equal(result.cards.length,2); assert.equal(result.cards[0].id,'secret-98');

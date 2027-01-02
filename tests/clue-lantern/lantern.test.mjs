@@ -175,7 +175,8 @@ test('round secrets stay private and all unique clues appear together before a b
   guesser.socket.disconnect();
   assert.equal((await ack(guessAgain.socket, 'player:resume', { token: guesser.token })).ok, true);
   assert.deepEqual(await restoredGuess, { key, role: 'guesser' });
-  assert.equal(latest(guessAgain).round.deadline, open.round.deadline);
+  assert.ok(latest(guessAgain).round.deadline >= open.round.deadline);
+  assert.ok(latest(guessAgain).round.deadline - open.round.deadline < 1000);
   assert.deepEqual(latest(guessAgain).round.cards, open.round.cards);
   const result = state(f.display.socket, s => s.phase === 'result');
   assert.equal((await ack(guessAgain.socket, 'lantern:guess', { key, guess: ' KATE ' })).ok, true);
@@ -228,11 +229,17 @@ test('all repeats, disconnect, partial/empty writing deadline and final score pr
   assert.equal((await approve(a, reviewOfPartial.round)).ok, true);
   const phase = await partial;
   assert.deepEqual([...phase.round.cards].sort(), ['Black', 'Pet']);
+  assert.ok(phase.round.pausedMs > 0);
+  assert.equal(phase.round.deadline, null);
+  await sleep(600);
+  assert.equal(latest(f.display).phase, 'guessing');
+  const resumed = await f.open(f.created);
+  const resumedGuess = state(f.display.socket, s => s.phase === 'guessing' && s.round.deadline !== null);
+  assert.equal((await ack(resumed.socket, 'player:resume', { token: b.token })).ok, true);
+  await resumedGuess;
   const timeout = await state(f.display.socket, s => s.phase === 'result');
   assert.equal(timeout.round.result.outcome, 'timeout');
   assert.equal(timeout.match.score, 0);
-  const resumed = await f.open(f.created);
-  assert.equal((await ack(resumed.socket, 'player:resume', { token: b.token })).ok, true);
   assert.equal((await ack(resumed.socket, 'lantern:guess', { key: second.round.key, guess: 'Dog' })).ok, false);
 
   const thirdRound = state(f.display.socket, s => s.phase === 'writing');
@@ -550,7 +557,9 @@ test('concurrent clue review and guessing stay isolated; readiness and reconnect
   assert.deepEqual(result.battle.teams.red.round.result.target, redTarget);
   assert.equal(result.battle.teams.blue.phase, 'guessing');
   bg = await restore(f, bg);
-  assert.equal(latest(bg).round.deadline, mixed.battle.teams.blue.round.deadline);
+  assert.ok(latest(bg).round.deadline >= mixed.battle.teams.blue.round.deadline);
+  assert.ok(latest(bg).round.deadline - mixed.battle.teams.blue.round.deadline < 1000);
+  assert.equal(latest(bg).battle.deadline, mixed.battle.deadline);
   assert.deepEqual([...latest(bg).round.cards].sort(), ['Breeze', 'Petals']);
   assert.deepEqual(latest(bg, 'private'), { key: blue.key, role: 'guesser' });
   assert.equal((await guess(bg, blue, blueTarget.en)).ok, true);
@@ -834,4 +843,28 @@ test('a result has no timer and cannot advance with zero eligible voters', async
   const next = state(f.display.socket, s => s.round?.number === 2);
   assert.equal((await vote(back, first.round.key)).ok, true);
   assert.equal((await next).phase, 'writing');
+});
+
+test('a paused guesser does not extend the Team Battle match clock', async t => {
+  let time=Date.now();
+  const f=await room(t,{now:()=>time,writingMs:5000,guessingMs:5000,battleMs:10000},4);
+  const initial=await setupBattle(f,2);
+  const [rg,rw,bg,bw]=f.people;
+  const red=initial.teams.red.round,blue=initial.teams.blue.round;
+  const target=targetOf(bw);
+  const bothGuessing=battleState(f,b=>b.teams.red.phase==='guessing' && b.teams.blue.phase==='guessing');
+  await sendClues(rw,red.key,'Pet','Night');
+  await sendClues(bw,blue.key,'Petals','Breeze');
+  await bothGuessing;
+  const held=battleState(f,b=>b.teams.red.round?.pausedMs!==undefined);
+  rg.socket.disconnect();
+  const waiting=await held;
+  assert.equal(waiting.battle.deadline,initial.deadline);
+  assert.equal(waiting.battle.teams.red.round.deadline,null);
+  assert.equal((await guess(bg,blue,target.en)).ok,true);
+  time=initial.deadline;
+  const done=battleState(f,b=>b.deadline===null);
+  await pause();
+  assert.equal((await vote(bg,blue.key)).ok,false);
+  assert.deepEqual((await done).battle.scores,{red:0,blue:1});
 });

@@ -36,6 +36,7 @@ export interface LanternRoundView {
   number: number;
   guesser: string;
   deadline: number | null;
+  pausedMs?: number;
   cards: string[];
   next?: { ready: number; total: number };
   result: null | {

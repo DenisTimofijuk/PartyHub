@@ -19,6 +19,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
   const readyDelay = (now: number) => readyUntil === null ? 0 : Math.min(READY_DELAY_MS / 1000, Math.max(1, Math.ceil((readyUntil - now) / 1000)));
   const driverState = (id: string, now: number) => ({
     ...race.player(id, now), isReady: readiness.has(id), readyDelay: readyDelay(now),
+    readyCount: roster().filter(player => readiness.has(player.id)).length, requiredCount: roster().length,
   });
   const sendDriver = (socket: LobbySocket, id: string) => socket.emit('race:driver', driverState(id, performance.now()));
   const snapshot = (now: number, players: OnlineDriver[]) => {
@@ -46,6 +47,13 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
     }
   }
 
+  function updatePresence(now: number) {
+    const ids = new Set(roster().map(player => player.id));
+    const wasPaused = race.paused;
+    race.updatePresence(id => ids.has(id), now);
+    if (wasPaused && !race.paused) nextTick = nextSnapshot = now;
+  }
+
   function allReady(players: OnlineDriver[]) {
     return players.length > 0 && players.length <= MAX_DRIVERS && players.every(player => readiness.has(player.id));
   }
@@ -70,6 +78,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
       return;
     }
     if (race.currentPhase !== 'countdown' && race.currentPhase !== 'racing') return;
+    if (race.paused) return;
     const before = race.currentPhase;
     // Keep individual physics steps fixed and bound catch-up after a stall.
     nextTick = Math.max(nextTick, now - 4 * STEP_MS);
@@ -108,6 +117,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
     joined(socket: LobbySocket, player: OnlineDriver) {
       const now = performance.now();
       updateReadyDelay(now);
+      updatePresence(now);
       sendDriver(socket, player.id);
       publish(now);
     },
@@ -119,6 +129,7 @@ export function attachRaceSession(io: LobbyIO, watchers: string, roster: () => O
       }
       const now = performance.now();
       updateReadyDelay(now);
+      updatePresence(now);
       publish(now);
     },
     attach(socket: LobbySocket, driver: () => OnlineDriver | undefined) {

@@ -27,7 +27,14 @@ export function clock(element: HTMLElement) {
   }
   window.addEventListener('pagehide', () => { suspended = true; window.clearTimeout(timer); });
   window.addEventListener('pageshow', () => { suspended = false; tick(); });
-  return (next: number | null = null, serverNow = 0, key = '') => {
+  return (next: number | null = null, serverNow = 0, key = '', pausedMs?: number) => {
+    if (pausedMs !== undefined) {
+      window.clearTimeout(timer); deadline = null; phaseKey = key;
+      const sec = Math.ceil(pausedMs / 1000);
+      element.hidden = false; element.removeAttribute('data-low-time');
+      element.textContent = `⏸ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      return;
+    }
     // Translate the server's deadline only on receipt, never during a local render.
     // Updates for the same phase can refine the clock but must not give time back.
     if (next !== null) {

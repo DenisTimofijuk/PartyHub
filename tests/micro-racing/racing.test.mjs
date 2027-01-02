@@ -190,3 +190,26 @@ test('analog sliders produce proportional steering, acceleration and braking', (
   }
   assert.ok(carAt(brake, 3700).x < carAt(coast, 3700).x - 3);
 });
+
+test('presence pause freezes physics and race time, clears input and permits host cancellation', () => {
+  const race = started([turbo,nova]);
+  race.drive(turbo.id,'tab',roundOne,3000);
+  race.step(3025);
+  race.updatePresence(id=>id!==nova.id,3025);
+  const held = race.snapshot(3025,id=>id!==nova.id);
+  assert.equal(held.paused,true);
+  assert.deepEqual(held.waitingFor,['Nova']);
+  race.drive(turbo.id,'tab',roundOne,5000);
+  race.step(100_000);
+  const frozen = race.snapshot(100_000,id=>id!==nova.id);
+  assert.equal(frozen.seconds,held.seconds);
+  assert.deepEqual(frozen.cars,held.cars);
+  race.updatePresence(live,100_000);
+  assert.equal(race.snapshot(100_000,live).paused,false);
+  assert.equal(race.seconds(100_000),held.seconds);
+  race.updatePresence(id=>id!==nova.id,100_025);
+  assert.equal(race.returnToLobby(),true);
+  assert.equal(race.currentPhase,'lobby');
+  assert.equal(race.paused,false);
+  assert.equal(race.snapshot(100_025,live).cars.length,0);
+});

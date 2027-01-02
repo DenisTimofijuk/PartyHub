@@ -92,11 +92,29 @@ export class MicroRace {
   private startAt = 0;
   private endsAt = 0;
   private placed = 0;
+  private pausedAt: number | null = null;
+  private waitingFor: string[] = [];
   private cars = new Map<string, Car>();
 
   get currentPhase() { return this.phase; }
 
   driverIds() { return this.cars.keys(); }
+  get paused() { return this.pausedAt !== null; }
+
+  updatePresence(connected: (id: string) => boolean, now: number) {
+    if (this.phase !== 'countdown' && this.phase !== 'racing') return;
+    this.waitingFor = [...this.cars.values()].filter(car => car.place === null && !connected(car.id)).map(car => car.nickname);
+    if (this.waitingFor.length && this.pausedAt === null) {
+      this.pausedAt = now;
+      for (const car of this.cars.values()) car.input = undefined;
+    } else if (!this.waitingFor.length && this.pausedAt !== null) {
+      const elapsed = now - this.pausedAt;
+      this.startAt += elapsed;
+      this.endsAt += elapsed;
+      for (const car of this.cars.values()) car.lastLapAt += elapsed;
+      this.pausedAt = null;
+    }
+  }
 
   setLaps(laps: number) {
     if (this.phase !== 'lobby' || !Number.isInteger(laps) || laps < 1 || laps > MAX_LAPS) return false;
@@ -117,7 +135,8 @@ export class MicroRace {
   }
 
   returnToLobby() {
-    if (this.phase !== 'results') return false;
+    if (this.phase !== 'results' && !this.paused) return false;
+    this.pausedAt = null; this.waitingFor = [];
     this.phase = 'lobby';
     this.cars.clear();
     return true;
@@ -125,7 +144,7 @@ export class MicroRace {
 
   drive(id: string, sender: string, value: DriveInput, now: number) {
     const car = this.cars.get(id);
-    if (this.phase !== 'racing' || value.round !== this.round || !car || car.place !== null) return;
+    if (this.paused || this.phase !== 'racing' || value.round !== this.round || !car || car.place !== null) return;
     car.input = { sender, value, at: now };
   }
 
@@ -135,6 +154,7 @@ export class MicroRace {
   }
 
   step(now: number) {
+    if (this.paused) return;
     if (this.phase === 'countdown' && now >= this.startAt) this.phase = 'racing';
     if (this.phase !== 'racing') return;
     if (now >= this.endsAt) {
@@ -161,6 +181,7 @@ export class MicroRace {
   }
 
   seconds(now: number) {
+    now = this.pausedAt ?? now;
     if (this.phase === 'countdown') {
       return clamp(Math.ceil((this.startAt - now) / 1000), 1, COUNTDOWN_MS / 1000);
     }
@@ -169,7 +190,7 @@ export class MicroRace {
 
   snapshot(now: number, connected: (id: string) => boolean): Omit<RaceSnapshot, 'readyCount' | 'readyDelay' | 'lobbyDrivers'> {
     return {
-      round: this.round, phase: this.phase, seconds: this.seconds(now), laps: this.laps,
+      round: this.round, phase: this.phase, seconds: this.seconds(now), paused: this.paused, waitingFor: [...this.waitingFor], laps: this.laps,
       cars: [...this.cars.values()].map(({ id, nickname, color, x, y, heading, travel, place, finishMs, gate, bestLapMs }) => ({
         id, nickname, color, x, y, heading, place, finishMs,
         progress: clamp(travel / (LAP * this.laps), 0, 1), lapsCompleted: Math.floor(gate / 4), bestLapMs, connected: connected(id),
@@ -177,10 +198,10 @@ export class MicroRace {
     };
   }
 
-  player(id: string, now: number): Omit<DriverState, 'isReady' | 'readyDelay'> {
+  player(id: string, now: number): Omit<DriverState, 'isReady' | 'readyDelay' | 'readyCount' | 'requiredCount'> {
     const car = this.cars.get(id);
     const status = !car ? 'waiting' : car.place !== null ? 'finished'
       : this.phase === 'results' ? 'dnf' : this.phase === 'countdown' ? 'ready' : 'driving';
-    return { round: this.round, phase: this.phase, seconds: this.seconds(now), status, place: car?.place ?? null };
+    return { round: this.round, phase: this.phase, seconds: this.seconds(now), paused: this.paused, waitingFor: [...this.waitingFor], status, place: car?.place ?? null };
   }
 }

@@ -260,3 +260,5 @@
 .lantern-phone .lantern-vote-button { width: 100%; }
 .lantern-result-voting { margin: .75rem 0; }
 .lantern-app .lantern-vote-button[aria-pressed="true"] { background: #422553; border-color: #ffdd90; color: #ffe4a3; box-shadow: none; }
+#lantern-stage-roster { justify-content:center; margin:.25rem 0; gap:.3rem; font-size:clamp(.8rem,1.2vw,1.05rem); }
+#lantern-stage-roster li { padding:.28rem .5rem; }

@@ -24,6 +24,8 @@ export interface RaceSnapshot {
   round: number;
   phase: RacePhase;
   seconds: number;
+  paused: boolean;
+  waitingFor: string[];
   laps: number;
   readyCount: number;
   readyDelay: number;
@@ -34,7 +36,11 @@ export interface DriverState {
   round: number;
   phase: RacePhase;
   seconds: number;
+  paused: boolean;
+  waitingFor: string[];
   isReady: boolean;
+  readyCount: number;
+  requiredCount: number;
   readyDelay: number;
   status: 'waiting' | 'ready' | 'driving' | 'finished' | 'dnf';
   place: number | null;

@@ -48,11 +48,12 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
     const { id: gameId, length: totalRounds, lane } = coop;
     const view = lane.view();
     if (!view) return { phase: 'lobby', resume: { gameId, totalRounds, number: lane.counted + 1, score: lane.score } };
+    const roster = [...new Set([...lane.participants(), ...players()])].map(player => ({ nickname: player.nickname, connected: connected(player) }));
     if (view.phase === 'result') {
       const { remainingMs: _, ...result } = view;
-      return { ...result, gameId, totalRounds };
+      return { ...result, gameId, totalRounds, roster };
     }
-    return { ...view, gameId, totalRounds };
+    return { ...view, gameId, totalRounds, roster };
   }
 
   const scores = (current: Battle) => ({ red: current.teams.red.lane.score, blue: current.teams.blue.lane.score });
@@ -91,9 +92,13 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
   const publishRound = () => battle ? publishBattle() : io.to(watchers).emit('sketch:state', coopState());
 
   function publishPresence(player: LobbyPlayer) {
-    const drawingChanged = laneFor(player)?.drawingPresence(player);
+    const lane = laneFor(player);
+    if (lane?.updatePresence()) {
+      armClock();
+      lane.participants().forEach(notifyRole);
+    }
     if (!battle || (!battle.finished && teamFor(player))) publishBattle();
-    if (!battle && drawingChanged) publishRound();
+    if (!battle && lane?.round) publishRound();
   }
 
   function armClock() {
@@ -289,7 +294,7 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
           tick();
           return false;
         }
-        return lane.round?.step === step;
+        return lane.round?.step === step && !(step.phase === 'guessing' && step.pausedMs !== undefined);
       };
       socket.on('sketch:draft', payload => {
         tick();
@@ -335,15 +340,15 @@ export function attachSketchRounds(io: Server<ClientEvents, ServerEvents, never,
       socket.emit('sketch:state', coopState());
       socket.emit('sketch:battle', battleState());
     },
-    joined(socket, who) {
+    joined(socket, who, wasOffline) {
       tick();
+      if (wasOffline || (!socket.data.host && playerSockets(who).length === 1)) publishPresence(who);
       if (!socket.data.host) socket.emit('sketch:team-status', privateStatus(who));
       socket.emit('sketch:role', socket.data.host ? null : roleFor(who, true));
-      publishPresence(who);
     },
     disconnected(_socket, who) {
       tick();
-      publishPresence(who);
+      if (!connected(who)) publishPresence(who);
     },
     canForgetPlayers: () => !coop?.lane.round && !battle,
     forgetPlayer(id) { choices.delete(id); coop?.lane.forget(id); },

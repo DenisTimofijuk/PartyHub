@@ -81,8 +81,8 @@ export function mountLanternBattle(root: HTMLElement) {
         const lane = battle?.teams[team];
         const round = lane?.round;
         panel.toggleAttribute('data-edge-glow', lane?.phase === 'guessing');
-        element(panel, '.lantern-phase-time').hidden = round?.deadline == null || lane?.phase === 'result';
-        localClock(round?.deadline, serverNow, `${round?.key}:${lane?.phase}`);
+        element(panel, '.lantern-phase-time').hidden = (round?.deadline == null && round?.pausedMs === undefined) || lane?.phase === 'result';
+        localClock(round?.deadline, serverNow, `${round?.key}:${lane?.phase}`, round?.pausedMs);
         const recovery = element<HTMLButtonElement>(panel, '[data-battle-action]');
         recovery.hidden = !host || lane?.phase !== 'review';
         recovery.disabled = busy;
@@ -91,7 +91,7 @@ export function mountLanternBattle(root: HTMLElement) {
         votes.textContent = round?.next ? nextVoteLabel(round.next) + (round.next.total < 2 ? ' · Waiting for teammates' : '') : '';
         if (!lane) { key = ''; return; }
         element(panel, '[data-lane-score]').textContent = String(battle?.scores[team] ?? 0);
-        element(panel, '[data-lane-phase]').textContent = phases[lane.phase];
+        element(panel, '[data-lane-phase]').textContent = round?.pausedMs !== undefined ? '⏸ Laukiama / Paused' : phases[lane.phase];
         const chosen = guesser(lane);
         element(panel, '[data-lane-round]').textContent = round
           ? `Raundas ${round.number} · Spėjikas: ${chosen?.nickname ?? '—'}${chosen && !chosen.online ? ' (offline)' : ''}` : 'Between rounds';

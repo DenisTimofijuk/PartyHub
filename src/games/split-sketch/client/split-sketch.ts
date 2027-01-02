@@ -175,7 +175,16 @@ function showSketchLobby(app: HTMLElement, id: string) {
     setup.disabled = !socket.connected || pending;
     shuffleControl.hidden = setup.hidden || !battleLobby;
     shuffle.disabled = setup.disabled || !canShuffle;
-    roster.replaceChildren(...(players && battleLobby && setupState ? setupState.roster.map(player => {
+    const activeRoster = state && state.phase !== 'lobby' ? state.roster : undefined;
+    roster.replaceChildren(...(activeRoster ? activeRoster.map(member => {
+      const row = document.createElement('li');
+      const dot = document.createElement('span'); dot.className = 'connection-dot';
+      dot.dataset.online = String(member.connected);
+      dot.setAttribute('aria-label', member.connected ? 'Prisijungęs / Online' : 'Atsijungęs / Offline');
+      dot.setAttribute('role','img');
+      row.append(dot, ' ', member.nickname, member.connected ? '' : ' · Atsijungęs');
+      return row;
+    }) : players && battleLobby && setupState ? setupState.roster.map(player => {
       const row = document.createElement('li');
       row.textContent = player.nickname;
       const team = document.createElement('span');
@@ -205,7 +214,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     join.hidden = hasArt || state?.phase === 'result';
     const drawing = state?.phase === 'drawing' ? state : undefined;
     result.hidden = !drawing && !join.hidden;
-    result.toggleAttribute('data-edge-glow', socket.connected && state?.phase === 'guessing');
+    result.toggleAttribute('data-edge-glow', socket.connected && state?.phase === 'guessing' && !state.paused);
     composite.hidden = !hasArt;
     paperProgress.hidden = !drawing;
     paperProgress.textContent = drawing ? `${drawing.submitted}/${drawing.total} piešinių pateikta / submitted` : '';
@@ -219,7 +228,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     if (state?.phase === 'drawing') {
       progress.textContent = state.offline ? 'If anyone stays offline, their latest draft will be used.' : '';
     } else if (state?.phase === 'guessing') {
-      progress.textContent = state.usedDrafts
+      progress.textContent = state.paused ? '⏸ Laukiama / Waiting: ' + state.guesser : state.usedDrafts
         ? 'Time’s up. Drafts are in, and the guesser is answering.' : 'The guesser is answering on their phone.';
     } else if (state?.phase === 'result') {
       progress.textContent = `${sketchOutcomeText[state.outcome]}. Atsakymas / Answer: ${state.answerLt} / ${state.answer}.`
@@ -295,7 +304,7 @@ function showSketchLobby(app: HTMLElement, id: string) {
     } else if (!layers) {
       composite.width = 0;
     }
-    clock.set(next.phase === 'drawing' ? 'Piešimas / Draw' : 'Spėjimas / Guess', 'remainingMs' in next ? next.remainingMs : undefined);
+    clock.set(next.phase === 'drawing' ? 'Piešimas / Draw' : 'Spėjimas / Guess', 'remainingMs' in next ? next.remainingMs : undefined, next.phase === 'guessing' && next.paused);
     state = next;
     render();
   });
@@ -483,13 +492,14 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     if (online) haptics.update(role ? `${role.roundId}:${role.role}:${revealed ? 'guess' : ''}` : 'waiting', canAct);
     guessPrompt.textContent = guess ? (revealed ? (playing && currentTeam ? `Atspėk savo komandos piešinį / Guess your picture` : 'Atspėk piešinį TV / Guess the picture') : 'Lauk piešinių / Wait for drawings') : '';
     guessDetail.textContent = guess ? (revealed ? 'Atsakyk LT arba EN / Answer in LT or EN'
-      : 'Piešinys pasirodys netrukus / Wait for reveal') : '';
+      : '') : '';
     answerForm.hidden = !revealed;
     answerInput.disabled = !revealed || !online || !clock.active();
     answerButton.disabled = !canAnswer();
     answerFeedback.textContent = !revealed ? '' : !online ? 'Atkuriamas ryšys / Reconnect'
       : answering ? 'Tikrinama… / Checking…' : !clock.active() ? 'Laikas baigėsi / Time’s up' : answerError;
     drawerWaiting.hidden = role?.role !== 'drawer-waiting';
+    drawerWaiting.textContent = role?.role === 'drawer-waiting' && role.paused ? '⏸ Laukiama spėjiko / Waiting for guesser' : 'Spėjikas atsakinėja / Guessing now';
     result.hidden = role?.role !== 'result';
     outcome.textContent = role?.role === 'result' ? `${sketchOutcomeText[role.outcome]}. Atsakymas / Answer: ${role.answerLt} / ${role.answer}.` : '';
     score.textContent = role?.role === 'result' ? (role.number === role.totalRounds
@@ -529,7 +539,7 @@ function showSketchPlayer(app: HTMLElement, id: string) {
     role = next;
     online = true;
     clock.set(next?.role === 'guesser' && next.phase === 'guessing' ? 'Spėjimas / Guess' : 'Piešimas / Draw',
-      next && 'remainingMs' in next ? next.remainingMs : undefined);
+      next && 'remainingMs' in next ? next.remainingMs : undefined, next?.role === 'guesser' && next.paused);
     render();
     if (continuingDraft) queueDraft();
   });

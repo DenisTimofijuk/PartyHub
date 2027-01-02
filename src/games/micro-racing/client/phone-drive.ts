@@ -41,7 +41,7 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
   let state: DriverState | undefined;
   let online = false;
   let heartbeat: number | undefined;
-  const active = () => online && socket.connected && state?.status === 'driving';
+  const active = () => online && socket.connected && state?.status === 'driving' && !state.paused;
 
   function send(replaceable = false) {
     if (!active() || !state) return;
@@ -133,21 +133,23 @@ export function mountPhoneDrive(socket: Socket<ServerEvents, ClientEvents>) {
     pad.hidden = !onTrack;
     ready.hidden = !online || s?.phase !== 'lobby';
     ready.disabled = pending;
-    ready.textContent = s?.isReady ? 'Atšaukti / Not ready' : 'Pasiruošęs / Ready';
+    ready.setAttribute('aria-pressed', String(Boolean(s?.isReady)));
+    ready.toggleAttribute('data-vote-confirmed', Boolean(s?.isReady));
+    ready.textContent = s?.isReady ? `✓ Laukiama ${s.readyCount}/${s.requiredCount} · Atšaukti / Undo` : 'Pasiruošęs / Ready';
     if (ready.hidden) showError('');
     for (const axis of axes) sliders[axis].disabled = !active();
-    hint.textContent = !online || !s ? '' : s.status === 'ready' ? `Pasiruošk · ${s.seconds}s`
-      : s.status === 'driving' ? '↔ Vairas · ↑ Greitėti · ↓ Stabdyti'
+    hint.textContent = !online || !s ? '' : s.paused ? 'Pauzė · Laukiama / Waiting: ' + s.waitingFor.join(', ') : s.status === 'ready' ? `Pasiruošk · ${s.seconds}s`
+      : s.status === 'driving' ? ''
       : s.status === 'finished' ? `Finišas · Vieta ${s.place}`
       : s.status === 'dnf' ? 'Lenktynės baigtos / Did not finish'
       : s.phase === 'lobby' ? (s.readyDelay ? `Startas už ${s.readyDelay}s · Atšauk, jei reikia`
-        : s.isReady ? 'Pasiruošta · Lauk kitų / Waiting' : 'Paspausk „Pasiruošęs“ / Ready up')
+        : s.isReady ? '' : 'Pasiruošk lenktynėms / Ready up')
       : 'Lauk kitų lenktynių / Next race';
     document.body.classList.toggle('phone-driving', onTrack);
   }
 
   socket.on('race:driver', next => {
-    if (next.status !== 'driving' || next.round !== state?.round) releaseAll();
+    if (next.paused || next.status !== 'driving' || next.round !== state?.round) releaseAll();
     state = next;
     render();
   });

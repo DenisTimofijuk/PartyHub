@@ -259,7 +259,7 @@ function mountPhone(app: HTMLElement,id: string) {
       scene.innerHTML = `<h2>${own?.id === s.active ? 'Tavo eilė tuoj! / Your turn next!' : 'Nauja daina / Next song'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
     }
     if (!canAct) {
-      scene.innerHTML = `<h2>${s.phase === 'waiting' || s.phase === 'paused' ? waitText(s) : 'Klausykis / Listen'}</h2><p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`; return;
+      scene.innerHTML = `<h2>${s.phase === 'waiting' || s.phase === 'paused' ? waitText(s) : 'Klausykis / Listen'}</h2>${s.phase === 'waiting' || s.phase === 'paused' ? '' : `<p>${esc(s.roster.find(p=>p.id===s.active)?.nickname ?? '')}</p>`}`; return;
     }
     const scroll = scene.querySelector('.timeline-gaps') ? window.scrollY : null;
     const focusedGap = (document.activeElement as HTMLElement | null)?.dataset.gap;

@@ -58,7 +58,8 @@ async function setup(t, count, durations) {
     const [{ index, role }] = guessers;
     assert.deepEqual(untimed(role), { role: 'guesser', roundId: state.roundId, phase: 'drawing' });
     assert.deepEqual(untimed(state), { ...gameFields(state), phase: 'drawing', roundId: role.roundId, guesser: active[index].identity.nickname,
-      total: active.length - 1, submitted: 0, offline: 0 });
+      total: active.length - 1, submitted: 0, offline: 0,
+      roster: [active[index], ...active.filter((_,i)=>i!==index)].map(p=>({nickname:p.identity.nickname,connected:true})) });
     const drawers = assignments.flatMap((entry, i) => entry.role === 'drawer' ? [{ role: entry, socket: active[i].socket }] : []);
     const target = await authored(drawers[0].role.target);
     const top = [...target].sort((a, b) => b.weight - a.weight).slice(0, drawers.length).map(part => part.label).sort();
@@ -88,7 +89,7 @@ async function setup(t, count, durations) {
     assert.deepEqual(untimed(await privateReveal), { role:'guesser', roundId:state.roundId, phase:'guessing' });
     const reveal = await publicReveal;
     assert.deepEqual(untimed(reveal), { ...gameFields(state), phase:'guessing', roundId:state.roundId, guesser:state.guesser, usedDrafts:false,
-      layers:target.map(part => replacement.get(part.label) ?? part.original) });
+      layers:target.map(part => replacement.get(part.label) ?? part.original), roster:state.roster });
     return reveal;
   }
   async function solve(turn, text = turn.drawers[0].role.target) {
@@ -421,4 +422,26 @@ test('cancel and end clear live deadlines without affecting another room', async
   assert.equal((await otherReveal).roundId,otherRound.roundId);
   assert.ok(otherHost.connected);
   assert.ok(!io.sockets.adapter.rooms.has(`watch:${ourId}`));
+});
+
+test('a disconnected current guesser freezes guessing time and resumes the same composite', async t => {
+  const {client,room,display,begin,reveal,solve} = await setup(t,2,{drawing:1000,guessing:400});
+  const turn = await begin();
+  const open = await reveal(turn);
+  const waiting = until(display,'sketch:state',s=>s.phase==='guessing' && s.paused);
+  turn.guesser.socket.disconnect();
+  const paused = await waiting;
+  assert.equal(paused.roundId,open.roundId);
+  assert.deepEqual(paused.layers,open.layers);
+  assert.ok(paused.roster.some(p=>p.nickname===open.guesser && !p.connected));
+  await sleep(550);
+  const watcher = await client(auth(room));
+  const held = until(watcher,'sketch:state',s=>s.paused);
+  await watch(watcher);
+  assert.equal((await held).remainingMs,paused.remainingMs);
+  turn.guesser.socket = await client(auth(room));
+  const resumed = until(display,'sketch:state',s=>s.phase==='guessing' && !s.paused);
+  assert.equal((await ack(turn.guesser.socket).emitWithAck('player:resume',{token:turn.guesser.identity.token})).ok,true);
+  assert.equal((await resumed).roundId,open.roundId);
+  assert.equal((await solve(turn)).score,1);
 });

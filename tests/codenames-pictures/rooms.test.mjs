@@ -326,9 +326,11 @@ test('Codenames sends one stable room key only to authenticated spymaster socket
   const resumedRed = observe(await open(room));
   const resumedBlue = observe(await open(room));
   const resumedOp = observe(await open(room));
+  const waiting = until(tv,'pictures:play',s=>s.waitingFor?.length > 0);
   redSpy.disconnect();
   blueSpy.disconnect();
   redOp.disconnect();
+  assert.deepEqual((await waiting).waitingFor,[key.startingTeam === 'red' ? 'Scout' : 'Sky']);
   async function resume(socket, token, nickname) {
     assert.deepEqual(await ack(socket).emitWithAck('player:resume', { token }), { ok: true, token, nickname });
   }
@@ -377,7 +379,8 @@ test('Codenames sends one stable room key only to authenticated spymaster socket
           break;
         case 'pictures:play':
           assert.deepEqual(Object.keys(payload).sort(),
-            ['activeTeam', 'canEndTurn', 'clue', 'countdown', 'guessesLeft', 'pictures', 'remainingAgents', 'result', 'revealed', 'roundId', 'stage', 'step', 'turn', 'votes']);
+            ['activeTeam', 'canEndTurn', 'clue', 'countdown', 'guessesLeft', 'pictures', 'remainingAgents', 'result', 'revealed', 'roundId', 'stage', 'step', 'turn', 'votes', ...(payload.waitingFor ? ['waitingFor'] : [])]);
+          if (payload.waitingFor) assert.deepEqual(payload.waitingFor, [key.startingTeam === 'red' ? 'Scout' : 'Sky']);
           assert.deepEqual(payload.revealed, []);
           assert.equal(payload.pictures, null);
           assert.equal(payload.clue, null);

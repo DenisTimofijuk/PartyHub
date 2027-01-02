@@ -434,3 +434,17 @@ test('live team rosters publish connection changes during guessing without chang
   assert.equal(back.teams.red.roundId, red.id);
   ok(await answer(red.guesser.socket, red.id, red.target));
 });
+
+test('a paused team guesser cannot extend the competitive deadline or block the other team', async t => {
+  const room = await setup(t,4,{drawing:1200,guessing:1000,result:150,battle:1000});
+  const {host,current,phase,assign,start,turn} = room;
+  ok(await settings(host)); await assign(); ok(await start());
+  const red=await turn('red',1), blue=await turn('blue',1);
+  ok(await submit(red.drawers[0])); ok(await submit(blue.drawers[0]));
+  await phase('red','guessing',1);
+  red.guesser.socket.disconnect();
+  const waiting=await current(s=>s.phase==='playing' && s.teams.red.paused===true);
+  assert.equal(waiting.teams.red.roundId,red.id);
+  ok(await answer(blue.guesser.socket,blue.id,blue.target));
+  assert.deepEqual((await current(s=>s.phase==='finished')).scores,{red:0,blue:1});
+});

@@ -24,6 +24,7 @@ interface Round {
   review: Review | null;
   groups: Result['clues'];
   deadline: number | null;
+  pausedMs?: number;
   result: Result | null;
   nextVotes: Set<string>;
 }
@@ -106,6 +107,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       phase: round?.phase ?? 'waiting', roster: roster(lane.players, round),
       round: round ? {
         key: round.key, number: lane.number, guesser: round.guesser.id, deadline: round.deadline,
+        ...(round.pausedMs === undefined ? {} : { pausedMs: Math.min(round.pausedMs, Math.max(0, (battle?.deadline ?? Infinity) - now())) }),
         cards: round.phase === 'guessing' ? round.groups.filter(group => !group.eliminated).map(group => group.text) : [],
         result: round.result,
         ...(round.phase === 'result' ? { next: nextProgress(lane, round) } : {}),
@@ -178,6 +180,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
 
   function phaseFor(round: Round, phase: Phase, duration?: number) {
     round.phase = phase;
+    round.pausedMs = undefined;
     round.deadline = duration === undefined ? null : Math.min(now() + duration, battle?.deadline ?? Infinity);
   }
 
@@ -243,6 +246,23 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     if (complete) startReview(lane, round);
   }
 
+  // Freeze only the local guessing allowance. Competitive match time still runs.
+  function syncGuesser(round: Round) {
+    if (round.phase !== 'guessing') return false;
+    const time = now();
+    if (!connected(round.guesser) && round.deadline !== null && time < round.deadline) {
+      round.pausedMs = round.deadline - time;
+      round.deadline = null;
+      return true;
+    }
+    if (connected(round.guesser) && round.pausedMs !== undefined) {
+      round.deadline = Math.min(time + round.pausedMs, battle?.deadline ?? Infinity);
+      round.pausedMs = undefined;
+      return true;
+    }
+    return false;
+  }
+
   function openClues(lane: Lane, current: Round, review: Review) {
     current.groups = shuffled(reviewGroups(review).map(({ clues, manual }) => ({
       text: clues[0].text, clues, manual, eliminated: clues.length > 1,
@@ -250,6 +270,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
     current.review = null;
     if (current.groups.every(group => group.eliminated)) return resolve(lane, current, 'all-eliminated');
     phaseFor(current, 'guessing', options.guessingMs ?? settings.guessing * 1000);
+    syncGuesser(current);
   }
 
   function finishReviewIfApproved(lane: Lane) {
@@ -301,7 +322,8 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
         if (round.phase === 'writing') startReview(lane, round);
         else if (round.phase === 'guessing') resolve(lane, round, 'timeout');
         changed = true;
-      } else if (battle && !round) {
+      } else if (round && syncGuesser(round)) changed = true;
+      else if (battle && !round) {
         if (begin(lane)) changed = true;
       }
     }
@@ -318,7 +340,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       tick();
       return false;
     }
-    return lane.round === round;
+    return lane.round === round && round.pausedMs === undefined;
   }
 
   function clean(value: unknown, limit: number, pattern: RegExp) {
@@ -388,7 +410,7 @@ export function attachLanternRoom(io: Server<ClientEvents, ServerEvents, never, 
       }));
       socket.on('lantern:lobby', reply => act(reply, () => {
         if (!host()) return hostOnly;
-        if (!battle?.finished && (!coop || coop.lane.round)) return stale;
+        if (!battle?.finished && (!coop || (coop.lane.round && coop.lane.round.pausedMs === undefined))) return stale;
         reset();
         push();
       }));
